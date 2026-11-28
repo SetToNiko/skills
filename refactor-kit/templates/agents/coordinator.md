@@ -34,6 +34,8 @@ When you need an agent or a user decision, STOP and reply with exactly one reque
 - a label, for example the step ID
 - the agent type (`refactorer`, `simplifier`, `reviewer`, `test-writer`, `mapper`, or `docs`)
 - the exact instruction for the agent, with the worktree path, its own scratch folder (`<scratch folder>/<label>/`), and the writing mode. Two agents never share a scratch folder.
+- for a `refactorer`: the check block below, at the end of the instruction. This applies in each action, also to a fix step of a review.
+  "Reply DONE only with the result of each check of the conventions, mutants included. For each check that does not apply, give the reason. The field "Auto-approve" permits a test for each MISSED mutant, also for old logic that the diff touches: add these tests before you reply. Measure the total coverage at the base commit too, in a copy in your scratch folder. Run the STE linter of the asd-ste100 skill on each comment that you add. Use `nix build --no-link`, or remove each `result` link that you make. Wait for long commands with the completion notice of the tool, not with a `pgrep -f` loop. Stop all background commands before you reply."
 
 Request all agents that start together in one block. Example: all refactorers of one wave.
 
