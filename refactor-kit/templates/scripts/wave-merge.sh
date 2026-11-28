@@ -39,6 +39,8 @@ fi
 mkdir -p "$LOG_DIR"
 merged=()
 skipped=()
+# The steps that commit_step committed in this run.
+declare -A committed=()
 
 # Records a skipped step and its reason.
 skip_step() {
@@ -64,6 +66,17 @@ commit_step() {
   if [ -n "$(git -C "$path" status --porcelain)" ]; then
     git -C "$path" add -A
     git -C "$path" commit --quiet -m "$(commit_message "Refactor: $step $(step_title "$step")")"
+    committed[$step]=1
+  fi
+}
+
+# Undoes the step commit of this run, so that the changes are uncommitted again.
+# The refactorer can then fix them, and the next run commits them one time.
+uncommit_step() {
+  local step="$1"
+  if [ -n "${committed[$step]:-}" ]; then
+    git -C "$(worktree_path "$step")" reset --quiet --soft HEAD~1
+    unset "committed[$step]"
   fi
 }
 
@@ -104,10 +117,11 @@ careful_merge() {
   for step in "$@"; do
     echo "Step $step"
     commit_step "$step" test || continue
-    merge_step "$step" || continue
+    if ! merge_step "$step"; then uncommit_step "$step"; continue; fi
     if ! bash -c "$TEST_CMD" >> "$LOG_DIR/$step.log" 2>&1; then
       # ORIG_HEAD is the commit before the merge. This removes only the merge of this step.
       git reset --quiet --hard ORIG_HEAD
+      uncommit_step "$step"
       skip_step "$step" "tests fail after the merge. Log: $LOG_DIR/$step.log"
       continue
     fi
@@ -123,7 +137,7 @@ fast_merge() {
   for step in "$@"; do
     echo "Step $step"
     commit_step "$step" no-test || continue
-    merge_step "$step" || continue
+    if ! merge_step "$step"; then uncommit_step "$step"; continue; fi
     mark_step "$step"
   done
   if [ ${#merged[@]} -eq 0 ]; then return 0; fi
