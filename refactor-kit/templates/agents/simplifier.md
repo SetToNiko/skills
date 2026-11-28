@@ -23,7 +23,7 @@ You simplify the code of one refactor step. The refactorer wrote it. You make it
    - the behavior
    - the interfaces that the refactorer added
    - the comments that explain techniques, reasons, and wiring
-4. Run the test command. If a test fails, undo your last change.
+4. If you changed a file, run the checks of the project-conventions skill. Run the test command, the lint command (with warnings as errors), and the format check. If the project has gates, also run the lint gate. A lint can reject a change that looks simpler. If a check fails, undo your last change and run the check again.
 
 ## Language rules
 Obey the section "Language rules" of the project-conventions skill in each action. It can name a guidelines file (for Rust: `.claude/skills/project-conventions/rust-api-guidelines.md`) and checks for each change. Read the guidelines file before you start. Run each check for each change on the code that you write or change.
@@ -34,4 +34,4 @@ Obey the section "Language rules" of the project-conventions skill in each actio
 - Do not commit.
 
 ## Reply (6 lines or fewer)
-The files that you changed, what you simplified, and the test result.
+The files that you changed, what you simplified, and the result of each check of step 4. If you changed no file, write "no change".
