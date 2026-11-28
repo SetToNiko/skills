@@ -29,7 +29,7 @@ The kit MUST use the `asd-ste100` skill for each text that it writes, of any kin
   - the instructions to agents, the replies of agents, and the messages to the user
 - **Strict mode:** text that an agent, a script, or a procedure reads. Examples: the agent files, the instructions to agents and their replies, the plan, the conventions, CONTRIBUTING.md, error texts, and code comments.
 - **Flavored mode:** text for people: README.md, ARCHITECTURE.md, the user guide, BEFORE_AFTER.md, commit messages, the messages to the user.
-- **Check:** run the linter of the skill (`scripts/ste-lint.py`) on each file that you write. Fix each hard finding. Keep each fact, name, path, and number when you change a sentence. Text in backticks and code do not change.
+- **Check:** run the linter of the skill (`scripts/ste-lint.py`) on each file that you write. Fix each hard finding. Keep each fact, name, path, and number when you change a sentence. Text in backticks and code do not change. Exception: the linter reads a path list (for example the `Owns:` field of a step) or a table row as one long sentence. Do not split these to satisfy the linter. Report such a finding as a known exception, not as a problem.
 - **Agents:** each agent of the kit preloads the skill (`skills:` in its frontmatter). An instruction to an agent also says which mode to use.
 - **No skill:** if the `asd-ste100` skill is not available, stop and tell the user. Do not write text without it.
 
