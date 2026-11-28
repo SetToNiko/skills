@@ -74,4 +74,4 @@ The review action writes the verified marker. You do not edit the file.
 
 **Architecture notes:** 3 or fewer, or "None". Use this format:
 `idea | simpler / more modular / both | affected modules | cost (S/M/L) | affected plan steps`
-After each note, add a short before-and-after example on the next lines. Show how a caller uses the code now and after the change. 1 to 4 lines of code each, in a fenced code block that starts with `// Before` and then `// After`. The user decides with this example.
+After each note, tell how the change affects a developer who reuses the code. Name what a caller then calls. Name the mistakes that become impossible. Then add a short before-and-after example on the next lines. Show how a caller uses the code now and after the change. 1 to 4 lines of code each, in a fenced code block that starts with `// Before` and then `// After`. The user decides with this example.

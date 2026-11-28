@@ -47,7 +47,7 @@ Back to `kit:SKILL.md`.
 3. Show the findings to the user. Recommend these decisions:
    - Always apply the correctness findings and the audience-test findings.
    - Apply the other findings if they give sufficient value.
-   - For each finding or note about code architecture or an interface, show the before-and-after example of the reviewer. If the reviewer gave none, write one: how a caller uses the code now and after the change, 1 to 4 lines each.
+   - Some findings and notes are about code architecture or an interface. For each one, first tell how the change affects a developer who reuses the code. Tell what the developer calls, and what the developer no longer has to know or do. The number of files is the cost, and it comes after. Then show the before-and-after example of the reviewer. If the reviewer gave none, write one: how a caller uses the code now and after the change, 1 to 4 lines each.
 4. Apply the findings that the user selects. Use the refactorer agent for a large fix. Run the tests.
 5. **Exceptions.** Show the "Exceptions" list of the reviewer. The user accepts or rejects each verified exception. For each accepted exception, change its reason comment to the verified marker of the project-conventions skill, with phase <N>. Change only the comment. Run the tests.
 6. If `<refactor folder>/SUCCESS_CRITERIA.md` exists, run its measure commands again. Record the results in the "Result" column. If a ratchet count increased, tell the user. It is a finding.
