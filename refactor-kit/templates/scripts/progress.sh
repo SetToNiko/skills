@@ -103,7 +103,7 @@ in_plan && /^- \[[ x]\] P[0-9]+\.[0-9]+ / && phases > 0 {
   p = phases
   done = ($0 ~ /^- \[x\]/)
   match($0, /P[0-9]+\.[0-9]+/); id = substr($0, RSTART, RLENGTH)
-  title = $0; sub(/^- \[[ x]\] [^ ]+ /, "", title); sub(/[:|].*/, "", title)
+  title = $0; sub(/^- \[[ x]\] [^ ]+ /, "", title); sub(/ *[|].*/, "", title); sub(/: .*/, "", title)
   wave = ""
   if (match($0, /\| *Wave: *[0-9]+/)) { wave = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", wave) }
   steps[p]++

@@ -55,9 +55,10 @@ step_field() {
   step_line "$step" | tr '|' '\n' | sed -n "s/^ *$field: *//p" | sed 's/ *$//'
 }
 
-# Prints the title of a step: the text between the step ID and the first ":".
+# Prints the title of a step: the text between the step ID and the first ": ".
+# A title can contain "::" (a Rust path), so the cut needs the space too.
 step_title() {
-  step_line "$1" | sed -E 's/^- \[[ x]\] [^ ]+ ([^:|]*).*/\1/'
+  step_line "$1" | sed -E 's/^- \[[ x]\] [^ ]+ //; s/ *\|.*//; s/: .*//; s/ *$//'
 }
 
 # Prints the paths that a step owns, one path on each line.

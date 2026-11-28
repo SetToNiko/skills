@@ -46,7 +46,7 @@ description: Gives the stack, commands, refactor settings, coding rules, and doc
 
 ## Documentation style
 {{DOCS_STYLE: the documentation style of the language profile, and 1 or 2 lines that fit the audience. Include the check command. Example for a beginner audience: "Use plain language. Define each term that a beginner possibly does not know."}}
-- Write all text with the `asd-ste100` skill: documents, comments, doc comments, commit messages, and replies. Strict mode for text that an agent or a script reads. Flavored mode for text for people. Run its linter (`scripts/ste-lint.py`) on each changed document.
+- Write all text with the `asd-ste100` skill: documents, comments, doc comments, commit messages, and replies. Strict mode for text that an agent or a script reads. Flavored mode for text for people. Run its linter on each changed document: `nix shell nixpkgs#python3 --command python3 {{STE_LINT_PATH}} <file>` (or `python3 {{STE_LINT_PATH}} <file>`).
 
 <!-- Section for parallel mode. The setup moves it above "Documentation style", or removes it. -->
 ## Parallel mode (agents that get a worktree path)
