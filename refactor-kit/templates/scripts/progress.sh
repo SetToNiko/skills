@@ -93,16 +93,16 @@ BEGIN {
 # Section 6 holds the phases and the steps.
 /^## 6\./ { in_plan = 1; next }
 /^## [0-9]+\./ { in_plan = 0 }
-in_plan && /^### Phase ([0-9]+|D):/ {
+in_plan && /^### Phase ([0-9]+|[A-Z]):/ {
   phases++
   num[phases] = $3; sub(/:$/, "", num[phases])
-  name[phases] = $0; sub(/^### Phase ([0-9]+|D): */, "", name[phases])
+  name[phases] = $0; sub(/^### Phase ([0-9]+|[A-Z]): */, "", name[phases])
   next
 }
-in_plan && /^- \[[ x]\] (P[0-9]+|D)\.[0-9]+ / && phases > 0 {
+in_plan && /^- \[[ x]\] (P[0-9]+|[A-Z])\.[0-9]+ / && phases > 0 {
   p = phases
   done = ($0 ~ /^- \[x\]/)
-  match($0, /(P[0-9]+|D)\.[0-9]+/); id = substr($0, RSTART, RLENGTH)
+  match($0, /(P[0-9]+|[A-Z])\.[0-9]+/); id = substr($0, RSTART, RLENGTH)
   title = $0; sub(/^- \[[ x]\] [^ ]+ /, "", title); sub(/ *[|].*/, "", title); sub(/: .*/, "", title)
   wave = ""
   if (match($0, /\| *Wave: *[0-9]+/)) { wave = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", wave) }
