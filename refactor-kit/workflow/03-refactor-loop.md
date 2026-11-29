@@ -75,6 +75,7 @@ Do NOT change code in this part.
    - A note outside the goal scope gets DEFER. Exception: the note is small and applies to files that the goal already changes.
    - Accept a note only if it makes the code simpler, more modular, or both, AND the code still passes the audience test.
    - Prefer changes that remove layers or steps.
+   - **Stop rule.** A note passes only if it changes an interface between modules, removes a duplicated rule, or makes a wrong state impossible that can occur today. Other notes get DEFER, with the reason "stop rule". Examples: a move of code in one file, a rename, or a new type or variant with no user. When a review gives no note that passes, add no new phase. The next action is then the documentation. Reason: each phase review sees only its own diff. Thus its notes go deeper into the same area, and more wrappers make the code harder to read.
 5. Propose an updated plan for the remaining phases. Include:
    - new or changed steps, in the usual format, in the step size limit
    - steps that are no longer necessary, marked for removal
