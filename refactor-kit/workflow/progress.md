@@ -30,6 +30,8 @@ The script `<refactor folder>/scripts/progress.sh` makes both forms from the pla
 | Parallel mode: a phase changes its state. There are 3 changes. The first wave of the phase starts. The last step of the phase merges. The review of the phase ends. | the full report | the phase in one line |
 | Sequential mode: after each N-th next action, and each time a phase changes its state. N is the field "Progress report" of the project-conventions skill (default: 2). | the full report | the phase in one line |
 
+**Full report at each event.** If the field "Progress report" of the project-conventions skill is "full at each event", show the full report in place of the step board. Do this when a step is completed, when a wave merges, and when a review or a revise ends. The push notification stays one line.
+
 Count the next actions with the "Progress" table of the plan, not with the context of the session. Example: in sequential mode with N = 2, show the full report when the number of checked steps of the current phase is even.
 
 ## How to show it
