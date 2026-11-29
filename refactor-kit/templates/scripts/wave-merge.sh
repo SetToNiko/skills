@@ -111,6 +111,17 @@ mark_step() {
   echo "  MERGED"
 }
 
+# Stops the script if another commit came on the integration branch during the tests.
+# A hard reset would remove that commit too.
+check_no_new_commits() {
+  if [ "$(git rev-parse HEAD)" != "$1" ]; then
+    echo "ERROR: new commits came on the integration branch during the tests:" >&2
+    git log --oneline "$1..HEAD" >&2
+    echo "The script does not undo the merge, because a reset would remove these commits. Move them, undo the merge by hand, then run the script again." >&2
+    exit 2
+  fi
+}
+
 # Careful mode: tests each step in its worktree and after its merge.
 careful_merge() {
   local step
@@ -119,9 +130,13 @@ careful_merge() {
     # A failed fast run can leave the step commit. Undo it when the tests fail here.
     if ! commit_step "$step" test; then uncommit_step "$step"; continue; fi
     if ! merge_step "$step"; then uncommit_step "$step"; continue; fi
+    local merge_head before_merge
+    merge_head="$(git rev-parse HEAD)"
+    before_merge="$(git rev-parse ORIG_HEAD)"
     if ! bash -c "$TEST_CMD" >> "$LOG_DIR/$step.log" 2>&1; then
-      # ORIG_HEAD is the commit before the merge. This removes only the merge of this step.
-      git reset --quiet --hard ORIG_HEAD
+      check_no_new_commits "$merge_head"
+      # before_merge is the commit before the merge. This removes only the merge of this step.
+      git reset --quiet --hard "$before_merge"
       uncommit_step "$step"
       skip_step "$step" "tests fail after the merge. Log: $LOG_DIR/$step.log"
       continue
@@ -143,8 +158,11 @@ fast_merge() {
   done
   if [ ${#merged[@]} -eq 0 ]; then return 0; fi
   echo "Testing the wave: ${merged[*]}"
+  local wave_head
+  wave_head="$(git rev-parse HEAD)"
   if bash -c "$TEST_CMD" > "$LOG_DIR/wave.log" 2>&1; then return 0; fi
   echo "  The tests of the wave fail (log: $LOG_DIR/wave.log). Undo the merges and test each step."
+  check_no_new_commits "$wave_head"
   git reset --quiet --hard "$start"
   merged=()
   skipped=()
