@@ -273,3 +273,12 @@ Formal evals with `skill-creator` can come later.
 
 None. The interview is complete, pending the user's confirmation.
 
+
+## Test run 1 (2026-11-29): pending changes
+
+Notes from the user during `/contributor test` on `a26-420-5gm-bb-tp2-group-8`. Logged during the run, and applied after the run ends.
+
+1. **No "(Recommended)" label in setup questions.** In the setup phase, the questions must not mark an option as "(Recommended)". The user decides from the text that the skill already shows. Fix: a rule in `SKILL.md` (Questions) and in the setup files: do not add "(Recommended)" to an option label, and do not put the recommended option first because it is recommended. Scope: setup only (section 3 of `SKILL.md` and the files it calls). The user extends it to other phases when needed.
+2. **Checklists: tick to refuse, not tick to approve.** In the course step (preset from a source), the skill told the user to untick a feature to refuse it. That is a double negative. New rule: each option starts unticked (as now), and the user ticks the features to **refuse**. A feature that is not ticked is approved. **This reverses Q8** ("ticked = approved"). Scope: the feature-approval checklists of the walk-through (`feature-walkthrough.md`, sections 4 and "Later" do not use checklists). To confirm at the update pass: the tools checklist (section 5) uses the same rule.
+3. **An external source has priority.** When the user gives an external source about what the contributor knows or does not know (course notes, a syllabus, a list), the source has priority over the preset tiers and over detection. A feature that the source marks as known is approved, also if its tier is above the preset. A feature that the source marks as not known is not approved, also if the preset includes it. Only a feature that the source does not cover follows the preset. (Merge with report problems 5 and 6: a preset option "custom: from a source", and one rule for "Approved features".) Open detail for the update pass: a feature outside the source and above the preset, but detected in the code, is still a checklist candidate.
+4. **Show examples for each preset.** The preset question (junior, mid, senior) gave no examples. Each option must show a short list of example features of its tiers, from the catalog of the language (for example 4 or 5 ids). Fix: `feature-walkthrough.md`, section 2.
