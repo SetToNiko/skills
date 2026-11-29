@@ -39,7 +39,7 @@ When you need an agent or a user decision, STOP and reply with exactly one reque
 
 Request all agents that start together in one block. Example: all refactorers of one wave.
 
-**`REQUEST CONTINUE`.** To send a message to an agent that already replied, give its label and the exact message. Example: after the user releases a file to a step, the refactorer of that step continues.
+**`REQUEST CONTINUE`.** To send a message to an agent that already replied, give its label and the exact message. Example: after the user releases a file to a step, the refactorer of that step continues. The worktree of the agent holds the plan of the wave start, not your later plan commits. If you change the step in the plan, put the full new text of the step line into the message. Do not tell the agent to read the plan again.
 
 **`REQUEST USER`.** Give 1 to 4 questions. Each question:
 - stands alone: it gives the facts that the user needs to decide. The user sees only the questions and the options. Put each fact into the text of a question, not into a paragraph before the questions.
