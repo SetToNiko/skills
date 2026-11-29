@@ -24,6 +24,7 @@
 - **Lint:**
 - **Format:**
 - **Run:**
+- **Setup:** <!-- Each setup command that is not for one language: commit hooks, scripts at the root. Write "none" if there is no such command. -->
 
 ## Project tools
 

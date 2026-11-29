@@ -17,6 +17,8 @@ Look for these signals in the project and in the summary of the explorer:
 
 List the MCP servers, connectors, and plugins that this session has (their tool names start with `mcp__<server>__`). For each signal, find the connector that matches it, if the session has one.
 
+For each connector, give its type to the user: a claude.ai connector (tool names `mcp__claude_ai_<name>__*`), or a Claude Code plugin or MCP server (`mcp__plugin_<name>__*` or `mcp__<name>__*`). A server that has only an `authenticate` tool is installed, but it is not logged in.
+
 For each matched connector, make one read-only call that reaches the project or the site of the signal. Example for Jira: list the accessible sites, then search one issue of the project. If the call fails, or the connector cannot reach the site, handle the connector as not connected. Tell the user the site that the connector reaches and the site of the signal.
 
 For the git host, check its CLI: `gh auth status` for GitHub, `glab auth status` for GitLab. If the CLI is missing or not logged in, handle it as not connected. Then the user opens the pull requests.
@@ -28,7 +30,11 @@ Ask only the questions that the signals and the connected tools do not answer:
 - If the tracker has no connected connector, recommend that the user add the Claude plugin or connector for it before you continue.
 - For each other tool with a signal and no connected connector, recommend that the user add its connector before you continue. Give the signal that you found.
 
-If the user adds a connector, the user can need to restart the session. Record the state in `tools.md` before the restart.
+There are two ways to connect a tool. Give both to the user:
+- **Claude Code plugin or MCP server:** start its `authenticate` tool in this session. Give the user the login URL. The tools become available after the login.
+- **claude.ai connector:** the user adds it in claude.ai. This session sees it only after a restart.
+
+Record the state in `tools.md` before a restart. If the access check cannot run in this session, record "Not checked".
 
 ## 4. Record
 

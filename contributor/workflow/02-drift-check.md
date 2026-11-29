@@ -18,5 +18,5 @@ The notes can be old. Other people can commit after your last session. Do this c
    - **A changed config, command, or convention:** update the note that it changes.
    - **A changed structure** (new modules, moved folders): update `architecture.md`.
    If you found relevant changes, give the user a summary of 5 lines or fewer, then update the notes. If not, say nothing about the drift check.
-6. Check the connectors in `tools.md`. If a recorded connector is not available in this session, tell the user, and recommend that the user add it again.
+6. Check the connectors in `tools.md`. If a recorded connector is not available in this session, tell the user, and recommend that the user add it again. For each connector with the status "Not checked", do the access check of `kit:workflow/tools-check.md`, section 2.
 7. Write `git rev-parse HEAD` into the field "Checked at commit".

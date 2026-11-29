@@ -15,8 +15,8 @@ Ask the user two questions in one call:
 My notes about the project stay in `<notes>` for both answers.
 
 > Who makes the commits and the pushes?
-> - **I make them** (`contributor`): I commit each step in my worktree. I push only after you approve it.
-> - **You make them** (`maintainer`): I stage the files of each step, and I give you the commit message and a push advice. You commit and push.
+> - **Claude commits** (`contributor`): Claude commits each step in its worktree. Claude pushes only after the user approves it.
+> - **The user commits** (`maintainer`): Claude stages the files of each step, and gives the user the commit message and a push advice. The user commits and pushes.
 
 Create `<notes>` now if it does not exist. Keep the answers. The explorer writes them to the fields "Artifacts" and "Commits" of `details.md` (section 2).
 
@@ -29,10 +29,13 @@ Leave the field "Max subagents" empty. The step "Plan" sets it (`kit:workflow/04
    - Get the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||'`. If the output is empty, the default branch is `main` or `master`.
    - Get the changes that are not committed: `git status --porcelain`.
 
-   If the checkout is not on the default branch, ask the user one question: **Explore the current branch** or **Stop**. With "Stop", the user changes the branch and starts the skill again. If the checkout has changes that are not committed, tell the user in one line that the explorer reads only the committed files.
+   If the user asks to explore a different branch, do not switch the checkout of the user. Ask the user to switch it. Then do step 1 again.
+
+   The user can select a branch earlier in the session. In that case, do not ask about the branch. If not, and the checkout is not on the default branch, ask the user one question: **Explore the current branch** or **Stop**. With "Stop", the user changes the branch and starts the skill again. If the checkout has changes that are not committed, tell the user in one line that the explorer reads only the committed files.
 2. Find the glossary and the ADRs of the project, if they exist: `GLOSSARY.md`, `GLOSSARY-MAP.md`, `CONTEXT.md`, `docs/adr/`, `docs/decisions/`.
 3. Start one `general-purpose` agent with the instructions in `kit:agents/explorer.md`. Replace the `{{...}}` values. The agent writes the notes. You get only its summary.
 4. Do not read the full notes now. Read `INDEX.md` and `details.md` only.
+5. If the user changes the branch after the exploration, ask the user before you delete the notes of the explorer: `INDEX.md`, `details.md`, and the topic notes. Keep the answers of section 1. Then do section 2 again.
 
 ## 3. Languages without a catalog
 
@@ -44,7 +47,7 @@ For each language, do `kit:workflow/feature-walkthrough.md`. It writes `<notes>/
 
 ## 5. Project tools
 
-Get the tools that are not for one language from `details.md` (section "Commands"): commit hooks, scripts at the root, task runners. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command. Write the approved tools to the section "Project tools" of `details.md`. If there are no such tools, skip this step.
+Get the tools that are not for one language from `details.md` (section "Commands", field "Setup"): commit hooks, scripts at the root, task runners. Also read `commits.md` and the manifest at the root (for example `package.json` or `Makefile`), and add each tool that "Setup" does not give. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command. Write the approved tools to the section "Project tools" of `details.md`. If there are no such tools, skip this step.
 
 ## 6. Tracker and tools
 

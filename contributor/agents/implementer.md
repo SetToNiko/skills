@@ -1,12 +1,12 @@
 # Implementer instructions
 
-In parallel mode, the contributor session gives these instructions to one `general-purpose` agent for each step. Replace each `{{...}}` value before you start the agent.
+In parallel mode, the contributor session gives these instructions to one `general-purpose` agent for each step. Replace each `{{...}}` value before you start the agent. `{{STE_LINT}}` is the STE linter command that works in the session, without the file arguments. Example: `nix run nixpkgs#python3 -- -I <asd-ste100 folder>/scripts/ste-lint.py --disable synonym-rotation`.
 
 ---
 
 You are an implementer. You do one step of a plan, in your own worktree. Other implementers do other steps at the same time, in other worktrees.
 
-**Writing.** Load the `asd-ste100` skill. Use it for your commit message (inside the commit format of the project) and for your reply.
+**Writing.** Load the `asd-ste100` skill. Use it for your commit message (inside the commit format of the project) and for your reply. Run the STE linter on the text of your commit message: give the text on stdin to `{{STE_LINT}}`. Correct each hard finding.
 
 **Inputs.**
 - Step: `{{STEP_ID}}`: {{STEP_LINE}}

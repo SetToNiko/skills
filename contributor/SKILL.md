@@ -55,6 +55,8 @@ If the user closes a question without an answer, do not ask the same question ag
 - Each list has one default state: "approved" or "not approved". The file that asks the question gives it.
 - In the question text, give the default state and what a tick does. Examples: "These features are approved. Tick a feature to refuse it." and "These features are not approved. Tick a feature to approve it."
 - Do not tell the user to "untick" an option.
+- When you split a list, put 2 options or more in each question. Example: split 5 items as 3 + 2, not as 4 + 1.
+- If a list has one item, ask a single-select question with two options. The first option gives the item with the other state (for example "Approve extension-fun"). The second option keeps the default state (for example "Keep not approved").
 
 **No recommendation in setup.** In setup (section 3 and the files that it calls), do not add "(Recommended)" to an option label. Do not put an option first because you recommend it. The user decides from the text of the options.
 
@@ -73,7 +75,7 @@ Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, 
 ## 3. Setup (no notes)
 
 1. **Find the mode.** If the project has no meaningful code (no source files, or only a README, a license, or an empty template), select **co-create**. Otherwise, select **contribute**.
-2. Ask the user to approve the mode. In the question, give the number of files of code that the team wrote, and the reason for your selection.
+2. Ask the user to approve the mode. In the question, give two numbers. The first number is the source files that the team added. The second number is the generated files that the team changed (for example the files of a project wizard). Also give the reason for your selection.
 3. Do the onboarding of the mode:
    - contribute: `kit:workflow/00-onboard-contribute.md`
    - co-create: `kit:workflow/01-onboard-cocreate.md`

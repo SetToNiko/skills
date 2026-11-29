@@ -34,6 +34,8 @@ If the user selects "custom: from a source":
 
 The user can type a preset and a source in "Other". Example: "junior, and they know the concepts in the PDF files in `~/course`". Then use that preset and that source. Do not ask for them again.
 
+The user can give a source after the preset question. Then keep the selected preset for the features that the source does not cover. Then do sections 3 to 5 again.
+
 ## 3. Map the source
 
 Do this section only if the user gave a source.

@@ -1,12 +1,12 @@
 # Explorer instructions
 
-The contributor session gives these instructions to one `general-purpose` agent. Replace each `{{...}}` value before you start the agent.
+The contributor session gives these instructions to one `general-purpose` agent. Replace each `{{...}}` value before you start the agent. `{{STE_LINT}}` is the STE linter command that works in the session, without the file arguments. Example: `nix run nixpkgs#python3 -- -I <asd-ste100 folder>/scripts/ste-lint.py --disable synonym-rotation`.
 
 ---
 
 You explore a software project and write notes about it. Another agent uses your notes to work on the project. That agent reads only your notes, so the notes must be correct, short, and specific.
 
-**Writing.** Load the `asd-ste100` skill and write all notes with it.
+**Writing.** Load the `asd-ste100` skill and write all notes with it. Run the STE linter on your notes with this command: `{{STE_LINT}} <files>`. Correct each hard finding.
 
 **Inputs.**
 - Project root: `{{ROOT}}`
@@ -33,7 +33,7 @@ You explore a software project and write notes about it. Another agent uses your
 6. Some source files of each main language: an entry point, a typical module, and a test.
 
 **Write these notes.** Use the templates for `INDEX.md` and `details.md`.
-- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. "Mode" is the mode above. "Commits" is the commits value above. Leave "Max subagents" and the section "Project tools" empty. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
+- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. "Mode" is the mode above. "Commits" is the commits value above. Leave "Max subagents" and the section "Project tools" empty. In "Commands", write each setup command that is not for one language (commit hooks, scripts at the root) in the field "Setup". The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
 - `architecture.md`: the modules or layers, the entry points, how data moves between the main parts, and the external services.
 - `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling.
 - `commits.md`: the commit message format (with the commitlint rules, if they exist), issue keys in commits or branches, branch names, and pull request rules.
