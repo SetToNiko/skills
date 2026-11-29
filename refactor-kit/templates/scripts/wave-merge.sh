@@ -116,7 +116,8 @@ careful_merge() {
   local step
   for step in "$@"; do
     echo "Step $step"
-    commit_step "$step" test || continue
+    # A failed fast run can leave the step commit. Undo it when the tests fail here.
+    if ! commit_step "$step" test; then uncommit_step "$step"; continue; fi
     if ! merge_step "$step"; then uncommit_step "$step"; continue; fi
     if ! bash -c "$TEST_CMD" >> "$LOG_DIR/$step.log" 2>&1; then
       # ORIG_HEAD is the commit before the merge. This removes only the merge of this step.
