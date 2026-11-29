@@ -1,0 +1,70 @@
+# Test mode
+
+Back to `kit:SKILL.md`, section 0.
+
+Test mode is for the development of this skill. It runs one phase of the skill on a real project, but it keeps all output in a sandbox. It publishes nothing. At the end, it gives a report about the skill, and it asks the user to delete or keep the sandbox.
+
+## 1. Arguments
+
+`/contributor test [<phase>]`
+
+| Phase | What runs | Needs |
+|---|---|---|
+| `setup` (default) | Section 3 of `kit:SKILL.md`: mode, onboarding, walk-through, tools check, summary. Stop before the work loop. | Nothing |
+| `drift` | The drift check (`kit:workflow/02-drift-check.md`). | Test notes |
+| `walkthrough <language>` | The feature walk-through for one language. | Test notes |
+| `propose` | The step "Propose". | Test notes |
+| `plan` | The steps "Propose" and "Plan". | Test notes |
+| `implement` | The steps "Propose" to "Implement". | Test notes |
+| `review` | The steps "Propose" to "Review", without the hand-off actions that publish. | Test notes |
+| `full` | Setup and the full work loop to "Close". | Nothing |
+
+"Test notes" are the notes of an earlier test run that the user kept. If they do not exist, tell the user, and run `setup` first.
+
+If the phase is not in the table, show the table and ask the user to select a phase.
+
+## 2. The sandbox
+
+Sandbox folder: `~/.claude/contributor-test/`. Tell the user the path at the start.
+
+Make these changes to the normal rules of the skill. They apply to the full test run:
+
+| Normal | In test mode |
+|---|---|
+| Run `kit:scripts/project-key.sh` | Run `CONTRIBUTOR_HOME=~/.claude/contributor-test kit:scripts/project-key.sh`. Thus `<notes>` is in the sandbox. |
+| Global defaults in `~/.claude/contributor/defaults/` | Read the real defaults, but write to `~/.claude/contributor-test/defaults/`. |
+| Save a new catalog in `kit:catalog/` | Save it in `~/.claude/contributor-test/catalog/`. Tell the user the path, so that the user can copy it into the skill. |
+| Feature worktree `<root>-contrib-<slug>` on `contrib/<slug>` | Worktree `~/.claude/contributor-test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
+| "Artifacts: project" | Write the artifacts into the sandbox only. Do not copy them into the feature branch. |
+
+**Never do these actions in test mode:**
+- push, open or change a pull request, or comment on one
+- create, change, or close an issue (you can read the tracker)
+- change the main checkout of the user, or its branches
+- write outside the sandbox, except the test worktree and the test branches.
+
+When the normal flow comes to one of these actions, do not do it. Show what you would do (for example the issue text or the PR description), and continue.
+
+Ask the questions of the flow as normal. The user can give test answers. Do not tell the user that an answer is "wrong" for a real project.
+
+## 3. Watch the skill
+
+You test the skill, not only the project. During the run, record each problem of the skill in `~/.claude/contributor-test/REPORT.md`, at the time that it occurs. Record these problems:
+- an instruction that is not clear, or that has two possible meanings
+- an instruction that conflicts with another instruction
+- a missing instruction: you had to make a decision that the skill does not give
+- a script error, or a script output that is not correct
+- a question to the user that was difficult to answer, or that had too many options
+- a step that used much context or time for little value.
+
+For each problem, write: the phase, the `kit:` file and section, what occurred, and a proposed change. Do not change the skill files during the test run.
+
+## 4. End of the test run
+
+1. Stop at the end of the phase. Tell the user in one line that the phase is complete.
+2. Show the problems of `REPORT.md` as a short list.
+3. If the run made a test worktree or test branches, delete them (`git worktree remove`, `git branch -D contrib-test/<slug>`, and `kit:scripts/wave-clean.sh --force` for step worktrees).
+4. Ask the user:
+   - **Delete the sandbox**: delete `~/.claude/contributor-test/` except `REPORT.md`. Tell the user that the report stays.
+   - **Keep the test notes**: keep the sandbox for a later test phase.
+   - **Delete everything**: delete `~/.claude/contributor-test/`, also the report.

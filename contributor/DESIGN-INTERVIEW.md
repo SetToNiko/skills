@@ -265,6 +265,10 @@ Formal evals with `skill-creator` can come later.
 - **Merge of parallel steps (decided during the build):** the implementer makes the one commit of its step. `wave-merge.sh` rebases the step branch on the feature branch and fast-forwards, so the history stays linear with one commit for each step. (`refactor-kit` uses merge commits instead.)
 - **Basic features:** all basic features of the catalog are approved, also the ones that the detection did not find.
 
+## Additions after version 0.1.0
+
+- **Test mode (asked by the user, 2026-11-29):** `/contributor test [<phase>]` runs one phase in the sandbox `~/.claude/contributor-test/` and publishes nothing. It records the problems of the skill in `REPORT.md`, and at the end it asks to delete or keep the sandbox. This is the one exception to Q23 (no arguments). It is for the development of the skill.
+
 ## Open questions
 
 None. The interview is complete, pending the user's confirmation.

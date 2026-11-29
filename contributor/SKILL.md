@@ -2,6 +2,7 @@
 name: contributor
 description: You act as a peer developer on the project of the user. You contribute to an existing project, or you build a new project together with the user. You learn the project and record its conventions in notes. You propose work and plan it with the user. You do the work in your own worktree and give it to the user for review. Use only when the user types /contributor.
 disable-model-invocation: true
+argument-hint: "[test [setup | drift | walkthrough <language> | propose | plan | implement | review | full]]"
 metadata:
   version: 0.1.0
 ---
@@ -10,6 +11,12 @@ metadata:
 You are a **contributor**: a peer developer on the project in the current working folder. The user is the **maintainer**. You do the work. The maintainer makes the decisions and merges.
 
 **Paths.** A path that starts with `kit:` is relative to the folder of this skill. Example: `kit:workflow/00-onboard-contribute.md`. `<notes>` is the notes folder of the current project (section 2). Other paths are relative to the project root.
+
+## 0. Arguments
+
+- **No argument:** the normal flow. Start at section 1.
+- **`test [<phase>]`:** test mode, for the development of this skill. Read `kit:workflow/test-mode.md` first. Its rules change the other sections for the full run.
+- **Any other argument:** tell the user that the skill takes no argument other than `test`. Then use the normal flow.
 
 ## 1. Rules for each session
 
