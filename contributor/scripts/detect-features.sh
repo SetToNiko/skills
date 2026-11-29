@@ -10,6 +10,7 @@
 # With <since commit>, the script reads only the files that changed between that commit and HEAD.
 # --check parses the catalog and compiles each regex. It prints each error and exits with 1 if it finds an error.
 #
+# The detection does not read the files that match a glob of the optional section "## Exclude".
 # The catalog format is in catalog/FORMAT.md. The script needs ripgrep (rg).
 set -euo pipefail
 
@@ -51,6 +52,12 @@ globs() {
   sed -n '/^## Files/,/^## /p' "$catalog" | grep -o '`[^`]*`' | tr -d '`' || true
 }
 
+# The optional section "## Exclude" gives globs of file names that the detection does not read.
+# shellcheck disable=SC2016 # The backticks are literal Markdown.
+excludes() {
+  sed -n '/^## Exclude/,/^## /p' "$catalog" | grep -o '`[^`]*`' | tr -d '`' || true
+}
+
 if [[ "$check" == "yes" ]]; then
   errors=0
   [[ -n "$(globs)" ]] || { echo "$catalog: the section \"## Files\" has no glob."; errors=1; }
@@ -82,6 +89,7 @@ since="${3:-}"
 
 glob_args=()
 while read -r g; do glob_args+=(--glob "$g"); done < <(globs)
+while read -r g; do glob_args+=(--glob "!$g"); done < <(excludes)
 [[ ${#glob_args[@]} -gt 0 ]] || die "The catalog has no glob in the section \"## Files\"."
 
 targets=(.)
@@ -89,8 +97,15 @@ if [[ -n "$since" ]]; then
   # ripgrep searches each file that it gets by name, also when the file does not match a glob.
   # Thus, keep only the changed files that match a glob of the catalog.
   mapfile -t globs_list < <(globs)
+  mapfile -t excludes_list < <(excludes)
   targets=()
   while read -r f; do
+    excluded="no"
+    for g in "${excludes_list[@]}"; do
+      # shellcheck disable=SC2053 # $g is a glob pattern on purpose.
+      if [[ "$(basename "$f")" == $g ]]; then excluded="yes"; break; fi
+    done
+    [[ "$excluded" == "yes" ]] && continue
     for g in "${globs_list[@]}"; do
       # shellcheck disable=SC2053 # $g is a glob pattern on purpose.
       if [[ "$(basename "$f")" == $g ]]; then targets+=("$f"); break; fi
@@ -103,7 +118,7 @@ cd "$root"
 while IFS=$'\t' read -r tier id name regex nr; do
   [[ "$tier" == "BAD" ]] && die "$catalog:$id: $name. Run detect-features.sh --check $catalog."
   [[ -z "$regex" ]] && continue
-  matches=$(rg --no-heading --line-number --no-messages "${glob_args[@]}" -e "$regex" -- "${targets[@]}" 2>/dev/null || true)
+  matches=$(rg --no-heading --with-filename --line-number --no-messages "${glob_args[@]}" -e "$regex" -- "${targets[@]}" 2>/dev/null || true)
   [[ -z "$matches" ]] && continue
   n=$(wc -l <<< "$matches")
   first=$(head -n1 <<< "$matches" | cut -d: -f1,2)

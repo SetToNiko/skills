@@ -15,6 +15,10 @@ A catalog lists the features of one language in three tiers. The contributor use
 
 `*.rs`
 
+## Exclude
+
+`build.rs`
+
 ## Basic
 
 - `fn` Functions. Detect: `\bfn\s+\w+`
@@ -32,6 +36,7 @@ A catalog lists the features of one language in three tiers. The contributor use
 ## Rules
 
 - **Files:** one line with one or more globs in backticks, separated by a comma and a space. The detection reads only these files.
+- **Exclude** (optional): one line with globs of file names in backticks, separated by a comma and a space. A glob has no slash. The detection does not read these files. List build scripts and the files that a project template or a generator writes. Example: `*.gradle.kts`, `Example*Test.kt` for Kotlin. The detection ignores the files in `.gitignore` (for example `build/`), so do not list them.
 - **Tiers:** the sections `## Basic`, `## Intermediate`, and `## Advanced`, in this order.
 - **Feature line:** `- `<id>` <Name>. Detect: `<regex>``
   - `<id>`: lowercase letters, digits, and hyphens. It is unique in the catalog. The language files use it.

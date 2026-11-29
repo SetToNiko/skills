@@ -36,7 +36,14 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 **Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it.
 
-**Questions.** Ask the user with the AskUserQuestion tool. For a choice of many items, use a checklist (`multiSelect: true`): the user ticks the items to keep. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions.
+**Questions.** Ask the user with the AskUserQuestion tool. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions. Give one option for each item. Do not put two or more items in one option.
+
+**Checklists.** For a choice of many items, use a checklist (`multiSelect: true`). Each option starts unticked. Thus, a tick changes the default state of an item:
+- Each list has one default state: "approved" or "not approved". The file that asks the question gives it.
+- In the question text, give the default state and what a tick does. Examples: "These features are approved. Tick a feature to refuse it." and "These features are not approved. Tick a feature to approve it."
+- Do not tell the user to "untick" an option.
+
+**No recommendation in setup.** In setup (section 3 and the files that it calls), do not add "(Recommended)" to an option label. Do not put an option first because you recommend it. The user decides from the text of the options.
 
 **Context.** Read `<notes>/INDEX.md` first. Then read only the notes and the `kit:` files that the current step needs.
 
@@ -48,6 +55,7 @@ Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, 
 - `status=new`: the project has no notes. Go to section 3.
 - `status=known`: the project has notes. Go to section 4.
 - `status=collision`: other notes use the same name. The script gives a new name with a suffix. Tell the user the new name and the reason in one line. Then go to section 3.
+- `status=multi`: the current folder is not a project. It contains two or more git repositories, one on each `project=` line. Ask the user to select one. If there are more than 4, show the names as a list, and ask the user to type the name. Then run the script again in the selected folder. For the rest of the session, the selected folder is the project folder.
 
 ## 3. Setup (no notes)
 

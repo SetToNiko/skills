@@ -28,7 +28,7 @@ The skill adds no file to your project unless you agree.
 
 ## Status
 
-Version 0.1.0. The first version has all parts of the design. Onboarding: contribute and co-create, the drift check, and the tracker and tools check. Language features: the walk-through, 7 catalogs (Rust, Kotlin, TypeScript, JavaScript, HTML, CSS, Python), and the catalog import. Work loop: propose, plan with the architecture pass, implement in single or parallel mode, review, and close. Nobody has tested it in a real session yet.
+Version 0.1.0. The first version has all parts of the design. Onboarding: contribute and co-create, the drift check, and the tracker and tools check. Language features: the walk-through, 7 catalogs (Rust, Kotlin, TypeScript, JavaScript, HTML, CSS, Python), and the catalog import. Work loop: propose, plan with the architecture pass, implement in single or parallel mode, review, and close. One test run (setup phase, 2026-11-29) is recorded in [docs/test-runs/](docs/test-runs/).
 
 **Test mode.** During the development of the skill, use `/contributor test [<phase>]`. It runs one phase (for example `setup`, `plan`, or `implement`) in the sandbox `~/.claude/contributor-test/`, publishes nothing, and writes the problems of the skill to `REPORT.md` in the sandbox. See [workflow/test-mode.md](workflow/test-mode.md).
 

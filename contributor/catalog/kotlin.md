@@ -4,6 +4,10 @@
 
 `*.kt`, `*.kts`
 
+## Exclude
+
+`*.gradle.kts`, `Example*Test.kt`
+
 ## Basic
 
 - `fun` Functions. Detect: `\bfun\s+\w+`

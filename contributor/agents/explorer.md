@@ -14,9 +14,11 @@ You explore a software project and write notes about it. Another agent uses your
 - Templates folder: `{{KIT}}/templates`
 - Project key: `{{KEY}}`, remote: `{{REMOTE}}`, today: `{{DATE}}`
 - Existing glossary or ADRs: {{GLOSSARY_AND_ADR_PATHS_OR_NONE}}
+- Branch: `{{BRANCH}}`, artifact location: `{{ARTIFACTS}}`
 
 **Rules.**
 - Do not change, create, or delete a file in the project root. Write only in the notes folder.
+- Read only the committed files at `HEAD`. Get the file list with `git ls-files`. For a file with changes that are not committed (`git status --porcelain`), read `git show HEAD:<path>`, not the working file. Do not read untracked files.
 - Do not run a command that changes the project. Examples: a build that writes into the project, an install, a format, a git command that changes state. You can use read-only git commands (`log`, `show`, `ls-files`, `diff`).
 - Do not copy the glossary or the ADRs of the project into the notes. In `architecture.md`, give their paths only.
 - Write only facts that you found. For each convention, give the evidence: a config file, or 2 or 3 example files or commits. If the evidence is not clear, write "Not clear:" and the two possible readings.
@@ -31,7 +33,7 @@ You explore a software project and write notes about it. Another agent uses your
 6. Some source files of each main language: an entry point, a typical module, and a test.
 
 **Write these notes.** Use the templates for `INDEX.md` and `details.md`.
-- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. Leave "Artifacts" and "Max subagents" as the session gives them: {{ARTIFACTS}}. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
+- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. Leave "Max subagents" empty. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
 - `architecture.md`: the modules or layers, the entry points, how data moves between the main parts, and the external services.
 - `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling.
 - `commits.md`: the commit message format (with the commitlint rules, if they exist), issue keys in commits or branches, branch names, and pull request rules.

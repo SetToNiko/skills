@@ -6,7 +6,8 @@
 - **First explored:** {{DATE}}
 - **Checked at commit:** `{{COMMIT}}`
 - **Artifacts:** notes | project
-- **Max subagents:** {{LAST_VALUE_OR_EMPTY}}
+- **Branch at exploration:** `{{BRANCH}}`
+- **Max subagents:**
 
 ## Languages
 

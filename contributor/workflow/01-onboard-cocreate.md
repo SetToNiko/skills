@@ -2,7 +2,7 @@
 
 Back to `kit:SKILL.md`, section 3.
 
-Use this file when the project has no meaningful code, and you build the project together with the user. Do the steps in this order.
+Use this file when the project has no meaningful code, and you build the project together with the user. Do the steps in this order. In setup, do not mark an option as "(Recommended)" (`kit:SKILL.md`, section 1).
 
 ## 1. Artifact location
 

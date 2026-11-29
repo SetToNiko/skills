@@ -2,7 +2,7 @@
 
 Back to the onboarding file that sent you here.
 
-Do this check one time, at onboarding. It writes `<notes>/tools.md` from `kit:templates/tools.md`.
+Do this check one time, at onboarding. It writes `<notes>/tools.md` from `kit:templates/tools.md`. In setup, do not mark an option as "(Recommended)" (`kit:SKILL.md`, section 1).
 
 ## 1. Find the signals
 

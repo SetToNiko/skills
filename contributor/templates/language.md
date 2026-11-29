@@ -3,6 +3,7 @@
 - **Catalog:** `kit:catalog/{{language}}.md` | session-only tiers
 - **Preset:** junior | mid | senior
 - **Source of preset:** global defaults copied on {{DATE}} | chosen at onboarding
+- **External source:** none | {{PATH_OR_DESCRIPTION}} (it has priority over the preset)
 
 ## Tools
 
@@ -10,7 +11,7 @@
 
 ## Approved features
 
-<!-- The features that you can use without a question. Group them by tier. -->
+<!-- The features that you can use without a question. Group them by tier. Each line: id, name, reason (basic, preset, source, ticked). -->
 
 ### Basic
 
@@ -20,7 +21,7 @@
 
 ## Not approved
 
-<!-- Features that you detected or offered, but the user did not tick. Ask the user before you use one of these, or any feature that is not in this file. -->
+<!-- Each catalog feature that is not approved. Each line: id, name, reason (refused, not ticked, source: not known, not offered). Ask the user before you use one of these, or any feature that is not in this file. -->
 
 ## Added by the user
 

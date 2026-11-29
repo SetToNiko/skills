@@ -2,7 +2,7 @@
 
 Back to the file that sent you here.
 
-Use this file when the project uses a language that has no catalog in `kit:catalog/`.
+Use this file when the project uses a language that has no catalog in `kit:catalog/`. In setup, do not mark an option as "(Recommended)" (`kit:SKILL.md`, section 1).
 
 ## 1. Ask the user
 

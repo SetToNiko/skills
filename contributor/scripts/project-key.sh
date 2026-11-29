@@ -5,9 +5,12 @@
 #   root=<absolute path of the project root>
 #   remote=<remote URL, or empty>
 #   notes=<notes folder>
-#   status=new | known | collision
+#   status=new | known | collision | multi
 # status=collision: a notes folder with this key exists, but its details.md records a different
 # root and a different remote. The script then gives the first free key with a suffix (-2, -3, ...).
+# status=multi: the current folder is not in a git repository, and two or more of its child folders
+# are git repositories. The output is then only root=, status=multi, and one line project=<path> for
+# each child repository. The session asks the user to select one, and runs the script again in it.
 set -euo pipefail
 
 BASE="${CONTRIBUTOR_HOME:-$HOME/.claude/contributor}/projects"
@@ -21,6 +24,16 @@ if root=$(git rev-parse --show-toplevel 2>/dev/null); then
 else
   root=$(pwd)
   remote=""
+  # A parent folder of many projects is not a project. List the child folders that are git repositories.
+  children=()
+  for d in "$root"/*/; do
+    [[ -e "${d}.git" ]] && children+=("${d%/}")
+  done
+  if [[ ${#children[@]} -ge 2 ]]; then
+    printf 'root=%s\nstatus=multi\n' "$root"
+    printf 'project=%s\n' "${children[@]}"
+    exit 0
+  fi
 fi
 
 key=""
