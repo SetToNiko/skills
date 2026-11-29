@@ -43,6 +43,7 @@ Obey the section "Language rules" of the project-conventions skill in each actio
 - Never document an item that does not exist. If you are not sure, write `TODO: check`.
 - Write short sections and specific examples.
 - Do not change code that is not documentation.
+- Before you reply, read each changed line again, or run `git diff`. Report only the changes that you see there. An edit can fail without an error that you notice.
 - Use Bash only for checks. Run the STE linter of the asd-ste100 skill on each file that you change. Run the doc build of the project, for example `cargo doc` with warnings as errors. Read-only commands such as `git diff` and `grep` are also permitted. Fix each hard finding of the linter and each broken doc link. Never run a command that changes a file.
 
 ## Reply (8 lines or fewer)
