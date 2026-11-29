@@ -1,0 +1,19 @@
+# Notes of {{KEY}}
+
+Read this file first in each session. Then read only the notes that the current step needs.
+
+| File | Contents | Read it when |
+|---|---|---|
+| `details.md` | Root, remote, mode, languages, commands, artifact location, drift-check commit | Always |
+| `tools.md` | Task tracker, connectors, other tools | You create or change an issue, or you use an external tool |
+| `languages/<language>.md` | Tools and approved features of one language | You write code in that language |
+<!--
+Add one line for each topic note when you create it. Examples:
+
+| `architecture.md` | Modules, layers, data flow | You plan or change structure |
+| `code-style.md` | Formatter, linter, naming, file layout | You write code |
+| `commits.md` | Commit, branch, and pull request conventions | You commit, push, or open a pull request |
+| `testing.md` | Test framework, test layout, how to run one test | You write or run tests |
+| `decisions.md` | Decisions of the maintainer | You plan, or you disagree with an approach |
+| `issues.md` | Local issues (no task tracker) | You create or read an issue |
+-->

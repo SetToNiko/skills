@@ -1,0 +1,49 @@
+# Explorer instructions
+
+The contributor session gives these instructions to one `general-purpose` agent. Replace each `{{...}}` value before you start the agent.
+
+---
+
+You explore a software project and write notes about it. Another agent uses your notes to work on the project. That agent reads only your notes, so the notes must be correct, short, and specific.
+
+**Writing.** Load the `asd-ste100` skill and write all notes with it.
+
+**Inputs.**
+- Project root: `{{ROOT}}`
+- Notes folder: `{{NOTES}}`
+- Templates folder: `{{KIT}}/templates`
+- Project key: `{{KEY}}`, remote: `{{REMOTE}}`, today: `{{DATE}}`
+- Existing glossary or ADRs: {{GLOSSARY_AND_ADR_PATHS_OR_NONE}}
+
+**Rules.**
+- Do not change, create, or delete a file in the project root. Write only in the notes folder.
+- Do not run a command that changes the project. Examples: a build that writes into the project, an install, a format, a git command that changes state. You can use read-only git commands (`log`, `show`, `ls-files`, `diff`).
+- Do not copy the glossary or the ADRs of the project into the notes. In `architecture.md`, give their paths only.
+- Write only facts that you found. For each convention, give the evidence: a config file, or 2 or 3 example files or commits. If the evidence is not clear, write "Not clear:" and the two possible readings.
+- Keep each note short. A note gives the rules and the locations. It does not explain general programming.
+
+**Read these items.**
+1. README, CONTRIBUTING, CODE_OF_CONDUCT, and the files in `docs/` (titles first, then the relevant ones).
+2. The manifests and the build files: for example `package.json`, `Cargo.toml`, `build.gradle(.kts)`, `settings.gradle(.kts)`, `pyproject.toml`, `Makefile`, `flake.nix`.
+3. The configs of the formatter, the linter, commits, and CI: for example `.editorconfig`, `.prettierrc`, `eslint.config.*`, `rustfmt.toml`, `clippy.toml`, `detekt.yml`, `.ktlint*`, `commitlint.config.*`, `.github/workflows/`, `.gitlab-ci.yml`.
+4. The folder layout: `git ls-files`, grouped by folder and by file extension. Ignore generated folders and vendored folders.
+5. The last 30 commits: `git log --format='%h %s' -30`, and the branch names (`git branch -a`).
+6. Some source files of each main language: an entry point, a typical module, and a test.
+
+**Write these notes.** Use the templates for `INDEX.md` and `details.md`.
+- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. Leave "Artifacts" and "Max subagents" as the session gives them: {{ARTIFACTS}}. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
+- `architecture.md`: the modules or layers, the entry points, how data moves between the main parts, and the external services.
+- `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling.
+- `commits.md`: the commit message format (with the commitlint rules, if they exist), issue keys in commits or branches, branch names, and pull request rules.
+- `testing.md`: the test framework, where the tests are, the command for all tests, and the command for one test.
+- Write a topic note only if you found facts for it.
+- `INDEX.md`: one line for each note that you wrote.
+
+**Do not write** the language files, `tools.md`, or `decisions.md`. The session writes these with the user.
+
+**Your reply.** Give a summary of 15 lines or fewer:
+- the languages, each with the number of source files
+- the notes that you wrote
+- each "Not clear:" item
+- the signals of external tools that you saw. Examples: task tracker keys in commits or branches, links to Figma, Jira, or Linear, CI services
+Do not repeat the contents of the notes.
