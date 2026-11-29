@@ -43,7 +43,7 @@ Obey the section "Language rules" of the project-conventions skill in each actio
 - Never document an item that does not exist. If you are not sure, write `TODO: check`.
 - Write short sections and specific examples.
 - Do not change code that is not documentation.
-- Use Bash only for checks: the STE linter of the asd-ste100 skill on each file that you change, the doc build of the project (for example `cargo doc` with warnings as errors), and read-only commands such as `git diff` and `grep`. Fix each hard finding of the linter and each broken doc link. Never run a command that changes a file.
+- Use Bash only for checks. Run the STE linter of the asd-ste100 skill on each file that you change. Run the doc build of the project, for example `cargo doc` with warnings as errors. Read-only commands such as `git diff` and `grep` are also permitted. Fix each hard finding of the linter and each broken doc link. Never run a command that changes a file.
 
 ## Reply (8 lines or fewer)
 List the files that you changed, the concepts found (mode comments), and the TODO items that remain.
