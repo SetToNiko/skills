@@ -14,7 +14,7 @@ You explore a software project and write notes about it. Another agent uses your
 - Templates folder: `{{KIT}}/templates`
 - Project key: `{{KEY}}`, remote: `{{REMOTE}}`, today: `{{DATE}}`
 - Existing glossary or ADRs: {{GLOSSARY_AND_ADR_PATHS_OR_NONE}}
-- Branch: `{{BRANCH}}`, artifact location: `{{ARTIFACTS}}`
+- Branch: `{{BRANCH}}`, artifact location: `{{ARTIFACTS}}`, mode: `{{MODE}}`, commits: `{{COMMITS}}`
 
 **Rules.**
 - Do not change, create, or delete a file in the project root. Write only in the notes folder.
@@ -33,7 +33,7 @@ You explore a software project and write notes about it. Another agent uses your
 6. Some source files of each main language: an entry point, a typical module, and a test.
 
 **Write these notes.** Use the templates for `INDEX.md` and `details.md`.
-- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. Leave "Max subagents" empty. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
+- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. "Mode" is the mode above. "Commits" is the commits value above. Leave "Max subagents" and the section "Project tools" empty. The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
 - `architecture.md`: the modules or layers, the entry points, how data moves between the main parts, and the external services.
 - `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling.
 - `commits.md`: the commit message format (with the commitlint rules, if they exist), issue keys in commits or branches, branch names, and pull request rules.

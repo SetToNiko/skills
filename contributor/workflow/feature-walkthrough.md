@@ -44,7 +44,7 @@ Do this section only if the user gave a source.
    - If not, read the PDF with the Read tool (`pages`, 20 pages or fewer in each call).
 2. If the text is longer than 300 lines, do not read all of it. Write it to a temporary file. For each catalog feature, search the file for the id, the name, and the keywords of the feature (for example `data class` or `suspend`). Read only the lines near each match.
 3. Give each catalog feature of the language one state:
-   - **known:** the source teaches the feature, or lists it as known.
+   - **known:** the source teaches the feature, or lists it as known. A page or a slide that explains a feature teaches it. The main code example of a page or a slide also teaches each feature that it uses. A use only inside an argument or inside a one-line call is not sufficient. Then the state is "not covered".
    - **not known:** the source says that the contributor does not know the feature, or that the feature is out of scope.
    - **not covered:** the source does not give the feature. If you are not sure, use "not covered".
 4. For each feature that is "known" or "not known", keep the evidence: the file and the page, or the line.
@@ -72,7 +72,15 @@ Show the features in this order. If a list is empty, skip it, and tell the user 
    - in contribute mode: the number of matches and the first match (`path:line`), or "not detected".
 3. **Candidate list.** In contribute mode: the detected features with the default state "not approved". In co-create mode: all features with the default state "not approved". Use a checklist. The question text is: "These features are not approved. Tick a feature to approve it for this project only. Type other features in 'Other'." One option for each feature. The description is the name and the reason: "above the preset <preset>", or "source: not known, <file and page>". In contribute mode, add the number of matches and the first match.
 
+In both lists, if the IDE or a project wizard generated the file of the first match, add "(template)" after the match.
+
 Split a long list into more questions: "Approved (1 of 3)", "Approved (2 of 3)". Never put two or more features in one option.
+
+**A list with more than 8 features.** Do not use checklists for this list. Show the list as text: one line for each feature, with the id, the name, the reason, and the matches. Then ask one question:
+- Approved list: **Accept all**, or **Refuse some** (the user types the ids to refuse in "Other").
+- Candidate list: **Approve none**, or **Approve some** (the user types the ids to approve in "Other").
+
+The result is the same as the result of the checklists. A typed id is the same as a ticked feature.
 
 **Result:**
 - **Approved:** each feature of the approved lists that the user did not tick, and each candidate that the user ticked.
@@ -81,7 +89,7 @@ Split a long list into more questions: "Approved (1 of 3)", "Approved (2 of 3)".
 
 ## 6. Tools
 
-Get the tools for this language from `details.md` (section "Commands") and `code-style.md`: compiler, build tool, formatter, linter, test runner. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command.
+Get the tools for this language from `details.md` (section "Commands") and `code-style.md`: compiler, build tool, formatter, linter, test runner. Do not include a tool that is not for this language (for example a commit hook). The onboarding asks about these tools in a separate step. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command.
 
 A ticked tool is approved. A tool that is not ticked is not approved.
 

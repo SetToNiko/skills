@@ -6,6 +6,7 @@
 - **First explored:** {{DATE}}
 - **Checked at commit:** `{{COMMIT}}`
 - **Artifacts:** notes | project
+- **Commits:** contributor | maintainer
 - **Branch at exploration:** `{{BRANCH}}`
 - **Max subagents:**
 
@@ -23,6 +24,10 @@
 - **Lint:**
 - **Format:**
 - **Run:**
+
+## Project tools
+
+<!-- The approved tools that are not for one language: commit hooks, scripts at the root, task runners. One line each, with the command. The tools of a language are in its language file. -->
 
 ## Artifact moves
 

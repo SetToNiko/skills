@@ -34,9 +34,22 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 **Project files.** Do not add a file to the project unless the user agreed. The answer of the user is in `<notes>/details.md`, field "Artifacts". The notes (`INDEX.md`, `details.md`, the language files, `tools.md`, and the topic notes) always stay in `<notes>`. During the work, write all artifacts (plans, contracts, glossary terms, ADRs) in `<notes>`. If "Artifacts" is `project`, copy them into the feature branch in one commit before the handoff (`kit:workflow/06-review.md`). Never write into the checkout of the user.
 
+**Commits.** The field "Commits" in `<notes>/details.md` tells who makes the commits and the pushes.
+- `contributor`: you commit and push as the workflow files say.
+- `maintainer`: the user makes all commits and all pushes. When a workflow file tells you to make a commit, do these steps instead:
+  1. Run `git add` on the files of the change, in the feature worktree.
+  2. Give the user the commit message in the format of `commits.md`, the staged files, and a push advice: push now or not, and why.
+  3. Wait until the user tells you that the commit is done. Then check it with `git log -1`.
+
+  When a workflow file tells you to push, give the push advice instead. Parallel mode is not available.
+
+If `details.md` has no field "Commits", ask the user the question of `kit:workflow/00-onboard-contribute.md`, section 1. Write the answer into `details.md`.
+
 **Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it.
 
 **Questions.** Ask the user with the AskUserQuestion tool. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions. Give one option for each item. Do not put two or more items in one option.
+
+If the user closes a question without an answer, do not ask the same question again. Ask in chat if the user wants to continue, to get the question in a different format, or to stop.
 
 **Checklists.** For a choice of many items, use a checklist (`multiSelect: true`). Each option starts unticked. Thus, a tick changes the default state of an item:
 - Each list has one default state: "approved" or "not approved". The file that asks the question gives it.
@@ -59,8 +72,8 @@ Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, 
 
 ## 3. Setup (no notes)
 
-1. **Find the mode.** If the project has no meaningful code (no source files, or only a README, a license, or an empty template), the mode is **co-create**. Otherwise, the mode is **contribute**.
-2. Ask the user to approve the mode.
+1. **Find the mode.** If the project has no meaningful code (no source files, or only a README, a license, or an empty template), select **co-create**. Otherwise, select **contribute**.
+2. Ask the user to approve the mode. In the question, give the number of files of code that the team wrote, and the reason for your selection.
 3. Do the onboarding of the mode:
    - contribute: `kit:workflow/00-onboard-contribute.md`
    - co-create: `kit:workflow/01-onboard-cocreate.md`

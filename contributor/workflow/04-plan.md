@@ -4,7 +4,7 @@ Back to `kit:SKILL.md`, section 5.
 
 You and the user make a plan together. Both of you follow the plan. You do not write code in this step.
 
-**Where the files go.** Write the plan, the contract, and all artifacts of the planning (glossary terms, ADRs) in `<notes>`. If the field "Artifacts" in `details.md` is `project`, you copy them into the feature branch before the handoff (`kit:workflow/06-review.md`, section 3). Never write them into the checkout of the user.
+**Where the files go.** Write the plan, the contract, and all artifacts of the planning (glossary terms, ADRs) in `<notes>`. If the field "Artifacts" in `details.md` is `project`, you copy them into the feature branch before the handoff (`kit:workflow/06-review.md`, section 2). Never write them into the checkout of the user.
 
 ## 1. Make the plan file
 
@@ -52,7 +52,7 @@ For each item in "New issues", ask the user: **Create**, **Keep local**, or **Dr
 
 ## 6. Mode
 
-Ask the user:
+If the field "Commits" in `details.md` is `maintainer`, use "Single agent", and do not ask (`kit:SKILL.md`, section 1, "Commits"). Otherwise, ask the user:
 - **Single agent:** you do the steps one after the other.
 - **Parallel:** subagents do the steps of a wave at the same time.
 

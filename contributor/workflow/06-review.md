@@ -28,6 +28,8 @@ Do these checks in the feature worktree. Correct each problem with a new commit,
 
 Do not push before the user selects an option that pushes.
 
+If the field "Commits" in `details.md` is `maintainer`, do not ask the question of step 3. Give the PR description and the push advice. The user pushes and opens the pull request. Then the user tells you the PR number, if there is a PR.
+
 ## 3. Review exchange
 
 The user gives comments in the PR or in the terminal. For PR comments, read them with the tracker connector, or with `gh pr view <n> --comments` and `gh api repos/<owner>/<repo>/pulls/<n>/comments`.

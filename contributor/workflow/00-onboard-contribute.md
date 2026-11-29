@@ -4,9 +4,9 @@ Back to `kit:SKILL.md`, section 3.
 
 Use this file when the project has code, and you join it as a contributor. Do the steps in this order. In setup, do not mark an option as "(Recommended)" (`kit:SKILL.md`, section 1).
 
-## 1. Artifact location
+## 1. Artifacts and commits
 
-Ask the user one question:
+Ask the user two questions in one call:
 
 > Where do I keep the artifacts of my work on this project (glossary, ADRs, plans, boundary contracts)?
 > - **Notes folder** (`<notes>`): I add no file to the project.
@@ -14,7 +14,11 @@ Ask the user one question:
 
 My notes about the project stay in `<notes>` for both answers.
 
-Record the answer in the field "Artifacts" of `details.md`. Create `<notes>` now if it does not exist.
+> Who makes the commits and the pushes?
+> - **I make them** (`contributor`): I commit each step in my worktree. I push only after you approve it.
+> - **You make them** (`maintainer`): I stage the files of each step, and I give you the commit message and a push advice. You commit and push.
+
+Create `<notes>` now if it does not exist. Keep the answers. The explorer writes them to the fields "Artifacts" and "Commits" of `details.md` (section 2).
 
 Leave the field "Max subagents" empty. The step "Plan" sets it (`kit:workflow/04-plan.md`).
 
@@ -22,7 +26,7 @@ Leave the field "Max subagents" empty. The step "Plan" sets it (`kit:workflow/04
 
 1. Check the state of the checkout:
    - Get the current branch: `git branch --show-current`.
-   - Get the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD`. If this command fails, the default branch is `main` or `master`.
+   - Get the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||'`. If the output is empty, the default branch is `main` or `master`.
    - Get the changes that are not committed: `git status --porcelain`.
 
    If the checkout is not on the default branch, ask the user one question: **Explore the current branch** or **Stop**. With "Stop", the user changes the branch and starts the skill again. If the checkout has changes that are not committed, tell the user in one line that the explorer reads only the committed files.
@@ -38,15 +42,19 @@ For each language in the section "Languages" of `details.md`, look for `kit:cata
 
 For each language, do `kit:workflow/feature-walkthrough.md`. It writes `<notes>/languages/<language>.md`. Do not continue until each language has its file.
 
-## 5. Tracker and tools
+## 5. Project tools
+
+Get the tools that are not for one language from `details.md` (section "Commands"): commit hooks, scripts at the root, task runners. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command. Write the approved tools to the section "Project tools" of `details.md`. If there are no such tools, skip this step.
+
+## 6. Tracker and tools
 
 Do `kit:workflow/tools-check.md`. It writes `<notes>/tools.md`.
 
-## 6. Summary
+## 7. Summary
 
 Give the user a summary of 15 lines or fewer:
 - the mode, the languages, and the commands (build, test, lint, format)
 - the main conventions (commit format, style tools, test layout)
 - the "Not clear:" items of the explorer, each as a question
 
-Ask the user to correct the notes. Write each correction in the note that it changes. Do not start work before the user agrees with the notes.
+Ask the user to correct the notes. Write each correction in the note that it changes. If an answer changes how you work, and not only a fact of the project, also record it in `decisions.md`, with the date. Do not start work before the user agrees with the notes.

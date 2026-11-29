@@ -6,6 +6,12 @@
 - **Project or board:** {{KEY_OR_URL}}
 - **Connector:** {{CONNECTOR_NAME}} | not connected (recommended on {{DATE}})
 
+## Git host
+
+- **Host:** GitHub | GitLab | other: {{NAME}}
+- **CLI:** `gh` | `glab` | none. Status: logged in | not logged in | missing (recommended on {{DATE}})
+- **Pull requests:** opened by the contributor | opened by the user
+
 ## Other tools
 
 <!-- One line for each tool that the project uses and that has an MCP server, a plugin, or a connector for Claude. -->
