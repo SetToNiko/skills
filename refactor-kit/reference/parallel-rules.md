@@ -27,7 +27,7 @@ The plan must obey these rules. `wave-start.sh` checks rules 1 to 4.
 4. No step owns the plan file.
 5. A step owns its test files too. If two steps add tests to the same test file, put them in different waves.
 6. A step that defines an interface comes in an earlier wave than the steps that use it.
-7. A step that changes a function signature or the visibility of an item owns each file that uses the item, test modules included. Before you write `Owns:`, search for each caller, for example with `grep -rn "<name>("`. If another step of the wave owns a caller file, put the two steps in different waves.
+7. A step that changes a function signature or the visibility of an item owns each file that uses the item, test modules included. Before you write `Owns:`, search for each caller, for example with `grep -rn "<name>("` for a function and `grep -rn "\.<name>\b"` for a field. If another step of the wave owns a caller file, put the two steps in different waves.
 
 **Do not run steps in parallel in these cases:**
 - The steps change the same file. Make them separate waves, or merge them into one step.
