@@ -93,16 +93,16 @@ BEGIN {
 # Section 6 holds the phases and the steps.
 /^## 6\./ { in_plan = 1; next }
 /^## [0-9]+\./ { in_plan = 0 }
-in_plan && /^### Phase [0-9]+:/ {
+in_plan && /^### Phase ([0-9]+|D):/ {
   phases++
   num[phases] = $3; sub(/:$/, "", num[phases])
-  name[phases] = $0; sub(/^### Phase [0-9]+: */, "", name[phases])
+  name[phases] = $0; sub(/^### Phase ([0-9]+|D): */, "", name[phases])
   next
 }
-in_plan && /^- \[[ x]\] P[0-9]+\.[0-9]+ / && phases > 0 {
+in_plan && /^- \[[ x]\] (P[0-9]+|D)\.[0-9]+ / && phases > 0 {
   p = phases
   done = ($0 ~ /^- \[x\]/)
-  match($0, /P[0-9]+\.[0-9]+/); id = substr($0, RSTART, RLENGTH)
+  match($0, /(P[0-9]+|D)\.[0-9]+/); id = substr($0, RSTART, RLENGTH)
   title = $0; sub(/^- \[[ x]\] [^ ]+ /, "", title); sub(/ *[|].*/, "", title); sub(/: .*/, "", title)
   wave = ""
   if (match($0, /\| *Wave: *[0-9]+/)) { wave = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", wave) }
@@ -117,13 +117,26 @@ in_plan && /^- \[[ x]\] P[0-9]+\.[0-9]+ / && phases > 0 {
   }
   next
 }
+# Section 11: the rows "| Documentation | status |" and "| Final review | status |".
+/^\| (Documentation|Final review) *\|/ {
+  split($0, cell, "|"); extra_n++; extra_name[extra_n] = trim(cell[2]); extra_st[extra_n] = trim(cell[3])
+}
 # Section 11: the rows "| Phase N review | status |".
 /^\| Phase [0-9]+ review *\|/ {
   split($0, cell, "|"); r = trim(cell[2]); sub(/^Phase /, "", r); sub(/ .*/, "", r)
   review[r] = trim(cell[3])
 }
+# The text when all plan phases are done. It names the next open row of section 11.
+function all_done_text(   e) {
+  for (e = 1; e <= extra_n; e++) {
+    if (extra_name[e] == "Documentation" && has_docs_phase) continue
+    if (extra_st[e] != "done" && extra_st[e] != "skipped") return "all plan phases are done. Next: " extra_name[e] " (" extra_st[e] ")."
+  }
+  return "all phases are done."
+}
 END {
   current = 0
+  for (p = 1; p <= phases; p++) if (num[p] == "D") has_docs_phase = 1
   for (p = 1; p <= phases; p++) {
     c = checked[p] + 0; s = steps[p] + 0
     wd = 0
@@ -163,7 +176,7 @@ END {
     exit
   }
   if (line_only) {
-    if (current == 0) { print "Refactor: all phases done"; exit }
+    if (current == 0) { print "Refactor: " all_done_text(); exit }
     p = current
     out = "Phase " num[p] ": " pct[p] " % (" (checked[p] + 0) "/" steps[p] " steps"
     if (waves[p] > 0) out = out ", wave " wdone[p] "/" waves[p]
@@ -181,10 +194,14 @@ END {
       mark = (p == current) ? "**" : ""
       printf "| %s%s %s%s | %d/%d (%d %%) | %s | %s | %s |\n", mark, num[p], name[p], mark, checked[p] + 0, steps[p] + 0, pct[p], w, rev[p], status[p]
     }
-    if (bp == 0) { print ""; print "All phases are done."; exit }
+    for (e = 1; e <= extra_n; e++) {
+      if (extra_name[e] == "Documentation" && has_docs_phase) continue
+      printf "| %s | - | - | - | %s |\n", extra_name[e], extra_st[e]
+    }
+    if (bp == 0) { print ""; print all_done_text(); exit }
     print ""
   }
-  if (bp == 0) { print "All phases are done."; exit }
+  if (bp == 0) { print all_done_text(); exit }
   printf "### Phase %s board (%d %%)\n\n", num[bp], bpct
   rows = nt; if (ni > rows) rows = ni; if (nc > rows) rows = nc
   print "| ToDo | InProgress | Completed |"
