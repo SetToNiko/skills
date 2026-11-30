@@ -21,6 +21,10 @@ For each connector, give its type to the user: a claude.ai connector (tool names
 
 For each matched connector, make one read-only call that reaches the project or the site of the signal. Example for Jira: list the accessible sites, then search one issue of the project. If the call fails, or the connector cannot reach the site, handle the connector as not connected. Tell the user the site that the connector reaches and the site of the signal.
 
+If the tracker is connected, search it one time for the rules of the team: a text search for "Definition of Done" (Jira: JQL `text ~ "Definition of Done"`). Copy each rule that you find, with its source issue, into the section "Definition of Done" of `details.md`. If you find none, write "none found".
+
+Ask the user if you can change the status of the issues: never, with a question each time, or for the issues of one assignee. Record the answer in `tools.md`, field "Status changes".
+
 For the git host, check its CLI: `gh auth status` for GitHub, `glab auth status` for GitLab. If the CLI is missing or not logged in, handle it as not connected. Then the user opens the pull requests.
 
 ## 3. Ask about the gaps

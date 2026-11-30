@@ -41,8 +41,18 @@ else
   base="$(git merge-base HEAD "$BASE_BRANCH")" || die "No common commit with the base branch $BASE_BRANCH."
 fi
 
-# Changed files: committed since base, uncommitted, and untracked (not ignored).
-changed="$( { git diff --name-only "$base" HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)"
+LOCATION="$(plan_field Location)"
+if [ "$LOCATION" = "checkout" ]; then
+  # In the checkout, the user and the IDE change other files. Check only what goes into the commits.
+  changed="$( { git diff --name-only "$base" HEAD; git diff --name-only --cached; } | sort -u)"
+  other="$( { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u)"
+  if [ -n "$other" ]; then
+    echo "Not checked (not staged, in the checkout): $(echo "$other" | wc -l) files."
+  fi
+else
+  # Changed files: committed since base, uncommitted, and untracked (not ignored).
+  changed="$( { git diff --name-only "$base" HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)"
+fi
 if [ -z "$changed" ]; then
   echo "No changes."
   exit 0

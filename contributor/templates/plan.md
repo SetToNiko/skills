@@ -8,8 +8,11 @@
 - **Max subagents:** {{N_OR_EMPTY}}
 - **Base branch:** `{{BASE}}`
 - **Feature branch:** `contrib/{{slug}}`
+- **Location:** worktree | checkout
 - **Worktree:** `{{WORKTREE_PATH}}`
 - **Pull request:** {{LINK_OR_NONE}}
+
+<!-- The scripts read the header values. Write only the value in backticks: an absolute path, a branch name, or a commit. Put notes in the log, not after the value. -->
 
 ## Goal
 

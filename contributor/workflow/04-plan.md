@@ -20,6 +20,7 @@ Load the `grill-with-docs` skill. If the user does not have it, recommend it to 
 Grill the task with the user until the goal and the scope are clear. Tell `domain-modeling` to write the glossary and the ADRs in `<notes>`, not in the project root.
 
 During the grilling:
+- The grilling skill decides the questions and their order. Ask them one at a time with AskUserQuestion, not in a chat round. Put the recommended answer first, with "(Recommended)". After each answer, compute the next question.
 - Write the goal and the out-of-scope items into the plan as soon as the user decides them.
 - When the grilling finds work that is outside the task, add it to "New issues" in the plan. Do not create the issue yet.
 - Use the push-back rule of `kit:SKILL.md`, section 1.
@@ -45,6 +46,8 @@ If `architecture/system.md` exists (co-create mode), the feature contract must a
 ## 4. Steps
 
 Write the steps into the plan in the format of `kit:templates/plan.md`. Each step is one commit. Each step has a check. The `Owns` of each step is inside the `Owns` of the contract.
+
+A step can connect new code to a library API, for example a parameter type of a theme or a component. Then read the signature of that API before the plan is approved. Use the source, the docs, or a small compile test. Write the type in the step (for example "`Shapes` accepts only `CornerBasedShape`"). Also check that the API is approved in the language file. If it is not, ask the user before you write the step.
 
 ## 5. New issues
 

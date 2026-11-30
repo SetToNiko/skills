@@ -30,6 +30,10 @@
 
 <!-- The approved tools that are not for one language: commit hooks, scripts at the root, task runners. One line each, with the command. The tools of a language are in its language file. -->
 
+## Definition of Done
+
+<!-- The rules of the team for a finished story, with the source (issue key or file). "none found" if the tracker and the repository have none. -->
+
 ## Artifact moves
 
 <!-- When the user changes the artifact location later, record what moved and where. -->

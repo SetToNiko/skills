@@ -18,7 +18,7 @@ After the merge, do these steps in order:
 1. Remove the feature worktree: `git worktree remove <worktree>`. Remove the local branch `contrib/<slug>`. Remove the remote branch only if the user approves it.
 2. If step worktrees remain from parallel mode, run `kit:scripts/wave-clean.sh --plan <plan> <step ids>`.
 3. Set the plan "Status" to `done`. Add "merged" to the log. Keep the plan file as history. In `INDEX.md`, change the line of the plan to the status `done`.
-4. **Issue:** ask the user if you close or update the linked issue. Then do it with the tracker connector, or with `gh`.
+4. **Issue:** after the merge, check the "Done when" criteria of each issue of the plan. If they are true, move the issue to Done, as the field "Status changes" of `tools.md` allows. If that field does not allow it, ask the user. Update the text of each issue to the merged code. Use the tracker connector, or `gh`.
 5. **Drift-check commit:** pull or fetch the base branch if the user agrees. Write `git rev-parse <base branch>` into "Checked at commit" in `details.md`.
 
 ## 3. Next

@@ -5,6 +5,7 @@
 - **Tracker:** GitHub Issues | Jira | Linear | other: {{NAME}} | none (use `issues.md`)
 - **Project or board:** {{KEY_OR_URL}}
 - **Connector:** {{CONNECTOR_NAME}} | not connected (recommended on {{DATE}})
+- **Status changes:** never | ask each time | for the issues of {{ASSIGNEE}}
 
 ## Git host
 

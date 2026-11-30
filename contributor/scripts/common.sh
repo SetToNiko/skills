@@ -38,7 +38,21 @@ parse_plan_arg() {
 
 # Prints the value of a field "- **Name:** value" of a file, without backticks.
 md_field() {
-  sed -n "s/^- \*\*$2:\*\* *//p" "$1" | head -n1 | tr -d '`' | sed 's/ *$//'
+  local line value
+  line="$(sed -n "s/^- \*\*$2:\*\* *//p" "$1" | head -n1)"
+  # A value in backticks: keep only that value, without a note after it.
+  if [[ "$line" == *'`'*'`'* ]]; then
+    value="${line#*\`}"
+    value="${value%%\`*}"
+  else
+    value="$line"
+  fi
+  value="${value%"${value##*[! ]}"}"
+  # shellcheck disable=SC2088 # A literal ~/ in the notes, not a path to expand here.
+  if [[ "$value" == '~/'* ]]; then
+    value="$HOME/${value#\~/}"
+  fi
+  printf '%s\n' "$value"
 }
 
 plan_field() { md_field "$PLAN" "$1"; }
@@ -77,10 +91,16 @@ step_regex() { echo "${1//./\\.}"; }
 
 # Prints the plan line of one step, or nothing.
 step_line() {
-  grep -m1 -E -- "^- \[[ x]\] $(step_regex "$1") " "$PLAN" || true
+  local steps
+  steps="$(md_section "$PLAN" Steps)"
+  grep -m1 -E -- "^- \[[ x]\] $(step_regex "$1") " <<<"$steps" || true
 }
 
-step_is_done() { grep -q -E -- "^- \[x\] $(step_regex "$1") " "$PLAN"; }
+step_is_done() {
+  local steps
+  steps="$(md_section "$PLAN" Steps)"
+  grep -q -E -- "^- \[x\] $(step_regex "$1") " <<<"$steps"
+}
 
 # Prints the value of one field of a step. Example: step_field S2 Owns
 step_field() {

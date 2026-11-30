@@ -17,9 +17,14 @@ Test mode is for the development of this skill. It runs one phase of the skill o
 | `plan` | The steps "Propose" and "Plan". | Test notes |
 | `implement` | The steps "Propose" to "Implement". | Test notes |
 | `review` | The steps "Propose" to "Review", without the hand-off actions that publish. | Test notes |
+| `loop` | The drift check and the full work loop to "Close". | Test notes |
 | `full` | Setup and the full work loop to "Close". | Nothing |
 
 "Test notes" are the notes of an earlier test run that the user kept. If they do not exist, tell the user, and run `setup` first.
+
+If test notes exist and the phase is `setup` or `full`, ask the user:
+- **Back up the notes and onboard again:** move `<notes>` to `<notes>.bak-<date>`. Then run the phase.
+- **Stop.**
 
 If the phase is not in the table, show the table and ask the user to select a phase.
 
@@ -44,6 +49,8 @@ Make these changes to the normal rules of the skill. They apply to the full test
 - write outside the sandbox, except the test worktree and the test branches.
 
 When the normal flow comes to one of these actions, do not do it. Show what you would do (for example the issue text or the PR description), and continue.
+
+The user can permit one of these actions for one test run. Record the permission in `decisions.md` and in `REPORT.md`, with its exact scope (for example "change the status of the issues of <person>"). Do the action only inside that scope. Do not widen a permission by yourself: for a new issue, a new branch, or a new action, ask again.
 
 Ask the questions of the flow as normal. The user can give test answers. Do not tell the user that an answer is "wrong" for a real project.
 

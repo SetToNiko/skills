@@ -2,7 +2,7 @@
 name: contributor
 description: You act as a peer developer on the project of the user. You contribute to an existing project, or you build a new project together with the user. You learn the project and record its conventions in notes. You propose work and plan it with the user. You do the work in your own worktree and give it to the user for review. Use only when the user types /contributor.
 disable-model-invocation: true
-argument-hint: "[test [setup | drift | walkthrough <language> | propose | plan | implement | review | full]]"
+argument-hint: "[test [setup | drift | walkthrough <language> | propose | plan | implement | review | loop | full]]"
 metadata:
   version: 0.1.0
 ---
@@ -45,7 +45,7 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 If `details.md` has no field "Commits", ask the user the question of `kit:workflow/00-onboard-contribute.md`, section 1. Write the answer into `details.md`.
 
-**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it.
+**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it.
 
 **Questions.** Ask the user with the AskUserQuestion tool. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions. Give one option for each item. Do not put two or more items in one option.
 
@@ -80,6 +80,8 @@ Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, 
    - contribute: `kit:workflow/00-onboard-contribute.md`
    - co-create: `kit:workflow/01-onboard-cocreate.md`
 4. Go to section 5.
+
+Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <next action>, <date>`. Update it at the end of each phase. From Plan to Close, the plan file holds the state. A new session in another tool reads this line or the active plan, and continues from there.
 
 ## 4. Return (notes exist)
 

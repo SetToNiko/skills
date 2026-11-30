@@ -2,11 +2,21 @@
 
 Back to `kit:SKILL.md`, section 5.
 
-You do the plan in your own worktree. The checkout of the user does not change.
+You do the plan in your own worktree, or in the checkout of the user if the user selects it.
 
-## 1. Make the feature worktree
+## 1. Select the location
 
-Do this one time for each plan. The values come from the plan header.
+Do this one time for each plan. If the field "Location" of the plan has a value (a return session), use it.
+
+Ask the user where you write the code. Recommend `checkout` if the field "Commits" in `details.md` is `maintainer`:
+- **worktree:** a separate folder and branch. The checkout of the user does not change. Do section 1a.
+- **checkout:** the main checkout of the user, on its current branch. The user sees each change directly. Do section 1b.
+
+Write the answer into the field "Location" of the plan. Then run the build and the tests of `details.md` one time, before the first step. This is the baseline. If a command fails, tell the user, and stop before the first step. Save the lint result as the baseline for "no new warnings".
+
+### 1a. Make the feature worktree
+
+The values come from the plan header.
 1. Get the root of the main checkout: `git rev-parse --show-toplevel`.
 2. The worktree path is `<parent of the root>/<root folder name>-contrib-<slug>`. Write it in the field "Worktree" of the plan.
 3. Run `git worktree add -b contrib/<slug> <worktree path> <base branch>`.
@@ -14,6 +24,16 @@ Do this one time for each plan. The values come from the plan header.
 5. Add "worktree created" to the log of the plan.
 
 If the worktree exists (a return session), use it. Do not make it again.
+
+### 1b. Use the checkout
+
+1. Do not make a worktree. Write the checkout root into "Worktree", the current branch into "Feature branch", and `git rev-parse HEAD` into "Base branch". Thus the boundary check counts all commits of the plan.
+2. Add "work in the checkout" to the log of the plan.
+
+Rules for each step in the checkout:
+- Stage only the files of the step. Never run `git add -A`. Stage them before you run the boundary check, because in the checkout it reads only committed and staged files.
+- Tell the user one time: do not edit an owned file during a step without telling you. Otherwise the boundary check cannot separate the edits.
+- If a step changes a file that has staged changes of the previous step, write the change without staging it. Tell the user to commit with `git commit` (not `git commit -a`) and not with an IDE dialog that selects all changes.
 
 ## 2. Single-agent mode
 
@@ -26,6 +46,15 @@ For each step that is not done, in order:
 6. Make one commit, in the format of `commits.md`, with STE text.
 7. Mark the step as done in the plan (`- [x]`). Add "step <id> done" to the log.
 8. Tell the user in one line: "S2 done: <subject>. Next: S3."
+
+When the first step of an issue starts, move the issue to In Progress, as the field "Status changes" of `tools.md` allows. When a step changes a value that the issue text names, update the issue text, or propose the update.
+
+If the user asks for a change to a step that is staged and not committed:
+1. Change the code, and stage it with the step.
+2. If the change replaces a decision, record it in `decisions.md`. Update the step text in the plan.
+3. Run items 3 to 5 again.
+
+If the user puts a change into the commit of another step, add its files to the Owns of that step. Record it in the plan log.
 
 ## 3. Parallel mode
 

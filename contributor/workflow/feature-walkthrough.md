@@ -44,12 +44,14 @@ Do this section only if the user gave a source.
    - If `pdftotext` is on `PATH`, run `pdftotext -layout <file> -`.
    - If not, and `nix` is on `PATH`, run `nix shell nixpkgs#poppler-utils -c pdftotext -layout <file> -`.
    - If not, read the PDF with the Read tool (`pages`, 20 pages or fewer in each call).
+   - Also run OCR on each page, because slides often show code as images: `pdftoppm -r 150 -gray -png <file> <prefix>`, then `tesseract <page image> - -l eng+fra` for each page. Use the text layer and the OCR text together.
 2. If the text is longer than 300 lines, do not read all of it. Write it to a temporary file. For each catalog feature, search the file for the id, the name, and the keywords of the feature (for example `data class` or `suspend`). Read only the lines near each match.
 3. Give each catalog feature of the language one state:
    - **known:** the source teaches the feature, or lists it as known. A page or a slide that explains a feature teaches it. The main code example of a page or a slide also teaches each feature that it uses. A use only inside an argument or inside a one-line call is not sufficient. Then the state is "not covered".
    - **not known:** the source says that the contributor does not know the feature, or that the feature is out of scope.
    - **not covered:** the source does not give the feature. If you are not sure, use "not covered".
 4. For each feature that is "known" or "not known", keep the evidence: the file and the page, or the line.
+Then make a list of the library APIs of the source (for example Compose composables and modifiers, Android resources), with the file and the page. Write it to `<notes>/languages/<language>-apis.md`. Ask the user to review it. Search with the API name and the related names. Never report "the source does not show X" from one exact-word search.
 
 ## 4. Find the default state of each feature
 
@@ -94,6 +96,8 @@ The result is the same as the result of the checklists. A typed id is the same a
 Get the tools for this language from `details.md` (section "Commands") and `code-style.md`: compiler, build tool, formatter, linter, test runner. Do not include a tool that is not for this language (for example a commit hook). The onboarding asks about these tools in a separate step. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command.
 
 A ticked tool is approved. A tool that is not ticked is not approved.
+
+After the approval, run a cheap command of each approved build or test tool, for example `./gradlew --version`. If it fails, tell the user the error. Write the result in the section "Tools" of the language file: "works" or "fails: <reason>".
 
 ## 7. Write the language file
 

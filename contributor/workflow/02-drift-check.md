@@ -4,6 +4,12 @@ Back to `kit:SKILL.md`, section 4.
 
 The notes can be old. Other people can commit after your last session. Do this check at the start of each return session.
 
+First, compare with the remote. Run `git ls-remote origin <current branch>`. If the remote tip is not `git rev-parse HEAD`, tell the user. Ask:
+- **Pull first:** the user pulls, or approves that you run `git pull --ff-only`. Then continue.
+- **Continue with the local state:** the check covers only the local commits.
+
+If the branch has no remote, continue.
+
 1. Get the commit of the field "Checked at commit" in `<notes>/details.md`. Call it `<last>`.
 2. If `<last>` is the same as `git rev-parse HEAD`, the notes are current. Do step 6 only.
 3. If `<last>` is not in the history (`git merge-base --is-ancestor <last> HEAD` fails), tell the user, and ask if you do a full exploration again (`kit:workflow/00-onboard-contribute.md`, section 2).
