@@ -13,6 +13,8 @@
 #   With <since commit>, only the files that changed between that commit and HEAD.
 #   --facet limits the run to one facet (style, organization, or practices). It can repeat.
 #   --max gives the number of hits to print for each rule (default 10).
+#   --files <list file> reads only the files of the list (one path relative to the project root on
+#   each line, or the output of user-files.sh). It replaces <since commit>.
 #   Output: one line for each hit, separated by tabs:
 #     <catalog>/<id> <level> <path:line> <text of the line>
 #   and one last line: "<n> hits for <m> rules".
@@ -111,11 +113,12 @@ fi
 root="${1:-}"
 [[ -d "$root" ]] || die "Give the project root. Example: check-rules.sh catalog/kotlin ."
 shift
-since="" max=10 facets=()
+since="" max=10 facets=() list=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --facet) facets+=("$2"); shift 2 ;;
     --max) max="$2"; shift 2 ;;
+    --files) list="$(realpath "$2")"; shift 2 ;;
     *) [[ -z "$since" ]] || die "Unknown argument: $1"; since="$1"; shift ;;
   esac
 done
@@ -133,7 +136,11 @@ for g in "${globs_list[@]}"; do glob_args+=(--glob "$g"); done
 for g in "${excludes_list[@]}"; do [[ -n "$g" ]] && glob_args+=(--glob "!$g"); done
 
 targets=(.)
-if [[ -n "$since" ]]; then
+if [[ -n "$list" ]]; then
+  # A line of user-files.sh has the path in its last field. The summary line has no path.
+  mapfile -t targets < <(awk -F'\t' 'NF >= 3 { print $3; next } NF == 1 && $1 !~ / files, / { print $1 }' "$list")
+  [[ ${#targets[@]} -gt 0 ]] || { echo "0 hits for 0 rules"; exit 0; }
+elif [[ -n "$since" ]]; then
   targets=()
   while read -r f; do
     keep="no"

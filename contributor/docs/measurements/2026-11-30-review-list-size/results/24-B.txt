@@ -1,0 +1,24 @@
+compose/unit-noun | 177 | ShowTrainerCard is a verb phrase, not a noun
+android/vm-no-lifecycle | 109 | ProfileViewModel receives an Android Context
+kotlin/nullable-boolean | 78 | Nullable Boolean uses ?: false instead of == true
+kotlin/foreach | 82 | forEach on non-nullable list, not in a chain
+kotlin/expression-body | 60 | Single-expression body uses block with return
+android/ui-no-data-source | 165 | Composable uses TrainerDao directly, not a repository
+kotlin/class-member-order | 49 | Companion object comes before the property declaration
+android/di-constructor | 123 | Repository created inside ViewModel, not constructor-injected
+compose/lazy-index-of | 169 | indexOf inside items block; use itemsIndexed
+android/no-data-in-components | 146 | Activity keeps app data in cachedTrainers
+android/braces-required | 98 | for loop body has no braces
+compose/remember-keys | 196 | remember uses trainers but has no key
+android/blank-between-members | 137 | No blank line between add and clearMessage
+compose/modifier-name | 177 | Modifier parameter named mod, not modifier
+kotlin/trimindent | 71 | Multiline string without trimIndent
+kotlin/val-default | 104 | retries never changes but is declared var
+compose/saveable-config-change | 193 | Search query uses remember; lost on configuration change
+android/ui-no-events | 127 | ViewModel sends events to UI through Channel
+kotlin/named-arguments | 87 | Boolean arguments passed without names
+android/vm-screen-level | 157 | ViewModel used in reusable FavoriteButton component
+compose/emit-xor-return | 205 | LevelLabel emits Text and returns a Boolean
+compose/param-order | 186 | Optional showLevel comes before modifier
+compose/no-backward-write | 195 | renderCount written during composition
+kotlin/default-params | 68 | Overload used instead of a default parameter value

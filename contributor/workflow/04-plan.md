@@ -12,10 +12,12 @@ You and the user make a plan together. Both of you follow the plan. You do not w
 2. Make a slug from the task: lowercase words with hyphens, 4 words or fewer.
 3. Copy `kit:templates/plan.md` to `<notes>/plans/<NNN>-<slug>.md`. Fill the header:
    - "Status" is `planning`.
+   - "Kind" is `conformity` for a conformity pass (a check of the code against the catalogs). Else it is `change`.
    - "Base branch" is the current branch of the user (`git branch --show-current`). It is always a branch name.
    - "Base commit" stays empty. Implement writes it.
    - "Feature branch": use the branch format of `commits.md` (for example `feat/<slug>`). If `commits.md` gives no branch format, use `contrib/<slug>`.
 4. Add the line `| plans/<NNN>-<slug>.md | Plan <NNN>: <title> (<status>) | You work on this plan |` to `INDEX.md`.
+5. If "Kind" is `conformity`, go to `kit:workflow/conformity.md`. Do not do the other sections of this file.
 
 ## 2. Grill the task
 

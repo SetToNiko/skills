@@ -60,6 +60,14 @@ _Avoid_: plugin catalog, extension
 The first part of the contribute setup. The contributor learns the project (branches, conventions, languages, features, tools) and asks the user no question.
 _Avoid_: scan (alone), analysis
 
+**Conformity pass**:
+A work-loop task that checks the code of the user against the catalog rules. It gives a report, and it changes no code.
+_Avoid_: audit, lint pass
+
+**Accepted deviation**:
+A catalog rule that the user marks as not for this project, with a reason. Conformity passes and reviews skip it.
+_Avoid_: exception, waiver
+
 **Work folder**:
 The folder where the contributor writes the code of a plan: a separate worktree, or the checkout of the user. The plan field "Worktree" gives its path.
 _Avoid_: feature worktree (only for a separate worktree)

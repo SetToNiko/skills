@@ -19,6 +19,7 @@ Test mode is for the development of this skill. It runs one phase of the skill o
 | `review` | The steps "Propose" to "Review", without the hand-off actions that publish. | Test notes |
 | `loop` | The drift check and the full work loop to "Close". Stop before the question "Next" (`kit:workflow/07-close.md`, section 3). | Test notes |
 | `full` | Setup and the full work loop to "Close". Stop before the question "Next". | Nothing |
+| `conformity` | The return steps, then a conformity pass (`kit:workflow/conformity.md`) to "Close". Tracker issues are not created: show their text. Stop before the question "Next". | Test notes |
 
 "Test notes" are the notes of an earlier test run that the user kept. If they do not exist, tell the user, and run `setup` first.
 

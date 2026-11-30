@@ -1,6 +1,7 @@
 # Plan {{NNN}}: {{TITLE}}
 
 - **Status:** planning | active | review | done
+- **Kind:** change | conformity
 - **Slug:** `{{slug}}`
 - **Issue:** {{TRACKER_LINK_OR_NONE}}
 - **Contract:** `{{CONTRACT_PATH}}`

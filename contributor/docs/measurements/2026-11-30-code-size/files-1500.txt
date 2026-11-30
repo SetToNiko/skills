@@ -1,0 +1,17 @@
+androidTest/java/qc/ericniko/legallydistincttrainerbattler/ExampleInstrumentedTest.kt
+androidTest/java/qc/ericniko/legallydistincttrainerbattler/pages/mainmenu/MainMenuTest.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/Button.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/FormField.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/Pagination.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/PixelShape.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/ProgressBar.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/StatusDot.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/Trainers.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/TabRow.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/Tag.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/TextField.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/data/local/AppDatabase.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/data/local/PreferenceDao.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/data/local/Preference.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/MainActivity.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/map/OpenStreetMap.kt

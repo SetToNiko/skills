@@ -1,0 +1,4 @@
+androidTest/java/qc/ericniko/legallydistincttrainerbattler/ExampleInstrumentedTest.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/Trainers.kt
+androidTest/java/qc/ericniko/legallydistincttrainerbattler/pages/mainmenu/MainMenuTest.kt
+main/java/qc/ericniko/legallydistincttrainerbattler/components/base/Button.kt

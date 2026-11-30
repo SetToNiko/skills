@@ -12,6 +12,8 @@ Look in these sources. Stop when you have 6 good candidates.
 3. **Goals of the user** in `decisions.md` and `vision.md`.
 4. **Gaps that you found:** the "Not clear:" items of the notes, missing tests, `TODO` and `FIXME` comments (`rg -n 'TODO|FIXME'`), and inconsistent style.
 5. **Plans with the status `planning`** in `<notes>/plans/`.
+6. **A conformity pass** (`kit:workflow/conformity.md`), when the catalogs of the project have rule facets. Propose it if `<notes>/conformity.md` has no report, or if a catalog of the project changed after the last report (`git log` of `kit:catalog/<name>/`). The user can also type "conformity pass" in "Other".
+7. **Correction tasks of a conformity report:** the items with the status `proposed` that a conformity plan added to its section "New issues".
 
 Also look at the **branches of other people**. They are not candidates, but they can touch a candidate:
 1. Run `git fetch --prune`.

@@ -67,7 +67,7 @@ If the user closes a question without an answer, do not ask the same question ag
 **No recommendation in setup.** In setup (section 3 and the files that it calls), do not add "(Recommended)" to an option label. Do not put an option first because you recommend it. The user decides from the text of the options.
 
 **Progress.** Show a progress bar for each task that can take more than 5 seconds. Examples: the source map, the explorer, a build or a test run, a full detection on a large project.
-1. Run the task in the background. Make it write progress lines to a log in `${TMPDIR:-/tmp}/contributor-progress/<key>/<task>.log`: `PROGRESS <done> <total> <label>` for each unit of work, then `DONE` or `FAIL <reason>`. For a command that cannot write these lines (for example a Gradle build), write its output to the log, and add `DONE` or `FAIL` when it exits.
+1. Run the task in the background. Make it write progress lines to a log in `${TMPDIR:-/tmp}/contributor-progress/<key>/<task>.log`: `PROGRESS <done> <total> <label>` for each unit of work, then `DONE` or `FAIL <reason>`. For a command that cannot write these lines (for example a Gradle build), write its output to the log, and add `DONE` or `FAIL` when it exits. For a group of subagents, you write the lines: `PROGRESS 0 <n>` before the start, one line each time a subagent completes, and `DONE` after the last one.
 2. Start the Monitor tool with `kit:scripts/progress.sh <log> --label <task>`. Add `--pid <pid>` when you know the process. Each line of the script is one event in the chat. For a known total, the script prints a bar at each 5%. For an unknown total, it prints the elapsed time every 30 seconds.
 3. Continue other work while the task runs. Act on the last line: "complete", "FAILED", "STALLED", or "ENDED without DONE".
 
@@ -108,8 +108,12 @@ The project has no notes. Ask the mode before any other work.
 1. Read `<notes>/INDEX.md` and `<notes>/details.md`. Do `kit:workflow/notes-sync.md`, section 2, steps 2 and 3 (the machine marker), and section 5 (the paths of the active plan).
 2. Compare the notes with `kit:templates/`: the fields and the sections of `INDEX.md`, `details.md`, `tools.md`, and each active plan. An older version of the skill can have written the notes. For each missing field or section, tell the user. Fill it with the step that owns it, or ask the user to skip it.
 3. Do the drift check: `kit:workflow/02-drift-check.md`.
-4. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
-5. Go to section 5.
+4. **Catalog check.** A new version of the skill can add or change catalogs. Do `kit:workflow/catalog-import.md`, section 1, and compare the result with `details.md`, section "Languages and frameworks".
+   - For each catalog that `details.md` does not list, add it, and do `kit:workflow/feature-walkthrough.md` for it.
+   - For each feature id of a language file that its catalog does not have now, tell the user. If another catalog of the project has the id, propose to move the decision to its language file.
+5. **Rules in Claude memory.** Read the memory of Claude Code for this project, if it exists. For each rule of the user that the notes do not have, ask the user to copy it into `decisions.md` or `code-style.md` (`kit:workflow/notes-sync.md`, section 6).
+6. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
+7. Go to section 5.
 
 ## 5. Work loop
 
@@ -123,11 +127,13 @@ Do the steps in this order. Each step has its own file.
 | Review | `kit:workflow/06-review.md` | You review your work first. Then the user reviews it, and you reply to each comment. |
 | Close | `kit:workflow/07-close.md` | The user merges. You clean up and update the notes. |
 
+A conformity pass (a plan with "Kind" `conformity`) changes no code. It uses `kit:workflow/conformity.md` in place of the steps Plan, Implement, and Review: a short plan, a run, a report, and the selection of the user.
+
 If you must change a file outside the boundary contract, or change a frozen interface, stop and do `kit:workflow/boundary-crossing.md`.
 
 At the end of each step, make a save point of the notes (`kit:workflow/notes-sync.md`, section 3). When the user stops the session or moves it to a different machine, do the handoff (section 4 of that file).
 
-**Return to a plan.** For an `active` plan, continue at the first step that is not done (`kit:workflow/05-implement.md`). For a plan with the status `review`, continue at `kit:workflow/06-review.md`, section 3.
+**Return to a plan.** For an `active` plan, continue at the first step that is not done (`kit:workflow/05-implement.md`). For a plan with the status `review`, continue at `kit:workflow/06-review.md`, section 3. For an `active` conformity plan, continue at `kit:workflow/conformity.md`: section 4 if the report exists, or else section 2.
 
 ## 6. Folders
 
@@ -138,5 +144,5 @@ At the end of each step, make a save point of the notes (`kit:workflow/notes-syn
 - **Catalogs of languages and frameworks:** `kit:catalog/<name>/`, one file for each facet (features, style, organization, tools, practices). The format is in `kit:catalog/FORMAT.md`.
 - **Templates of the notes, the plan, and the contract:** `kit:templates/`
 - **Agent instructions:** `kit:agents/` (explorer, implementer)
-- **Scripts:** `kit:scripts/`. `project-key.sh`, `detect-features.sh`, `check-rules.sh`, `boundary-check.sh`, and the wave scripts (`wave-start.sh`, `wave-merge.sh`, `wave-clean.sh`). Each script gives its usage in its first lines.
+- **Scripts:** `kit:scripts/`. `project-key.sh`, `detect-features.sh`, `check-rules.sh`, `user-files.sh`, `boundary-check.sh`, and the wave scripts (`wave-start.sh`, `wave-merge.sh`, `wave-clean.sh`). Each script gives its usage in its first lines.
 - **Rules of parallel mode:** `kit:reference/parallel-rules.md`

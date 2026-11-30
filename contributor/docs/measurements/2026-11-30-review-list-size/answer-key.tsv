@@ -1,0 +1,24 @@
+kotlin/val-default	104	var retries = 3
+kotlin/expression-body	60	fun isAdult(age: Int): Boolean {
+kotlin/nullable-boolean	78	trainer.verified ?: false
+kotlin/foreach	82	names.forEach { println(it) }
+kotlin/named-arguments	87	configureSync(true, false, true)
+kotlin/default-params	68	fun greeting() = greeting("trainer")
+kotlin/trimindent	71	val searchHelp = """
+kotlin/class-member-order	49	companion object {
+android/vm-no-lifecycle	109	class ProfileViewModel(private val context: Context)
+android/ui-no-data-source	166	val trainers = dao.getAll()
+android/ui-no-events	127	val events = Channel<String>()
+android/no-data-in-components	146	val cachedTrainers = mutableListOf<Trainer>()
+android/vm-screen-level	157	val favorites = viewModel<FavoritesViewModel>()
+android/braces-required	98	for (t in trainers) total += t.level
+android/di-constructor	123	private val repository = FavoritesRepository()
+android/blank-between-members	137	/** Clears the last message. */
+compose/unit-noun	177	fun ShowTrainerCard(
+compose/modifier-name	177	mod: Modifier = Modifier
+compose/param-order	186	fun TrainerBadge(name: String, showLevel
+compose/remember-keys	196	val sorted = remember { trainers.sortedBy
+compose/saveable-config-change	193	var query by remember { mutableStateOf("") }
+compose/no-backward-write	195	renderCount++
+compose/emit-xor-return	205	fun LevelLabel(level: Int): Boolean
+compose/lazy-index-of	169	trainers.indexOf(trainer)

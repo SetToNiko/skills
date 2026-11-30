@@ -31,6 +31,7 @@ For a new catalog, or for each missing facet file:
 2. Run the detection on the project (`kit:scripts/detect-features.sh kit:catalog/<name> <root>`). Look at the first match of each feature. If a regex finds lines that are not the feature, make it more specific.
 3. Run `kit:scripts/check-rules.sh kit:catalog/<name> <root>`. Look at the hits of each `violation` rule. If most hits are correct code, change the check of the rule to `review`.
 4. Test each `violation` regex with one line that breaks its rule. A regex that does not match it is dead. Correct it, or change the check to `review`.
+5. Read each rule next to its source section. Copy each exception of the source into the rule (for example "Exception: a property that refers to a singleton object"). A rule without its exceptions gives wrong findings in each project.
 
 The catalog stays in `kit:catalog/`. The skill folder is a git repository. The summary tells the user to commit the new or changed catalog.
 

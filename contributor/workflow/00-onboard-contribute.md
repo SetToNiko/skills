@@ -84,6 +84,7 @@ Give the user a summary of 15 lines or fewer:
 - each catalog with a newer major version in the project (`kit:workflow/catalog-import.md`, section 4), as a question
 - each gap: an optional tool that is missing, a fallback that discovery used, or a tracker without an MCP connector
 - the "Not clear:" items of the explorer and of discovery, each as a question
+- each rule of the user in the memory of Claude Code for this project that the notes do not have. Ask: copy it into `decisions.md` or `code-style.md`, or not (`kit:workflow/notes-sync.md`, section 6)
 
 Ask the user to correct the notes. Write each correction in the note that it changes. If the user refuses an approved feature, move it to "Not approved" in the language file with the reason "refused", and update the global defaults. If an answer changes how you work, and not only a fact of the project, also record it in `decisions.md`, with the date.
 

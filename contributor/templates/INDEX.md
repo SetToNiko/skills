@@ -21,5 +21,6 @@ Add one line for each topic note when you create it. Examples:
 | `commits.md` | Commit, branch, and pull request conventions | You commit, push, or open a pull request |
 | `testing.md` | Test framework, test layout, how to run one test | You write or run tests |
 | `decisions.md` | Decisions of the maintainer | You plan, or you disagree with an approach |
+| `conformity.md` | Accepted deviations from the catalogs, and the conformity reports | You run a conformity pass, or you review code |
 | `issues.md` | Local issues (no task tracker) | You create or read an issue |
 -->

@@ -4,12 +4,12 @@ Ideas of the user for later revision sessions. Do not apply an item without the 
 
 ## Next (approved by the user)
 
-- **Language conformity pass** (from the user, 2026-11-30). The user can ask for a pass that compares the project with each facet of its catalogs (ADR 0005). The user approved it as the pass after the catalog facets. Design it with the user one decision at a time. `scripts/check-rules.sh` already runs the `violation` rules on a whole project.
-
 ## Open
 
-- **Measure the review list size** (2026-11-30). A review subagent checks a diff with known violations, with lists of different sizes of `review` rules. Count the misses. Use the result to check the limit of 25 `review` rules for each facet file.
+- **Test the conformity pass on a project** (2026-11-30). The pass (ADR 0006) has no test run yet. A test phase `conformity`, or a run in the phase `loop`, can check the flow, the report, and the selection.
 
 ## Done
 
 - **Catalog facets** (2026-11-30). ADR 0005. One folder for each catalog with five facets, framework catalogs, `scripts/check-rules.sh`. Full facets for Kotlin, Android, and Compose.
+- **Measure the review list size** (2026-11-30). `docs/measurements/2026-11-30-review-list-size/` and `docs/measurements/2026-11-30-code-size/`.
+- **Language conformity pass** (2026-11-30). ADR 0006, `workflow/conformity.md`, `scripts/user-files.sh`. The decisions of the user are in ADR 0006.
