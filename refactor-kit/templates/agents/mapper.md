@@ -48,3 +48,5 @@ The final action uses this mode to write CONTRIBUTING.md. If you receive "Mode: 
 - **Extension points:** the places where a contributor adds a new variant. Give the files to change.
 - **Shared files:** the files of the module that many changes touch.
 Give only facts that you found in the code. If you are not sure about a fact, write "not sure".
+
+Put the full reply into your final message. Only the final message reaches the main session: text in an earlier message is lost. Do not write "see above".
