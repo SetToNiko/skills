@@ -4,7 +4,7 @@
 # Usage: boundary-check.sh --plan <plan file> [--step <id>] [--dir <worktree>]
 #
 #   --step  also check against the Owns field of this step.
-#   --dir   the worktree to check. Default: the feature worktree of the plan.
+#   --dir   the worktree to check. Default: the work folder of the plan (field "Worktree").
 #
 # The changes are the commits since the base branch, plus the uncommitted changes and the new files.
 # Exit codes:
@@ -34,9 +34,14 @@ done
 
 cd "$dir"
 # A step is compared with the feature branch: the steps that are merged already are not part of it.
-# The full feature is compared with the base branch.
+# The full feature is compared with the base commit of the plan. Without a base commit, the script
+# uses the last common commit with the base branch.
 if [ -n "$step" ]; then
   base="$(git merge-base HEAD "$FEATURE_BRANCH")" || die "No common commit with the feature branch $FEATURE_BRANCH."
+elif [ -n "$BASE_COMMIT" ]; then
+  git merge-base --is-ancestor "$BASE_COMMIT" HEAD 2>/dev/null \
+    || die "The base commit $BASE_COMMIT is not in the history of HEAD. Correct the field \"Base commit\" of the plan."
+  base="$BASE_COMMIT"
 else
   base="$(git merge-base HEAD "$BASE_BRANCH")" || die "No common commit with the base branch $BASE_BRANCH."
 fi
@@ -79,12 +84,20 @@ if [ ${#outside[@]} -gt 0 ]; then
 fi
 
 # Frozen interfaces: a changed line (added or removed) of the file contains the symbol as a word.
+# A moved file: "git diff -M --name-status" gives "R<score> <old path> <new path>". Then the script
+# compares the old path with the new path, so that only the changed lines count.
+renames="$(git diff -M --name-status "$base" 2>/dev/null | awk -F'\t' '$1 ~ /^R/ { print $2 "\t" $3 }')"
 frozen_hits=()
 while IFS=$'\t' read -r path symbol; do
   [ -z "$path" ] && continue
   grep -qxF "$path" <<< "$changed" || continue
-  if { git diff -U0 "$base" -- "$path" 2>/dev/null; git diff -U0 HEAD -- "$path" 2>/dev/null; } \
-      | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -qwF -- "$symbol"; then
+  old_path="$(awk -F'\t' -v p="$path" '$2 == p { print $1; exit }' <<< "$renames")"
+  if [ -n "$old_path" ]; then
+    file_diff="$(git diff -M -U0 "$base" -- "$old_path" "$path" 2>/dev/null || true)"
+  else
+    file_diff="$( { git diff -U0 "$base" -- "$path"; git diff -U0 HEAD -- "$path"; } 2>/dev/null || true)"
+  fi
+  if grep -E '^[-+]' <<< "$file_diff" | grep -vE '^(\+\+\+|---) ' | grep -qwF -- "$symbol"; then
     frozen_hits+=("$path: $symbol")
   fi
 done < <(contract_frozen)

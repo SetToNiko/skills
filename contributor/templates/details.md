@@ -7,6 +7,7 @@
 - **Checked at commit:** `{{COMMIT}}`
 - **Artifacts:** notes | project
 - **Commits:** contributor | maintainer
+- **Authors of the user:** {{GIT_AUTHOR_NAMES}}
 - **Branch at exploration:** `{{BRANCH}}`
 - **Max subagents:**
 

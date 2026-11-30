@@ -12,6 +12,10 @@
 
 <!-- The existing code that the feature calls or plugs into. One line each: path, symbol, and how the feature uses it. -->
 
+## API boundary layers
+
+<!-- For each layer that the feature touches (for example UI, domain, data, network), the interface that the feature uses or adds. -->
+
 ## Frozen interfaces
 
 <!--

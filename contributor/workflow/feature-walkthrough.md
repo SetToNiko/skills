@@ -80,7 +80,7 @@ In both lists, if the IDE or a project wizard generated the file of the first ma
 
 Split a long list into more questions: "Approved (1 of 3)", "Approved (2 of 3)". Never put two or more features in one option.
 
-**A list with more than 8 features.** Do not use checklists for this list. Show the list as text: one line for each feature, with the id, the name, the reason, and the matches. Then ask one question:
+**A list with more than 8 features.** Use the rule for long lists (`kit:SKILL.md`, section 1, "Checklists"). In the text list, give one line for each feature, with the id, the name, the reason, and the matches. The options are:
 - Approved list: **Accept all**, or **Refuse some** (the user types the ids to refuse in "Other").
 - Candidate list: **Approve none**, or **Approve some** (the user types the ids to approve in "Other").
 

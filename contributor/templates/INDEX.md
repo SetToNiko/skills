@@ -2,6 +2,8 @@
 
 Read this file first in each session. Then read only the notes that the current step needs.
 
+Session state: {{PHASE}}, {{NEXT_ACTION}}, {{DATE}}
+
 Active on: none
 
 <!-- The machine of the active session: `Active on: <hostname>, <date>`, or `none` after a handoff (`kit:workflow/notes-sync.md`, section 2). -->

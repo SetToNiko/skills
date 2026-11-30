@@ -6,13 +6,13 @@ You review your own work first. Then the user reviews it.
 
 ## 1. Self-review
 
-Do these checks in the feature worktree. Correct each problem with a new commit, in the format of `commits.md`.
+Do these checks in the work folder. Correct each problem with a new commit, in the format of `commits.md`.
 1. **Tests, lint, and format:** run the commands of `details.md`. All must pass.
 2. **Boundaries:** `kit:scripts/boundary-check.sh --plan <plan>` must give "OK".
 3. **Language features:** for each language of the changed files, find the features that you used:
-   `kit:scripts/detect-features.sh kit:catalog/<language>.md <feature worktree> <base branch>`.
+   `kit:scripts/detect-features.sh kit:catalog/<language>.md <work folder> <base commit>`.
    Each detected feature must be approved in the language file. If a feature is not approved, change the code, or ask the user (`kit:workflow/feature-walkthrough.md`, section "Later").
-4. **Code review:** run the `code-review` skill on the diff from the base branch. Correct each finding, or record in the plan log why it is not a problem.
+4. **Code review:** run the `code-review` skill on the diff from the base commit. Correct each finding, or record in the plan log why it is not a problem. If a finding needs work outside the plan, add it to the plan section "New issues" with the status `proposed`. Close asks the user about it.
 5. **Acceptance criteria:** check each criterion of the contract. Record the evidence in the plan log.
 6. **Writing:** run the STE linter on your text for this plan. That is the plan, the contract, and the PR description of section 2.
    `nix-shell -p python3 --run "python3 -I <asd-ste100 folder>/scripts/ste-lint.py <files>"` (if the system has `python3`, run `python3 -I` directly). Correct each finding.
@@ -20,10 +20,10 @@ Do these checks in the feature worktree. Correct each problem with a new commit,
 
 ## 2. Hand off
 
-1. If the field "Artifacts" in `details.md` is `project`: copy the plan, the contract, and the glossary and ADR changes of this plan into the feature worktree. Put the plan and the contract in `docs/contributor/`. Put the glossary and the ADRs where the `domain-modeling` skill puts them. Make one commit, in the format of `commits.md`.
+1. If the field "Artifacts" in `details.md` is `project`: copy the plan, the contract, and the glossary and ADR changes of this plan into the work folder. Put the plan and the contract in `docs/contributor/`. Put the glossary and the ADRs where the `domain-modeling` skill puts them. Make one commit, in the format of `commits.md`.
 2. Write the PR description from the plan, with STE text. Give the goal, a summary of the steps, the contract (Owns and frozen interfaces), the acceptance criteria with their evidence, and the crossings. End it with the attribution lines that the session gives for pull requests, if it gives them.
 3. Tell the user that the work is ready. Give the feature branch, the number of commits, and the result of the self-review in 5 lines or fewer. Ask:
-   - **Push and open a PR** (or an MR): push `contrib/<slug>`, and open the pull request with the description.
+   - **Push and open a PR** (or an MR): push the feature branch, and open the pull request with the description.
    - **Review it locally first**: the user reads the branch or the worktree.
    - **Push only**
 
@@ -39,6 +39,8 @@ For each comment:
 - **You agree:** correct the code with a new commit. Do not amend or squash the commits that the user can already see. Reply with the commit hash.
 - **You disagree:** reply one time with your reasons and the alternative. If the user keeps the comment, do what the user decided, and record the decision in `decisions.md`.
 - **The comment gives a convention** (for example "we do not use `unwrap` outside tests"): add it to the note that it changes (`code-style.md`, `commits.md`, `testing.md`, or `decisions.md`). Then you do not need the same comment two times.
+
+If a comment asks for work outside the plan, add it to "New issues" with the status `proposed`.
 
 Write each comment and its result into the section "Review" of the plan. Reply in the PR only after the user approves the replies, or when the user told you to reply directly.
 

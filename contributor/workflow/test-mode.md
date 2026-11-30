@@ -17,8 +17,8 @@ Test mode is for the development of this skill. It runs one phase of the skill o
 | `plan` | The steps "Propose" and "Plan". | Test notes |
 | `implement` | The steps "Propose" to "Implement". | Test notes |
 | `review` | The steps "Propose" to "Review", without the hand-off actions that publish. | Test notes |
-| `loop` | The drift check and the full work loop to "Close". | Test notes |
-| `full` | Setup and the full work loop to "Close". | Nothing |
+| `loop` | The drift check and the full work loop to "Close". Stop before the question "Next" (`kit:workflow/07-close.md`, section 3). | Test notes |
+| `full` | Setup and the full work loop to "Close". Stop before the question "Next". | Nothing |
 
 "Test notes" are the notes of an earlier test run that the user kept. If they do not exist, tell the user, and run `setup` first.
 
@@ -39,7 +39,8 @@ Make these changes to the normal rules of the skill. They apply to the full test
 | Run `kit:scripts/project-key.sh` | Run `CONTRIBUTOR_HOME=~/contributor-skill/test kit:scripts/project-key.sh`. Thus `<notes>` is in the sandbox. |
 | Global defaults in `~/contributor-skill/defaults/` | Read the real defaults, but write to `~/contributor-skill/test/defaults/`. |
 | Save a new catalog in `kit:catalog/` | Save it in `~/contributor-skill/test/catalog/`. Tell the user the path, so that the user can copy it into the skill. |
-| Feature worktree `<root>-contrib-<slug>` on `contrib/<slug>` | Worktree `~/contributor-skill/test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
+| "Location: worktree": worktree `<root>-contrib-<slug>` on the feature branch of the plan | Worktree `~/contributor-skill/test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
+| "Location: checkout": the user makes the feature branch in the checkout | No change. The user makes the branch and runs the clean-up commands of Close. |
 | "Artifacts: project" | Write the artifacts into the sandbox only. Do not copy them into the feature branch. |
 | Notes sync (`kit:workflow/notes-sync.md`) | The sandbox is in the notes home, so the sync works as normal. The save points also commit the sandbox. Thus a test run can continue on a different machine. |
 

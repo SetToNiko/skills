@@ -11,7 +11,7 @@ These rules let several implementers change one feature at the same time without
 | **Coordinator** | The contributor session. It writes the plan, runs the scripts, and starts the implementers. Only the coordinator changes the plan. |
 | **Implementer** | A subagent that does one step in its own step worktree (`kit:agents/implementer.md`). |
 | **Wave** | A group of steps that run at the same time. Each step has a `Wave:` number. |
-| **Feature worktree** | The worktree of the feature branch (`contrib/<slug>`). Each merged step is one commit on this branch. |
+| **Feature worktree** | The worktree of the feature branch (the plan field "Feature branch"). Each merged step is one commit on this branch. Parallel mode needs "Location: worktree". |
 | **Step worktree** | `<feature worktree>-steps/<step id>`, on the branch `contrib-step/<slug>/<step id>`. |
 
 ## 2. Wave rules

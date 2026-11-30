@@ -10,7 +10,11 @@ You and the user make a plan together. Both of you follow the plan. You do not w
 
 1. Get the next number: the highest number in `<notes>/plans/`, plus 1. Write it with 3 digits: `001`, `002`.
 2. Make a slug from the task: lowercase words with hyphens, 4 words or fewer.
-3. Copy `kit:templates/plan.md` to `<notes>/plans/<NNN>-<slug>.md`. Fill the header. "Status" is `planning`. "Base branch" is the current branch of the user (`git branch --show-current`).
+3. Copy `kit:templates/plan.md` to `<notes>/plans/<NNN>-<slug>.md`. Fill the header:
+   - "Status" is `planning`.
+   - "Base branch" is the current branch of the user (`git branch --show-current`). It is always a branch name.
+   - "Base commit" stays empty. Implement writes it.
+   - "Feature branch": use the branch format of `commits.md` (for example `feat/<slug>`). If `commits.md` gives no branch format, use `contrib/<slug>`.
 4. Add the line `| plans/<NNN>-<slug>.md | Plan <NNN>: <title> (<status>) | You work on this plan |` to `INDEX.md`.
 
 ## 2. Grill the task
@@ -51,7 +55,7 @@ A step can connect new code to a library API, for example a parameter type of a 
 
 ## 5. New issues
 
-For each item in "New issues", ask the user: **Create**, **Keep local**, or **Drop**. Ask about several items in one call (4 or fewer in each call). For each "Create", create the issue in the tracker of `tools.md`. Write each issue in STE. Write the link into the plan.
+For each item in "New issues" with the status `proposed`, ask the user: **Create**, **Keep local**, or **Reject**. Ask about several items in one call (4 or fewer in each call). For each "Create", create the issue in the tracker of `tools.md`. Write each issue in STE. Write the link into the plan. Write the new status of each item (`created`, `kept local`, or `rejected`). `kit:workflow/07-close.md` uses this section again for the issues that the review proposes.
 
 ## 6. Mode
 
@@ -68,6 +72,8 @@ For "Parallel":
 For "Single agent", give each step its own wave, in order.
 
 ## 7. Approve
+
+First, check the base branch. Other people can merge into it during the planning. Run `git fetch origin <base branch>`. If `origin/<base branch>` is not the commit of "Checked at commit" in `details.md`, do steps 4 to 7 of `kit:workflow/02-drift-check.md`. If a change touches the plan (a connection point, an owned file, or a dependency), tell the user, and change the plan before the approval. Also do this check during the grilling if the user tells you about a merge.
 
 Show the user the plan in 15 lines or fewer: the goal, the contract (Owns and Frozen interfaces), the steps, and the mode. Ask the user to approve it.
 

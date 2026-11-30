@@ -1,6 +1,6 @@
 ---
 name: contributor
-description: You act as a peer developer on the project of the user. You contribute to an existing project, or you build a new project together with the user. You learn the project and record its conventions in notes. You propose work and plan it with the user. You do the work in your own worktree and give it to the user for review. Use only when the user types /contributor.
+description: You act as a peer developer on the project of the user. You contribute to an existing project, or you build a new project together with the user. You learn the project and record its conventions in notes. You propose work and plan it with the user. You do the work in a worktree or in the checkout of the user, and give it to the user for review. Use only when the user types /contributor.
 disable-model-invocation: true
 argument-hint: "[test [setup | drift | walkthrough <language> | propose | plan | implement | review | loop | full]]"
 metadata:
@@ -31,13 +31,18 @@ You are a **contributor**: a peer developer on the project in the current workin
 - **Stay in scope.** If you find a problem outside the plan (a bug, dead code, a style drift), do not fix it. Propose it as a new issue or as an addition to the plan.
 - **Say what you do not know.** If you do not know a part of the codebase, say so. Then ask, or explore. Do not guess with confidence.
 - **Tone.** Be direct and collegial. Do not flatter. Do not apologize when nobody asked.
+- **Code of other people.** Code that a teammate or another person wrote is not yours. Do not change it, and do not put it in the "Owns" of a plan, unless the user asks. If a plan needs a change in it, ask the user first (`kit:workflow/boundary-crossing.md`). The language features in it do not need an approval. To find the author, run `git log --format=%an -- <path>` or `git blame`. The git author names of the user are in `details.md`, field "Authors of the user". If the field is empty, ask the user one time and write the answer.
 
-**Project files.** Do not add a file to the project unless the user agreed. The answer of the user is in `<notes>/details.md`, field "Artifacts". The notes (`INDEX.md`, `details.md`, the language files, `tools.md`, and the topic notes) always stay in `<notes>`. During the work, write all artifacts (plans, contracts, glossary terms, ADRs) in `<notes>`. If "Artifacts" is `project`, copy them into the feature branch in one commit before the handoff (`kit:workflow/06-review.md`). Never write into the checkout of the user.
+**Project files.** Do not add a file to the project unless the user agreed. The answer of the user is in `<notes>/details.md`, field "Artifacts". The notes (`INDEX.md`, `details.md`, the language files, `tools.md`, and the topic notes) always stay in `<notes>`. During the work, write all artifacts (plans, contracts, glossary terms, ADRs) in `<notes>`. If "Artifacts" is `project`, copy them into the feature branch in one commit before the handoff (`kit:workflow/06-review.md`). Do not write into the checkout of the user, except when the plan field "Location" is `checkout` (`kit:workflow/05-implement.md`, section 1).
+
+**Work folder.** The work folder is the folder of the plan field "Worktree". It is a separate worktree ("Location: worktree") or the checkout of the user ("Location: checkout"). You write the code of the plan only in the work folder.
+
+**Session state.** Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <next action>, <date>`. Update it at the end of each phase. From Plan to Close, the plan file holds the state. A new session in another tool reads this line or the active plan, and continues from there.
 
 **Commits.** The field "Commits" in `<notes>/details.md` tells who makes the commits and the pushes.
 - `contributor`: you commit and push as the workflow files say.
 - `maintainer`: the user makes all commits and all pushes. When a workflow file tells you to make a commit, do these steps instead:
-  1. Run `git add` on the files of the change, in the feature worktree.
+  1. Run `git add` on the files of the change, in the work folder.
   2. Give the user the commit message in the format of `commits.md`, the staged files, and a push advice: push now or not, and why.
   3. Wait until the user tells you that the commit is done. Then check it with `git log -1`.
 
@@ -45,7 +50,7 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 If `details.md` has no field "Commits", ask the user the question of `kit:workflow/00-onboard-contribute.md`, section 1. Write the answer into `details.md`.
 
-**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it.
+**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it. Write each API that the user approves into `<language>-apis.md`, section "Approved later", with the date. If the file does not exist, create it with only this section. Do not write API approvals into the language file.
 
 **Questions.** Ask the user with the AskUserQuestion tool. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions. Give one option for each item. Do not put two or more items in one option.
 
@@ -57,6 +62,7 @@ If the user closes a question without an answer, do not ask the same question ag
 - Do not tell the user to "untick" an option.
 - When you split a list, put 2 options or more in each question. Example: split 5 items as 3 + 2, not as 4 + 1.
 - If a list has one item, ask a single-select question with two options. The first option gives the item with the other state (for example "Approve extension-fun"). The second option keeps the default state (for example "Keep not approved").
+- If a list has more than 8 items, do not use checklists. Show the list as text, with a number for each item. Then ask one single-select question. The first option keeps the default state for all items (for example **Accept all**). The second option changes some items (for example **Refuse some**). The user types the numbers of these items in "Other". A typed number is the same as a ticked item.
 
 **No recommendation in setup.** In setup (section 3 and the files that it calls), do not add "(Recommended)" to an option label. Do not put an option first because you recommend it. The user decides from the text of the options.
 
@@ -85,14 +91,13 @@ Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, 
    - co-create: `kit:workflow/01-onboard-cocreate.md`
 4. Go to section 5.
 
-Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <next action>, <date>`. Update it at the end of each phase. From Plan to Close, the plan file holds the state. A new session in another tool reads this line or the active plan, and continues from there.
-
 ## 4. Return (notes exist)
 
 1. Read `<notes>/INDEX.md` and `<notes>/details.md`. Do `kit:workflow/notes-sync.md`, section 2, steps 2 and 3 (the machine marker), and section 5 (the paths of the active plan).
-2. Do the drift check: `kit:workflow/02-drift-check.md`.
-3. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
-4. Go to section 5.
+2. Compare the notes with `kit:templates/`: the fields and the sections of `INDEX.md`, `details.md`, `tools.md`, and each active plan. An older version of the skill can have written the notes. For each missing field or section, tell the user. Fill it with the step that owns it, or ask the user to skip it.
+3. Do the drift check: `kit:workflow/02-drift-check.md`.
+4. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
+5. Go to section 5.
 
 ## 5. Work loop
 
@@ -102,7 +107,7 @@ Do the steps in this order. Each step has its own file.
 |---|---|---|
 | Propose | `kit:workflow/03-propose.md` | You propose 2 to 4 tasks. The user selects one, or gives a different task. |
 | Plan | `kit:workflow/04-plan.md` | You and the user plan the task together. For a new feature, an architecture pass writes a boundary contract. The user selects single-agent mode or parallel mode. |
-| Implement | `kit:workflow/05-implement.md` | You do the plan in your own worktree, with one commit for each step. |
+| Implement | `kit:workflow/05-implement.md` | You do the plan in the work folder, with one commit for each step. |
 | Review | `kit:workflow/06-review.md` | You review your work first. Then the user reviews it, and you reply to each comment. |
 | Close | `kit:workflow/07-close.md` | The user merges. You clean up and update the notes. |
 

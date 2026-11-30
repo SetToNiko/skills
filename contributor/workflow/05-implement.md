@@ -19,16 +19,19 @@ Write the answer into the field "Location" of the plan. Then run the build and t
 The values come from the plan header.
 1. Get the root of the main checkout: `git rev-parse --show-toplevel`.
 2. The worktree path is `<parent of the root>/<root folder name>-contrib-<slug>`. Write it in the field "Worktree" of the plan.
-3. Run `git worktree add -b contrib/<slug> <worktree path> <base branch>`.
-4. Do the setup that the project needs in the worktree, if `details.md` gives one (for example an install of the dependencies). Ask the user first if the setup downloads packages.
-5. Add "worktree created" to the log of the plan.
+3. Run `git worktree add -b <feature branch> <worktree path> <base branch>`.
+4. Write `git -C <worktree path> rev-parse HEAD` into the field "Base commit" of the plan.
+5. Do the setup that the project needs in the worktree, if `details.md` gives one (for example an install of the dependencies). Ask the user first if the setup downloads packages.
+6. Add "worktree created" to the log of the plan.
 
 If the worktree exists (a return session), use it. Do not make it again.
 
 ### 1b. Use the checkout
 
-1. Do not make a worktree. Write the checkout root into "Worktree", the current branch into "Feature branch", and `git rev-parse HEAD` into "Base branch". Thus the boundary check counts all commits of the plan.
-2. Add "work in the checkout" to the log of the plan.
+1. Do not make a worktree. Write the checkout root into "Worktree".
+2. If the checkout is on the base branch, ask the user to make the feature branch: `git switch -c <feature branch>`. Do not switch the branch of the checkout yourself. If the user selects a different branch name, write it into "Feature branch".
+3. Write `git rev-parse HEAD` into "Base commit". Thus the boundary check counts all commits of the plan. "Base branch" does not change.
+4. Add "work in the checkout" to the log of the plan.
 
 Rules for each step in the checkout:
 - Stage only the files of the step. Never run `git add -A`. Stage them before you run the boundary check, because in the checkout it reads only committed and staged files.
@@ -49,6 +52,8 @@ For each step that is not done, in order:
 
 When the first step of an issue starts, move the issue to In Progress, as the field "Status changes" of `tools.md` allows. When a step changes a value that the issue text names, update the issue text, or propose the update.
 
+When a step makes a screen look different from the design source of `tools.md`, look at the field "Sync". If it is "update the design too", update the design in the same step, and tell the user what changed. If it is "code only", tell the user about the difference. If `tools.md` has no section "Design source", ask the user one time and write the answer.
+
 If the user asks for a change to a step that is staged and not committed:
 1. Change the code, and stage it with the step.
 2. If the change replaces a decision, record it in `decisions.md`. Update the step text in the plan.
@@ -62,7 +67,7 @@ Do `kit:reference/parallel-rules.md`, section 3, for each wave, in the order of 
 
 ## 4. After the last step
 
-1. Run all tests of the project in the feature worktree (`details.md`, "Test (all)").
+1. Run all tests of the project in the work folder (`details.md`, "Test (all)").
 2. Run `kit:scripts/boundary-check.sh --plan <plan>` (without `--step`).
 3. Set "Status" to `review`.
 4. Go to `kit:workflow/06-review.md`.

@@ -6,13 +6,16 @@
 - **Contract:** `{{CONTRACT_PATH}}`
 - **Mode:** single | parallel
 - **Max subagents:** {{N_OR_EMPTY}}
-- **Base branch:** `{{BASE}}`
-- **Feature branch:** `contrib/{{slug}}`
+- **Base branch:** `{{BASE_BRANCH}}`
+- **Base commit:** `{{BASE_COMMIT}}`
+- **Feature branch:** `{{FEATURE_BRANCH}}`
 - **Location:** worktree | checkout
 - **Worktree:** `{{WORKTREE_PATH}}`
 - **Pull request:** {{LINK_OR_NONE}}
 
-<!-- The scripts read the header values. Write only the value in backticks: an absolute path, a branch name, or a commit. Put notes in the log, not after the value. -->
+<!-- The scripts read the header values. Write only the value in backticks: an absolute path, a branch name, or a commit. Put notes in the log, not after the value.
+"Base branch" is always a branch name: the branch that gets the merge (for example `main`).
+"Base commit" is the commit where the plan starts. Implement writes it (`kit:workflow/05-implement.md`, section 1). -->
 
 ## Goal
 
@@ -37,7 +40,7 @@ Rules:
 
 ## New issues
 
-<!-- The issues that the planning found. For each: title, tracker link (or "local"), and status (created, proposed, rejected). -->
+<!-- The issues that the planning or the review found. For each: title, tracker link (or "local"), and status (proposed, created, kept local, rejected). Close asks the user about each "proposed" item. -->
 
 ## Review
 

@@ -27,6 +27,12 @@ Ask the user if you can change the status of the issues: never, with a question 
 
 For the git host, check its CLI: `gh auth status` for GitHub, `glab auth status` for GitLab. If the CLI is missing or not logged in, handle it as not connected. Then the user opens the pull requests.
 
+If you found a design signal, ask the user which file is the design source of the screens. Then ask what to do when the code makes a screen look different from the design:
+- **Code only:** the design does not change. You tell the user about the difference.
+- **Update the design too:** you update the design in the same step.
+
+Record the answers in `tools.md`, section "Design source".
+
 ## 3. Ask about the gaps
 
 Ask only the questions that the signals and the connected tools do not answer:
@@ -42,4 +48,4 @@ Record the state in `tools.md` before a restart. If the access check cannot run 
 
 ## 4. Record
 
-Write `tools.md`: the tracker, its project or board, each tool with its signal and its connector, and the status of each recommendation. If the project has no tracker, issues go to `<notes>/issues.md`. Add `tools.md` (and `issues.md`, if you created it) to `INDEX.md`.
+Write `tools.md`: the tracker, its project or board, the design source, each tool with its signal and its connector, and the status of each recommendation. If the project has no tracker, issues go to `<notes>/issues.md`. Add `tools.md` (and `issues.md`, if you created it) to `INDEX.md`.

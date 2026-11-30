@@ -1,6 +1,6 @@
 # contributor
 
-A Claude Code skill. The agent acts as a peer developer on your project. You are the maintainer. The agent learns the project and records its conventions in notes. It proposes work and plans the work together with you. It does the work in its own worktree and gives the work to you for review. It can also build a new project together with you.
+A Claude Code skill. The agent acts as a peer developer on your project. You are the maintainer. The agent learns the project and records its conventions in notes. It proposes work and plans the work together with you. It does the work in its own worktree or in your checkout, and gives the work to you for review. It can also build a new project together with you.
 
 Start it with `/contributor`. The skill never starts by itself.
 

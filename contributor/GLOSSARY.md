@@ -43,3 +43,19 @@ _Avoid_: exception, override
 **Feature approval**:
 The user's explicit permission for the contributor to use a language feature in a project.
 _Avoid_: whitelist, allowlist
+
+**Work folder**:
+The folder where the contributor writes the code of a plan: a separate worktree, or the checkout of the user. The plan field "Worktree" gives its path.
+_Avoid_: feature worktree (only for a separate worktree)
+
+**Base branch**:
+The branch that gets the merge of a plan, for example `main`. It is always a branch name.
+_Avoid_: base (alone)
+
+**Base commit**:
+The commit where a plan starts. The boundary check compares the work with it.
+_Avoid_: base branch
+
+**Code of other people**:
+Code that a teammate or another person wrote. The contributor does not change it without a request of the user, and its language features need no approval.
+_Avoid_: foreign code, third-party code

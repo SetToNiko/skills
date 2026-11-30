@@ -3,7 +3,8 @@
 # Shared helpers of the contributor scripts. The other scripts load this file with "source".
 #
 # Each script gets the plan file with --plan <file>. The plan gives the other values:
-#   - the feature worktree and the feature branch (header fields "Worktree" and "Feature branch")
+#   - the work folder and the feature branch (header fields "Worktree" and "Feature branch")
+#   - the base branch and the base commit (header fields "Base branch" and "Base commit")
 #   - the boundary contract (header field "Contract")
 #   - the maximum number of subagents (header field "Max subagents")
 # The test command comes from details.md in the notes folder (field "Test (all)").
@@ -73,6 +74,9 @@ load_plan() {
   FEATURE_DIR="$(plan_field Worktree)"
   FEATURE_BRANCH="$(plan_field 'Feature branch')"
   BASE_BRANCH="$(plan_field 'Base branch')"
+  BASE_COMMIT="$(plan_field 'Base commit')"
+  # An empty template value is not a commit.
+  case "$BASE_COMMIT" in *'{{'*) BASE_COMMIT="" ;; esac
   CONTRACT="$(plan_field Contract)"
   SLUG="$(plan_field Slug)"
   MAX_SUBAGENTS="$(plan_field 'Max subagents')"
