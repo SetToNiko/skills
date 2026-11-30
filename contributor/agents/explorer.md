@@ -14,7 +14,13 @@ You explore a software project and write notes about it. Another agent uses your
 - Templates folder: `{{KIT}}/templates`
 - Project key: `{{KEY}}`, remote: `{{REMOTE}}`, today: `{{DATE}}`
 - Existing glossary or ADRs: {{GLOSSARY_AND_ADR_PATHS_OR_NONE}}
-- Branch: `{{BRANCH}}`, artifact location: `{{ARTIFACTS}}`, mode: `{{MODE}}`, commits: `{{COMMITS}}`
+- Branch: `{{BRANCH}}`, mode: `{{MODE}}`
+- Checked at commit: `{{CHECKED_AT}}` (the last common commit of the branch and the default branch: `git merge-base HEAD origin/<default branch>`)
+- Branches at discovery: {{BRANCH_COMPARISON}}
+- Git author names of the user: {{AUTHORS_OF_THE_USER}}
+- Progress log: `{{PROGRESS_LOG}}`
+
+**Progress.** The session shows your progress to the user. Your work has 8 parts: the 6 items of "Read these items", the notes, and the lint. After each part, append one line to the progress log: `echo "PROGRESS <n> 8 <part>" >> {{PROGRESS_LOG}}`. Example: `PROGRESS 3 8 configs`. After the last part, append `DONE`. If you must stop before the end, append `FAIL <reason>`.
 
 **Rules.**
 - Do not change, create, or delete a file in the project root. Write only in the notes folder.
@@ -23,6 +29,7 @@ You explore a software project and write notes about it. Another agent uses your
 - Do not copy the glossary or the ADRs of the project into the notes. In `architecture.md`, give their paths only.
 - Write only facts that you found. For each convention, give the evidence: a config file, or 2 or 3 example files or commits. If the evidence is not clear, write "Not clear:" and the two possible readings.
 - Keep each note short. A note gives the rules and the locations. It does not explain general programming.
+- When you name the author of code, give the evidence: `git log --follow --format=%an -- <path>`, or `git blame` for single lines. Do not guess the author from the style or the language of the code. If git and the style do not agree, write a "Not clear:" item.
 
 **Read these items.**
 1. README, CONTRIBUTING, CODE_OF_CONDUCT, and the files in `docs/` (titles first, then the relevant ones).
@@ -33,9 +40,9 @@ You explore a software project and write notes about it. Another agent uses your
 6. Some source files of each main language: an entry point, a typical module, and a test.
 
 **Write these notes.** Use the templates for `INDEX.md` and `details.md`.
-- `details.md`: all fields. "Checked at commit" is `git rev-parse HEAD`. "Branch at exploration" is the branch above. "Artifacts" is the artifact location above. "Mode" is the mode above. "Commits" is the commits value above. Leave "Max subagents" and the section "Project tools" empty. In "Commands", write each setup command that is not for one language (commit hooks, scripts at the root) in the field "Setup". The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
+- `details.md`: all fields. "Checked at commit" is the commit above. "Branch at exploration" is the branch above. "Mode" is the mode above. "Authors of the user" is the list above. The section "Branches at discovery" is the comparison above. Leave "Artifacts", "Commits", "Max subagents", and the sections "Project tools" and "Definition of Done" empty. The session fills them. In "Commands", write each setup command that is not for one language (commit hooks, scripts at the root) in the field "Setup". The section "Languages" lists each language that has source files in the project. Do not list a language only because of a config file or a generated file.
 - `architecture.md`: the modules or layers, the entry points, how data moves between the main parts, and the external services.
-- `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling.
+- `code-style.md`: formatter and linter (with the config path), naming, file layout, import order, error handling, and the comment style. For the comment style, give the language of the comments, the doc-comment format, the length, and what the comments contain.
 - `commits.md`: the commit message format (with the commitlint rules, if they exist), issue keys in commits or branches, branch names, and pull request rules.
 - `testing.md`: the test framework, where the tests are, the command for all tests, and the command for one test.
 - Write a topic note only if you found facts for it.

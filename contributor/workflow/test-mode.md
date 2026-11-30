@@ -10,7 +10,7 @@ Test mode is for the development of this skill. It runs one phase of the skill o
 
 | Phase | What runs | Needs |
 |---|---|---|
-| `setup` (default) | Section 3 of `kit:SKILL.md`: mode, onboarding, walk-through, tools check, summary. Stop before the work loop. | Nothing |
+| `setup` (default) | Sections 2 and 3 of `kit:SKILL.md`: dependency check, notes, mode, then the onboarding of the mode (for contribute: discovery, decisions, summary, and permissions). Stop before the work loop. | Nothing |
 | `drift` | The drift check (`kit:workflow/02-drift-check.md`). | Test notes |
 | `walkthrough <language>` | The feature walk-through for one language. | Test notes |
 | `propose` | The step "Propose". | Test notes |

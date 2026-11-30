@@ -6,7 +6,7 @@ Use this file when the project has no meaningful code, and you build the project
 
 ## 1. Artifacts and commits
 
-Do section 1 of `kit:workflow/00-onboard-contribute.md`. Then copy `kit:templates/INDEX.md` and `kit:templates/details.md` into `<notes>`. Fill the fields that you know now. "Mode" is `co-create`.
+Ask the two questions of `kit:workflow/00-onboard-contribute.md`, section 11 (artifacts and commits). Then copy `kit:templates/INDEX.md` and `kit:templates/details.md` into `<notes>`. Fill the fields that you know now. "Mode" is `co-create`.
 
 ## 2. Vision
 

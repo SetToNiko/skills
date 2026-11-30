@@ -44,6 +44,10 @@ _Avoid_: exception, override
 The user's explicit permission for the contributor to use a language feature in a project.
 _Avoid_: whitelist, allowlist
 
+**Discovery**:
+The first part of the contribute setup. The contributor learns the project (branches, conventions, languages, features, tools) and asks the user no question.
+_Avoid_: scan (alone), analysis
+
 **Work folder**:
 The folder where the contributor writes the code of a plan: a separate worktree, or the checkout of the user. The plan field "Worktree" gives its path.
 _Avoid_: feature worktree (only for a separate worktree)

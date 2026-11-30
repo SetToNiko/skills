@@ -16,7 +16,7 @@ If the branch has no remote, continue.
 
 1. Get the commit of the field "Checked at commit" in `<notes>/details.md`. Call it `<last>`.
 2. If `<last>` is the same as `<tip>`, the notes are current. Do step 6 only.
-3. If `<last>` is not in the history (`git merge-base --is-ancestor <last> <tip>` fails), tell the user, and ask if you do a full exploration again (`kit:workflow/00-onboard-contribute.md`, section 2).
+3. If `<last>` is not in the history (`git merge-base --is-ancestor <last> <tip>` fails), tell the user, and ask if you do a full exploration again (`kit:workflow/00-onboard-contribute.md`, sections 1 and 2).
 4. Get the changes:
    - `git log --format='%h %an %s' <last>..<tip>`
    - `git diff --stat <last>..<tip>`

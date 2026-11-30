@@ -52,7 +52,7 @@ For each step that is not done, in order:
 
 When the first step of an issue starts, move the issue to In Progress, as the field "Status changes" of `tools.md` allows. When a step changes a value that the issue text names, update the issue text, or propose the update.
 
-When a step makes a screen look different from the design source of `tools.md`, look at the field "Sync". If it is "update the design too", update the design in the same step, and tell the user what changed. If it is "code only", tell the user about the difference. If `tools.md` has no section "Design source", ask the user one time and write the answer.
+When a step makes a screen look different from the design source of `tools.md`, look at the field "Sync". If it is "update the design too", update the design in the same step, and tell the user what changed. If it is "code only", tell the user about the difference. If the field "Sync" is empty, or `tools.md` has no section "Design source", ask the user one time. The options are **Code only** (the design does not change, and you tell the user about the difference) and **Update the design too**. Write the answer into `tools.md`.
 
 If the user asks for a change to a step that is staged and not committed:
 1. Change the code, and stage it with the step.

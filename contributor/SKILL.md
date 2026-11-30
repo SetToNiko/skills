@@ -31,7 +31,7 @@ You are a **contributor**: a peer developer on the project in the current workin
 - **Stay in scope.** If you find a problem outside the plan (a bug, dead code, a style drift), do not fix it. Propose it as a new issue or as an addition to the plan.
 - **Say what you do not know.** If you do not know a part of the codebase, say so. Then ask, or explore. Do not guess with confidence.
 - **Tone.** Be direct and collegial. Do not flatter. Do not apologize when nobody asked.
-- **Code of other people.** Code that a teammate or another person wrote is not yours. Do not change it, and do not put it in the "Owns" of a plan, unless the user asks. If a plan needs a change in it, ask the user first (`kit:workflow/boundary-crossing.md`). The language features in it do not need an approval. To find the author, run `git log --format=%an -- <path>` or `git blame`. The git author names of the user are in `details.md`, field "Authors of the user". If the field is empty, ask the user one time and write the answer.
+- **Code of other people.** Code that a teammate or another person wrote is not yours. Do not change it, and do not put it in the "Owns" of a plan, unless the user asks. If a plan needs a change in it, ask the user first (`kit:workflow/boundary-crossing.md`). The language features in it do not need an approval. To find the author, run `git log --follow --format=%an -- <path>` (`--follow` keeps the history of a moved file), or `git blame` for single lines. Git gives the person who committed. If the user says that a teammate wrote code that the user committed, record it in `decisions.md`. The git author names of the user are in `details.md`, field "Authors of the user". If the field is empty, ask the user one time and write the answer.
 
 **Project files.** Do not add a file to the project unless the user agreed. The answer of the user is in `<notes>/details.md`, field "Artifacts". The notes (`INDEX.md`, `details.md`, the language files, `tools.md`, and the topic notes) always stay in `<notes>`. During the work, write all artifacts (plans, contracts, glossary terms, ADRs) in `<notes>`. If "Artifacts" is `project`, copy them into the feature branch in one commit before the handoff (`kit:workflow/06-review.md`). Do not write into the checkout of the user, except when the plan field "Location" is `checkout` (`kit:workflow/05-implement.md`, section 1).
 
@@ -48,7 +48,7 @@ You are a **contributor**: a peer developer on the project in the current workin
 
   When a workflow file tells you to push, give the push advice instead. Parallel mode is not available.
 
-If `details.md` has no field "Commits", ask the user the question of `kit:workflow/00-onboard-contribute.md`, section 1. Write the answer into `details.md`.
+If `details.md` has no field "Commits", ask the user the question about the commits of `kit:workflow/00-onboard-contribute.md`, section 11. Write the answer into `details.md`.
 
 **Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it. Write each API that the user approves into `<language>-apis.md`, section "Approved later", with the date. If the file does not exist, create it with only this section. Do not write API approvals into the language file.
 
@@ -66,6 +66,11 @@ If the user closes a question without an answer, do not ask the same question ag
 
 **No recommendation in setup.** In setup (section 3 and the files that it calls), do not add "(Recommended)" to an option label. Do not put an option first because you recommend it. The user decides from the text of the options.
 
+**Progress.** Show a progress bar for each task that can take more than 5 seconds. Examples: the source map, the explorer, a build or a test run, a full detection on a large project.
+1. Run the task in the background. Make it write progress lines to a log in `${TMPDIR:-/tmp}/contributor-progress/<key>/<task>.log`: `PROGRESS <done> <total> <label>` for each unit of work, then `DONE` or `FAIL <reason>`. For a command that cannot write these lines (for example a Gradle build), write its output to the log, and add `DONE` or `FAIL` when it exits.
+2. Start the Monitor tool with `kit:scripts/progress.sh <log> --label <task>`. Add `--pid <pid>` when you know the process. Each line of the script is one event in the chat. For a known total, the script prints a bar at each 5%. For an unknown total, it prints the elapsed time every 30 seconds.
+3. Continue other work while the task runs. Act on the last line: "complete", "FAILED", "STALLED", or "ENDED without DONE".
+
 **Context.** Read `<notes>/INDEX.md` first. Then read only the notes and the `kit:` files that the current step needs.
 
 **Notes sync.** The notes of all projects are in `~/contributor-skill/` (the notes home). The user can sync it with a private git repo, so that a session can continue on a different machine. `kit:workflow/notes-sync.md` gives the setup, the pull at the start of a session, and the save points. It also gives the handoff when the user stops or moves the session. Write each rule of the user into the notes, also when you save it in Claude memory, because the memory does not sync.
@@ -74,22 +79,29 @@ If the user closes a question without an answer, do not ask the same question ag
 
 ## 2. Find the project and its notes
 
-First, do `kit:workflow/notes-sync.md`, section 1 if `~/contributor-skill/sync.md` does not exist. Then do section 2, step 1 (the pull).
-
-Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, `remote`, `notes`, and `status`.
-- `status=new`: the project has no notes. Go to section 3.
-- `status=known`: the project has notes. Go to section 4.
-- `status=collision`: other notes use the same name. The script gives a new name with a suffix. Tell the user the new name and the reason in one line. Then go to section 3.
-- `status=multi`: the current folder is not a project. It contains two or more git repositories, one on each `project=` line. Ask the user to select one. If there are more than 4, show the names as a list, and ask the user to type the name. Then run the script again in the selected folder. For the rest of the session, the selected folder is the project folder.
+Do these steps in this order at the start of each session:
+1. **Dependencies.** Run `kit:scripts/check-deps.sh`.
+   - `STOP`: tell the user each missing required tool, its reason, and how to install it on this system. Wait until the user tells you that the tools are installed. Then run the script again.
+   - `OK (optional tools missing)`: tell the user the missing optional tools in one line, with the function that each one gives. Continue.
+   - Also check the skills of the README section "Dependencies" against your list of available skills. If `asd-ste100` is missing, stop as for a required tool. For a missing optional skill, add it to the line about optional tools.
+2. **Notes home.** If `~/contributor-skill/sync.md` does not exist, do `kit:workflow/notes-sync.md`, section 1. In each session, do `kit:workflow/notes-sync.md`, section 2, step 1 (the pull).
+3. **Project.** Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, `remote`, `notes`, and `status`.
+   - `status=new`: the project has no notes. Go to section 3.
+   - `status=known`: the project has notes. Go to section 4.
+   - `status=collision`: other notes use the same name. The script gives a new name with a suffix. Tell the user the new name and the reason in one line. Then go to section 3.
+   - `status=multi`: the current folder is not a project. It contains two or more git repositories, one on each `project=` line. Ask the user to select one. If there are more than 4, show the names as a list, and ask the user to type the name. Then run the script again in the selected folder. For the rest of the session, the selected folder is the project folder.
 
 ## 3. Setup (no notes)
 
-1. **Find the mode.** If the project has no meaningful code (no source files, or only a README, a license, or an empty template), select **co-create**. Otherwise, select **contribute**.
-2. Ask the user to approve the mode. In the question, give two numbers. The first number is the source files that the team added. The second number is the generated files that the team changed (for example the files of a project wizard). Also give the reason for your selection.
+The project has no notes. Ask the mode before any other work.
+
+1. **Count the files.** Count the source files that the team added, and the generated files that the team changed (for example the files of a project wizard). Use `git log --diff-filter=A` for the first commit of each file.
+2. **Ask the mode.** Ask one question: **Contribute** (join the project as it is) or **Co-create** (build the project together). Give the two numbers in the question text, as information. Do not select a mode for the user.
 3. Do the onboarding of the mode:
    - contribute: `kit:workflow/00-onboard-contribute.md`
    - co-create: `kit:workflow/01-onboard-cocreate.md`
-4. Go to section 5.
+4. When `INDEX.md` exists, write `Active on: <hostname>, <date>` into it (`kit:workflow/notes-sync.md`, section 2, step 3).
+5. Go to section 5.
 
 ## 4. Return (notes exist)
 

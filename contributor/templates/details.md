@@ -11,6 +11,10 @@
 - **Branch at exploration:** `{{BRANCH}}`
 - **Max subagents:**
 
+## Branches at discovery
+
+<!-- The important branches (the default branch, main, master, dev) against the branch of the exploration. One line each: branch, commits ahead and behind, date of the last commit, the folders that differ. -->
+
 ## Languages
 
 <!-- One line for each language. The language file is in languages/. -->
