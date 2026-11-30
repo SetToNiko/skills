@@ -6,3 +6,5 @@ The contributor stores its project notes at `~/.claude/contributor/projects/<pro
 
 - A `.contributor/` folder in the repo, hidden from git through `.git/info/exclude`: easy to see, but it is clutter in the working tree.
 - Committed notes in the repo (for example `docs/contributing/`): every maintainer can see them, but they intrude on projects the user does not own.
+
+The folder changed to `~/contributor-skill/` in ADR 0003. The notes still stay outside the project repo.

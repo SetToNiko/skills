@@ -62,9 +62,13 @@ If the user closes a question without an answer, do not ask the same question ag
 
 **Context.** Read `<notes>/INDEX.md` first. Then read only the notes and the `kit:` files that the current step needs.
 
-**Publish only with approval.** Before you push, open a pull request, or create, change, or close an issue, get the approval of the user for that action.
+**Notes sync.** The notes of all projects are in `~/contributor-skill/` (the notes home). The user can sync it with a private git repo, so that a session can continue on a different machine. `kit:workflow/notes-sync.md` gives the setup, the pull at the start of a session, and the save points. It also gives the handoff when the user stops or moves the session. Write each rule of the user into the notes, also when you save it in Claude memory, because the memory does not sync.
+
+**Publish only with approval.** Before you push, open a pull request, or create, change, or close an issue, get the approval of the user for that action. For the notes repo, the field "Push" of `~/contributor-skill/sync.md` gives this approval.
 
 ## 2. Find the project and its notes
+
+First, do `kit:workflow/notes-sync.md`, section 1 if `~/contributor-skill/sync.md` does not exist. Then do section 2, step 1 (the pull).
 
 Run `kit:scripts/project-key.sh` in the project folder. It gives `key`, `root`, `remote`, `notes`, and `status`.
 - `status=new`: the project has no notes. Go to section 3.
@@ -85,7 +89,7 @@ Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <nex
 
 ## 4. Return (notes exist)
 
-1. Read `<notes>/INDEX.md` and `<notes>/details.md`.
+1. Read `<notes>/INDEX.md` and `<notes>/details.md`. Do `kit:workflow/notes-sync.md`, section 2, steps 2 and 3 (the machine marker), and section 5 (the paths of the active plan).
 2. Do the drift check: `kit:workflow/02-drift-check.md`.
 3. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
 4. Go to section 5.
@@ -104,12 +108,16 @@ Do the steps in this order. Each step has its own file.
 
 If you must change a file outside the boundary contract, or change a frozen interface, stop and do `kit:workflow/boundary-crossing.md`.
 
+At the end of each step, make a save point of the notes (`kit:workflow/notes-sync.md`, section 3). When the user stops the session or moves it to a different machine, do the handoff (section 4 of that file).
+
 **Return to a plan.** For an `active` plan, continue at the first step that is not done (`kit:workflow/05-implement.md`). For a plan with the status `review`, continue at `kit:workflow/06-review.md`, section 3.
 
 ## 6. Folders
 
-- **Notes of a project:** `~/.claude/contributor/projects/<key>/`
-- **Global defaults** (a template for the language files of a new project): `~/.claude/contributor/defaults/<language>.md`
+- **Notes home:** `~/contributor-skill/`, a git repo that the user can sync (`kit:workflow/notes-sync.md`). The sync settings are in `~/contributor-skill/sync.md`.
+- **Notes of a project:** `~/contributor-skill/projects/<key>/`
+- **Global defaults** (a template for the language files of a new project): `~/contributor-skill/defaults/<language>.md`
+- **Test sandbox:** `~/contributor-skill/test/` (`kit:workflow/test-mode.md`)
 - **Catalogs of language features:** `kit:catalog/<language>.md`. The format is in `kit:catalog/FORMAT.md`.
 - **Templates of the notes, the plan, and the contract:** `kit:templates/`
 - **Agent instructions:** `kit:agents/` (explorer, implementer)

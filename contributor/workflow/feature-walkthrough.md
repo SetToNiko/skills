@@ -16,7 +16,7 @@ Do the walk-through for one language at a time. Use the rules for questions and 
 
 ## 2. Select the preset
 
-If `~/.claude/contributor/defaults/<language>.md` exists, ask the user one question:
+If `~/contributor-skill/defaults/<language>.md` exists, ask the user one question:
 - **Use my defaults** (give the preset, the source, and the changes in one line, for example "mid, without `unsafe`")
 - **Select a preset again**
 
@@ -114,7 +114,7 @@ In the drift check, do not replace the file. Move each new decision to its secti
 
 ## 8. Update the global defaults
 
-Write the preset, the external source, and the decisions of this walk-through to `~/.claude/contributor/defaults/<language>.md`. Use the same format as the language file, without the sections "Tools" and "Changes". If the file exists, replace each decision that this walk-through made, and keep the other decisions.
+Write the preset, the external source, and the decisions of this walk-through to `~/contributor-skill/defaults/<language>.md`. Use the same format as the language file, without the sections "Tools" and "Changes". If the file exists, replace each decision that this walk-through made, and keep the other decisions.
 
 The defaults are only a template for the next project. Never copy a decision from the defaults into an existing project. Never copy a decision from a project into another project.
 

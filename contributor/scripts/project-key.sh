@@ -13,7 +13,7 @@
 # each child repository. The session asks the user to select one, and runs the script again in it.
 set -euo pipefail
 
-BASE="${CONTRIBUTOR_HOME:-$HOME/.claude/contributor}/projects"
+BASE="${CONTRIBUTOR_HOME:-$HOME/contributor-skill}/projects"
 
 if root=$(git rev-parse --show-toplevel 2>/dev/null); then
   remote=$(git remote get-url origin 2>/dev/null || true)

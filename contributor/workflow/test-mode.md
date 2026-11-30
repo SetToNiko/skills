@@ -30,20 +30,21 @@ If the phase is not in the table, show the table and ask the user to select a ph
 
 ## 2. The sandbox
 
-Sandbox folder: `~/.claude/contributor-test/`. Tell the user the path at the start.
+Sandbox folder: `~/contributor-skill/test/`. Tell the user the path at the start.
 
 Make these changes to the normal rules of the skill. They apply to the full test run:
 
 | Normal | In test mode |
 |---|---|
-| Run `kit:scripts/project-key.sh` | Run `CONTRIBUTOR_HOME=~/.claude/contributor-test kit:scripts/project-key.sh`. Thus `<notes>` is in the sandbox. |
-| Global defaults in `~/.claude/contributor/defaults/` | Read the real defaults, but write to `~/.claude/contributor-test/defaults/`. |
-| Save a new catalog in `kit:catalog/` | Save it in `~/.claude/contributor-test/catalog/`. Tell the user the path, so that the user can copy it into the skill. |
-| Feature worktree `<root>-contrib-<slug>` on `contrib/<slug>` | Worktree `~/.claude/contributor-test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
+| Run `kit:scripts/project-key.sh` | Run `CONTRIBUTOR_HOME=~/contributor-skill/test kit:scripts/project-key.sh`. Thus `<notes>` is in the sandbox. |
+| Global defaults in `~/contributor-skill/defaults/` | Read the real defaults, but write to `~/contributor-skill/test/defaults/`. |
+| Save a new catalog in `kit:catalog/` | Save it in `~/contributor-skill/test/catalog/`. Tell the user the path, so that the user can copy it into the skill. |
+| Feature worktree `<root>-contrib-<slug>` on `contrib/<slug>` | Worktree `~/contributor-skill/test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
 | "Artifacts: project" | Write the artifacts into the sandbox only. Do not copy them into the feature branch. |
+| Notes sync (`kit:workflow/notes-sync.md`) | The sandbox is in the notes home, so the sync works as normal. The save points also commit the sandbox. Thus a test run can continue on a different machine. |
 
 **Never do these actions in test mode:**
-- push, open or change a pull request, or comment on one
+- push the project, open or change a pull request, or comment on one (a push of the notes repo is permitted, as `sync.md` says)
 - create, change, or close an issue (you can read the tracker)
 - change the main checkout of the user, or its branches
 - write outside the sandbox, except the test worktree and the test branches.
@@ -56,7 +57,7 @@ Ask the questions of the flow as normal. The user can give test answers. Do not 
 
 ## 3. Watch the skill
 
-You test the skill, not only the project. During the run, record each problem of the skill in `~/.claude/contributor-test/REPORT.md`, at the time that it occurs. Record these problems:
+You test the skill, not only the project. During the run, record each problem of the skill in `~/contributor-skill/test/REPORT.md`, at the time that it occurs. Record these problems:
 - an instruction that is not clear, or that has two possible meanings
 - an instruction that conflicts with another instruction
 - a missing instruction: you had to make a decision that the skill does not give
@@ -72,6 +73,6 @@ For each problem, write: the phase, the `kit:` file and section, what occurred, 
 2. Show the problems of `REPORT.md` as a short list.
 3. If the run made a test worktree or test branches, delete them (`git worktree remove`, `git branch -D contrib-test/<slug>`, and `kit:scripts/wave-clean.sh --force` for step worktrees).
 4. Ask the user:
-   - **Delete the sandbox**: delete `~/.claude/contributor-test/` except `REPORT.md`. Tell the user that the report stays.
+   - **Delete the sandbox**: delete `~/contributor-skill/test/` except `REPORT.md`. Tell the user that the report stays.
    - **Keep the test notes**: keep the sandbox for a later test phase.
-   - **Delete everything**: delete `~/.claude/contributor-test/`, also the report.
+   - **Delete everything**: delete `~/contributor-skill/test/`, also the report.

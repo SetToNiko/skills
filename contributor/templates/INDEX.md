@@ -2,6 +2,10 @@
 
 Read this file first in each session. Then read only the notes that the current step needs.
 
+Active on: none
+
+<!-- The machine of the active session: `Active on: <hostname>, <date>`, or `none` after a handoff (`kit:workflow/notes-sync.md`, section 2). -->
+
 | File | Contents | Read it when |
 |---|---|---|
 | `details.md` | Root, remote, mode, languages, commands, artifact location, drift-check commit | Always |
