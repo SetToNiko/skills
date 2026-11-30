@@ -48,3 +48,5 @@ Obey the section "Language rules" of the project-conventions skill in each actio
 
 ## Reply (8 lines or fewer)
 List the files that you changed, the concepts found (mode comments), and the TODO items that remain.
+
+- **Background commands.** To wait for a long command (a build, a gate, or the linter on a large file), run it in the background and wait for the completion notice of the tool. While your own command runs, do not reply PARTIAL or BLOCKED and do not hand the check to the coordinator. End your turn without a reply. The tool resumes you when the command ends. Then finish the step and reply with the full report. Stop each background command before you reply.
