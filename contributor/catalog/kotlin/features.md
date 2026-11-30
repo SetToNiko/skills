@@ -1,4 +1,4 @@
-# Kotlin
+# Kotlin features
 
 ## Files
 
@@ -37,7 +37,6 @@
 - `generics` Generic classes and functions. Detect: `\b(class|fun|interface)\s+(<[^>]+>\s*)?\w+\s*<\w`
 - `visibility` Visibility modifiers: internal, protected, private. Detect: `\b(internal|protected)\s+(fun|val|var|class)\b`
 - `annotations` Annotations. Detect: `^\s*@[A-Z]\w*`
-- `compose` Jetpack Compose functions. Detect: `@Composable`
 - `type-checks-casts` Smart casts, is, and as. Detect: `\bis\s+[A-Z]|\bas\??\s+[A-Z]`
 
 ## Advanced

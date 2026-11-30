@@ -1,6 +1,7 @@
 # {{LANGUAGE}} in {{KEY}}
 
-- **Catalog:** `kit:catalog/{{language}}.md` | session-only tiers
+- **Catalog:** `kit:catalog/{{name}}/` | session-only tiers
+- **Kind:** language | framework on `{{base language}}`
 - **Preset:** junior | mid | senior
 - **Source of preset:** global defaults copied on {{DATE}} | chosen at onboarding
 - **External source:** none | {{PATH_OR_DESCRIPTION}} (it has priority over the preset)

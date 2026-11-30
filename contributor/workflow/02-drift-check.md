@@ -25,7 +25,8 @@ If the branch has no remote, continue.
 
    The commits of a plan with the status `active` or `review` are not drift. If its feature branch exists, add `--not <feature branch>` to the `git log` command. Leave the changes of the plan out of steps 5 and 7. Close updates the notes for them (`kit:workflow/07-close.md`).
 5. Find the relevant changes:
-   - **A new language:** do `kit:workflow/catalog-import.md` if necessary, then `kit:workflow/feature-walkthrough.md` for that language.
+   - **A new language, or a new framework in the manifests:** do `kit:workflow/catalog-import.md`, then `kit:workflow/feature-walkthrough.md` for that catalog. Add it to `details.md`, section "Languages and frameworks".
+   - **A new version of a language or a framework in the manifests:** do `kit:workflow/catalog-import.md`, section 4. A minor version updates the catalog. A major version asks the user.
    - **New intermediate or advanced features** in an existing language: look in the changed source files with the detection hints of the catalog. Look only in the code of the user (`details.md`, field "Authors of the user"). Do `kit:workflow/feature-walkthrough.md` for these features only. For the features in code of other people, write one line in `architecture.md` as a fact. Do not ask the user to approve them (`kit:SKILL.md`, section 1, "Code of other people").
    - **A changed config, command, or convention:** update the note that it changes.
    - **A changed structure** (new modules, moved folders): update `architecture.md`.

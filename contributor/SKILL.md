@@ -135,8 +135,8 @@ At the end of each step, make a save point of the notes (`kit:workflow/notes-syn
 - **Notes of a project:** `~/contributor-skill/projects/<key>/`
 - **Global defaults** (a template for the language files of a new project): `~/contributor-skill/defaults/<language>.md`
 - **Test sandbox:** `~/contributor-skill/test/` (`kit:workflow/test-mode.md`)
-- **Catalogs of language features:** `kit:catalog/<language>.md`. The format is in `kit:catalog/FORMAT.md`.
+- **Catalogs of languages and frameworks:** `kit:catalog/<name>/`, one file for each facet (features, style, organization, tools, practices). The format is in `kit:catalog/FORMAT.md`.
 - **Templates of the notes, the plan, and the contract:** `kit:templates/`
 - **Agent instructions:** `kit:agents/` (explorer, implementer)
-- **Scripts:** `kit:scripts/`. `project-key.sh`, `detect-features.sh`, `boundary-check.sh`, and the wave scripts (`wave-start.sh`, `wave-merge.sh`, `wave-clean.sh`). Each script gives its usage in its first lines.
+- **Scripts:** `kit:scripts/`. `project-key.sh`, `detect-features.sh`, `check-rules.sh`, `boundary-check.sh`, and the wave scripts (`wave-start.sh`, `wave-merge.sh`, `wave-clean.sh`). Each script gives its usage in its first lines.
 - **Rules of parallel mode:** `kit:reference/parallel-rules.md`

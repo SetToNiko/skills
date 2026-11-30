@@ -41,11 +41,11 @@ Discovery always uses the current branch. Do not switch the checkout. If the che
 
 ## 3. Catalogs
 
-Find the languages of the project from the file extensions of `git ls-files`. Do not wait for the section "Languages" of the explorer. For each language, look for `kit:catalog/<language>.md`. For each language without a catalog, do `kit:workflow/catalog-import.md`. It writes the catalog without a question.
+Do `kit:workflow/catalog-import.md`. It finds the catalogs of the languages and the frameworks of the project (section 1). It writes the missing catalogs and facets (sections 2 and 3), and compares the versions (section 4). Do not wait for the section "Languages" of the explorer. After the explorer is done, write the catalogs of the project into `details.md`, section "Languages and frameworks".
 
 ## 4. Feature detection
 
-For each language, do section 1 of `kit:workflow/feature-walkthrough.md` (the detection). Keep the output for section 8.
+For each catalog of the project (languages and frameworks), do section 1 of `kit:workflow/feature-walkthrough.md` (the detection). Keep the output for section 8.
 
 ## 5. Tool scan
 
@@ -53,7 +53,7 @@ Do sections 1 and 2 of `kit:workflow/tools-check.md` (the signals and the connec
 
 # Part 2: Decisions
 
-Do sections 6 to 9 for one language at a time.
+Do sections 6 to 9 for one language at a time. A framework catalog goes with its base language (the field "Builds on" of its `INDEX.md`). It uses the same knowledge level and the same source, with no new question. Its candidates join the candidate list of the language.
 
 ## 6. Knowledge level
 
@@ -76,11 +76,12 @@ Do sections 4 and 5 of `kit:workflow/feature-walkthrough.md`: the default state 
 ## 10. Summary
 
 Give the user a summary of 15 lines or fewer:
-- the mode, the languages, and the commands (build, test, lint, format)
+- the mode, the languages and the frameworks (with their catalogs), and the commands (build, test, lint, format)
 - the branches: the current branch, and the important branches with the counts of section 1
 - the main conventions (commit format, style tools, comment style, test layout)
 - the authors of the user that discovery found
-- each catalog that discovery wrote, with its path in the skill folder. The user can commit it to the skill repo.
+- each catalog or facet that discovery wrote or updated, with its path in the skill folder. The user can commit it to the skill repo.
+- each catalog with a newer major version in the project (`kit:workflow/catalog-import.md`, section 4), as a question
 - each gap: an optional tool that is missing, a fallback that discovery used, or a tracker without an MCP connector
 - the "Not clear:" items of the explorer and of discovery, each as a question
 

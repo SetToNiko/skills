@@ -4,8 +4,12 @@ Ideas of the user for later revision sessions. Do not apply an item without the 
 
 ## Next (approved by the user)
 
-- **Catalog facets** (2026-11-30). Each language catalog separates the facets of the documentation of the language. The facets are the features, the writing style, the code organization, the tools, and the methodologies of the creators and maintainers of the language. Agents and skills can then use one facet at a time, for example in a code review. This changes `catalog/FORMAT.md`, the 7 catalogs, and `scripts/detect-features.sh`. Design the facets with the user one at a time, in a separate pass after the setup reorder (ADR 0004).
+- **Language conformity pass** (from the user, 2026-11-30). The user can ask for a pass that compares the project with each facet of its catalogs (ADR 0005). The user approved it as the pass after the catalog facets. Design it with the user one decision at a time. `scripts/check-rules.sh` already runs the `violation` rules on a whole project.
 
 ## Open
 
-- **Language conformity pass** (from the user, 2026-11-30). The user can ask for a pass that compares the project with the instructions of each facet of the language catalog. Depends on the catalog facets (see the setup review of 2026-11-30). Ask the user about it in a later revision session. Do not include it before the user agrees.
+- **Measure the review list size** (2026-11-30). A review subagent checks a diff with known violations, with lists of different sizes of `review` rules. Count the misses. Use the result to check the limit of 25 `review` rules for each facet file.
+
+## Done
+
+- **Catalog facets** (2026-11-30). ADR 0005. One folder for each catalog with five facets, framework catalogs, `scripts/check-rules.sh`. Full facets for Kotlin, Android, and Compose.

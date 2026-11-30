@@ -2,14 +2,14 @@
 
 Back to the file that sent you here (onboarding or drift check).
 
-This walk-through writes `<notes>/languages/<language>.md` for one language. The file says which features of the language you can use in this project. The knowledge level and the source approve features by default. The user approves the candidates, and can refuse an approved feature in the summary of the onboarding.
+This walk-through writes `<notes>/languages/<name>.md` for one catalog: a language, or a framework such as Compose. The file says which features of the catalog you can use in this project. The knowledge level and the source approve features by default. The user approves the candidates, and can refuse an approved feature in the summary of the onboarding.
 
-Do the walk-through for one language at a time. Use the rules for questions and checklists in `kit:SKILL.md`, section 1. In setup, do not mark an option as "(Recommended)".
+Do the walk-through for one language at a time, together with its frameworks. A framework uses the knowledge level and the source of its base language (the field "Builds on" of its `INDEX.md`). Do not ask sections 2 and 3 again for a framework. Its candidates join the candidate list of the language, with the catalog name before the id (for example `compose/derived-state`). Use the rules for questions and checklists in `kit:SKILL.md`, section 1. In setup, do not mark an option as "(Recommended)".
 
 ## 1. Get the features
 
-- **Catalog:** `kit:catalog/<language>.md`. If the language has no catalog, use the tiers of `kit:workflow/catalog-import.md`, section 3 (session-only tiers).
-- **Detection (contribute mode):** run `kit:scripts/detect-features.sh kit:catalog/<language>.md <root>`. In the drift check, add the commit `<last>` as the third argument. The output gives the tier, the id, the name, the number of matching lines, and the first match of each detected feature. The script does not read the files of the section "Exclude" of the catalog (build scripts and template files).
+- **Catalog:** `kit:catalog/<name>/features.md`. If the catalog has no `features.md`, use the tiers of `kit:workflow/catalog-import.md`, section 3 (session-only tiers).
+- **Detection (contribute mode):** run `kit:scripts/detect-features.sh kit:catalog/<name> <root>`. In the drift check, add the commit `<last>` as the third argument. The output gives the tier, the id, the name, the number of matching lines, and the first match of each detected feature. The script does not read the files of the section "Exclude" of the catalog (build scripts and template files).
 - **Authors (contribute mode):** for each detected feature above the basic tier, list the files with matches (`rg -l -e '<Detect regex of the catalog>'`). Get the authors of each file (`git log --follow --format=%an -- <file>`). Compare them with the field "Authors of the user" of `details.md`. A feature that is only in code of other people is "used by others only". It needs no approval (`kit:SKILL.md`, section 1, "Code of other people"). Section 5 shows it as information, not as a candidate.
 - **No detection (co-create mode):** the project has no code. No feature is detected.
 
@@ -94,7 +94,9 @@ Split a long list into more questions: "Candidates (1 of 3)", "Candidates (2 of 
 
 ## 6. Tools
 
-Get the tools for this language from `details.md` (section "Commands") and `code-style.md`: compiler, build tool, formatter, linter, test runner. Do not include a tool that is not for this language (for example a commit hook). The onboarding asks about these tools in a separate step. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command.
+Get the tools for this language and its frameworks from `details.md` (section "Commands") and `code-style.md`: compiler, build tool, formatter, linter, test runner. Do not include a tool that is not for this language (for example a commit hook). The onboarding asks about these tools in a separate step. Use a checklist. The question text is: "These tools are not approved. Tick each tool that I can use." One option for each tool. The description is the command, and the status of the tool in the `tools.md` of the catalog (official, documented, or community), if the catalog lists it.
+
+If the `tools.md` of a catalog has an official tool for formatting or linting that the project does not use, tell the user in one line. Do not add it to the checklist.
 
 A ticked tool is approved. A tool that is not ticked is not approved.
 

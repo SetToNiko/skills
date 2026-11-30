@@ -9,14 +9,15 @@ You review your own work first. Then the user reviews it.
 Do these checks in the work folder. Correct each problem with a new commit, in the format of `commits.md`.
 1. **Tests, lint, and format:** run the commands of `details.md`. All must pass.
 2. **Boundaries:** `kit:scripts/boundary-check.sh --plan <plan>` must give "OK".
-3. **Language features:** for each language of the changed files, find the features that you used:
-   `kit:scripts/detect-features.sh kit:catalog/<language>.md <work folder> <base commit>`.
+3. **Language features:** for each catalog of the project (`details.md`, section "Languages and frameworks"), find the features that you used:
+   `kit:scripts/detect-features.sh kit:catalog/<name> <work folder> <base commit>`.
    Each detected feature must be approved in the language file. If a feature is not approved, change the code, or ask the user (`kit:workflow/feature-walkthrough.md`, section "Later").
-4. **Code review:** run the `code-review` skill on the diff from the base commit. Correct each finding, or record in the plan log why it is not a problem. If a finding needs work outside the plan, add it to the plan section "New issues" with the status `proposed`. Close asks the user about it.
-5. **Acceptance criteria:** check each criterion of the contract. Record the evidence in the plan log.
-6. **Writing:** run the STE linter on your text for this plan. That is the plan, the contract, and the PR description of section 2.
+4. **Catalog rules:** for each catalog of the project, run `kit:scripts/check-rules.sh kit:catalog/<name> <work folder> <base commit>`. It gives the lines of your diff that break a `violation` rule. Correct each hit in your code. If a project note says something else (for example `code-style.md`), the project note wins. Record the hit in the plan log with the reason.
+5. **Code review:** run the `code-review` skill on the diff from the base commit. Give it the `review` rules of `style.md` and `practices.md` of each catalog of the project, and the project notes `code-style.md` and `decisions.md`. Tell it the order: the project notes win over a framework catalog, and a framework catalog wins over a language catalog. A finding names the rule, for example `kotlin/val-default`. Correct each finding, or record in the plan log why it is not a problem. If a finding needs work outside the plan, add it to the plan section "New issues" with the status `proposed`. Close asks the user about it.
+6. **Acceptance criteria:** check each criterion of the contract. Record the evidence in the plan log.
+7. **Writing:** run the STE linter on your text for this plan. That is the plan, the contract, and the PR description of section 2.
    `nix-shell -p python3 --run "python3 -I <asd-ste100 folder>/scripts/ste-lint.py <files>"` (if the system has `python3`, run `python3 -I` directly). Correct each finding.
-7. **Definition of Done:** check each rule of `details.md`, section "Definition of Done". Record the evidence in the plan log. A rule that only the user can do (for example a test on a device) goes to the hand-off as a task for the user.
+8. **Definition of Done:** check each rule of `details.md`, section "Definition of Done". Record the evidence in the plan log. A rule that only the user can do (for example a test on a device) goes to the hand-off as a task for the user.
 
 ## 2. Hand off
 

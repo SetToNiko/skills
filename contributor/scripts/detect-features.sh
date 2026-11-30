@@ -4,11 +4,13 @@
 # Usage:
 #   detect-features.sh <catalog> <project root> [<since commit>]
 #   detect-features.sh --check <catalog>
+# <catalog> is a catalog folder (catalog/kotlin) or its features.md file.
 #
 # Output of a detection: one line for each feature with one or more matches, separated by tabs:
 #   <tier> <id> <name> <number of matching lines> <first match as path:line>
 # With <since commit>, the script reads only the files that changed between that commit and HEAD.
-# --check parses the catalog and compiles each regex. It prints each error and exits with 1 if it finds an error.
+# --check parses features.md and compiles each regex. For a folder, it also runs check-rules.sh --check
+# on the other facets. It prints each error and exits with 1 if it finds an error.
 #
 # The detection does not read the files that match a glob of the optional section "## Exclude".
 # The catalog format is in catalog/FORMAT.md. The script needs ripgrep (rg).
@@ -20,7 +22,9 @@ command -v rg >/dev/null || die "ripgrep (rg) is not installed."
 check="no"
 if [[ "${1:-}" == "--check" ]]; then check="yes"; shift; fi
 catalog="${1:-}"
-[[ -f "$catalog" ]] || die "Give a catalog file. Example: detect-features.sh catalog/rust.md ."
+folder=""
+if [[ -d "$catalog" ]]; then folder=$(realpath "$catalog"); catalog="$catalog/features.md"; fi
+[[ -f "$catalog" ]] || die "Give a catalog folder or its features.md. Example: detect-features.sh catalog/rust ."
 catalog=$(realpath "$catalog")
 
 # Parse the catalog into lines: tier<TAB>id<TAB>name<TAB>regex<TAB>line number
@@ -80,11 +84,15 @@ if [[ "$check" == "yes" ]]; then
   done < <(parse)
   [[ "$count" -gt 0 ]] || { echo "$catalog: the catalog has no feature lines."; errors=1; }
   [[ "$errors" -eq 0 ]] && echo "$catalog: OK ($count features)"
+  if [[ -n "$folder" ]]; then
+    [[ -f "$folder/INDEX.md" ]] || { echo "$folder: INDEX.md is missing."; errors=1; }
+    "$(dirname "${BASH_SOURCE[0]}")/check-rules.sh" --check "$folder" || errors=1
+  fi
   exit "$errors"
 fi
 
 root="${2:-}"
-[[ -d "$root" ]] || die "Give the project root. Example: detect-features.sh catalog/rust.md ."
+[[ -d "$root" ]] || die "Give the project root. Example: detect-features.sh catalog/rust ."
 since="${3:-}"
 
 glob_args=()

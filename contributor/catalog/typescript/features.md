@@ -1,4 +1,4 @@
-# TypeScript
+# TypeScript features
 
 ## Files
 

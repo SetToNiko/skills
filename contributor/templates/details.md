@@ -15,10 +15,11 @@
 
 <!-- The important branches (the default branch, main, master, dev) against the branch of the exploration. One line each: branch, commits ahead and behind, date of the last commit, the folders that differ. -->
 
-## Languages
+## Languages and frameworks
 
-<!-- One line for each language. The language file is in languages/. -->
-- {{LANGUAGE}}: `languages/{{language}}.md`
+<!-- One line for each language and each framework of the project, with its catalog and its language file. A framework goes with its base language. -->
+- {{LANGUAGE}}: catalog `kit:catalog/{{language}}/`, language file `languages/{{language}}.md`
+- {{FRAMEWORK}} (on {{LANGUAGE}}): catalog `kit:catalog/{{framework}}/`, language file `languages/{{framework}}.md`
 
 ## Commands
 

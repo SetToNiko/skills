@@ -21,7 +21,7 @@ Propose 2 or 3 stacks (languages, frameworks, build tool, test tool). Give the t
 ## 4. Languages and features
 
 For each language of the stack:
-1. If `kit:catalog/<language>.md` does not exist, do `kit:workflow/catalog-import.md`.
+1. If `kit:catalog/<language>/` does not exist, do `kit:workflow/catalog-import.md`.
 2. Do `kit:workflow/feature-walkthrough.md` without detection: the project has no code.
 
 ## 5. Conventions

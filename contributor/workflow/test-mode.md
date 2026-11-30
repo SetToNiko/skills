@@ -38,7 +38,7 @@ Make these changes to the normal rules of the skill. They apply to the full test
 |---|---|
 | Run `kit:scripts/project-key.sh` | Run `CONTRIBUTOR_HOME=~/contributor-skill/test kit:scripts/project-key.sh`. Thus `<notes>` is in the sandbox. |
 | Global defaults in `~/contributor-skill/defaults/` | Read the real defaults, but write to `~/contributor-skill/test/defaults/`. |
-| Save a new catalog in `kit:catalog/` | Save it in `~/contributor-skill/test/catalog/`. Tell the user the path, so that the user can copy it into the skill. |
+| Write a new catalog or facet in `kit:catalog/<name>/` | Write it in `~/contributor-skill/test/catalog/<name>/`, and run the scripts on that folder. Tell the user the path, so that the user can copy it into the skill. |
 | "Location: worktree": worktree `<root>-contrib-<slug>` on the feature branch of the plan | Worktree `~/contributor-skill/test/worktrees/<slug>` on the branch `contrib-test/<slug>`. |
 | "Location: checkout": the user makes the feature branch in the checkout | No change. The user makes the branch and runs the clean-up commands of Close. |
 | "Artifacts: project" | Write the artifacts into the sandbox only. Do not copy them into the feature branch. |

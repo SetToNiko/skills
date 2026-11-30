@@ -44,6 +44,18 @@ _Avoid_: exception, override
 The user's explicit permission for the contributor to use a language feature in a project.
 _Avoid_: whitelist, allowlist
 
+**Catalog**:
+The general description of one language or one framework, as its creators and maintainers document it, in `catalog/<name>/`. It is the same for all projects.
+_Avoid_: profile, ruleset
+
+**Facet**:
+One file of a catalog, for one kind of content: features, style, organization, tools, or practices. A reader loads only the facet that it needs.
+_Avoid_: section, chapter
+
+**Framework catalog**:
+A catalog for a platform or a library with its own documented rules, for example Android or Compose. It builds on a language catalog, and it does not repeat its rules.
+_Avoid_: plugin catalog, extension
+
 **Discovery**:
 The first part of the contribute setup. The contributor learns the project (branches, conventions, languages, features, tools) and asks the user no question.
 _Avoid_: scan (alone), analysis
