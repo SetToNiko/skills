@@ -1,8 +1,9 @@
 extends Node3D
 ## Gym of the asset pack (psx-pipeline): how the player handles the props.
 ## Colour code: green = easy, orange = possible, red = not possible.
-## Stations (keys 1 to 5 teleport): 1 reach heights, 2 pickup distance, 3 throw lane, 4 stacking table,
-## 5 open the bottle (PsxProp.open_part).
+## Stations (keys 1 to 6 teleport): 1 reach heights, 2 pickup distance, 3 throw lane, 4 stacking table,
+## 5 open the bottle (PsxProp.open_part), 6 push and adjust (heavy props: push, lifts, swivels, casters).
+## Stations 1 to 5 use the props that the player can carry (mass <= PsxPlayer.CARRY_MAX); station 6 the heavier ones.
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 1.5 m (PsxPlayer).
 
 const STATIONS := [
@@ -11,21 +12,28 @@ const STATIONS := [
 	["3  THROW LANE", Vector3(12, 0, 0)],
 	["4  STACKING TABLE", Vector3(18, 0, 0)],
 	["5  OPEN THE BOTTLE", Vector3(24, 0, 0)],
+	["6  PUSH AND ADJUST", Vector3(31, 0, 0)],
 ]
 
 var player: PsxPlayer
-var assets: Array = []
+var assets: Array = []          # props the player can carry (stations 1 to 5)
+var heavy: Array = []           # props the player pushes (station 6)
 
 
 func _ready() -> void:
 	PsxKit.environment(self)
 	PsxKit.ground(self, 60.0)
-	assets = PsxKit.assets()
+	for a in PsxKit.assets():
+		if float(a.get("mass", 0.3)) <= PsxPlayer.CARRY_MAX:
+			assets.append(a)
+		else:
+			heavy.append(a)
 	_reach(STATIONS[0][1])
 	_pickup(STATIONS[1][1])
 	_throw(STATIONS[2][1])
 	_stack(STATIONS[3][1])
 	_open(STATIONS[4][1])
+	_push_adjust(STATIONS[5][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
 	player = PsxPlayer.new()
@@ -33,7 +41,7 @@ func _ready() -> void:
 	_go(0)
 	if "--psx-demo-open" in OS.get_cmdline_user_args():
 		_demo_open.call_deferred()
-	PsxKit.hud(self, "GYM  |  1-5 stations  |  E pick up / drop, Q open, left mouse throw  |  green easy, orange possible, red not possible  |  Tab hub")
+	PsxKit.hud(self, "GYM  |  1-6 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
 
 
 func _asset(i: int) -> Dictionary:
@@ -55,7 +63,7 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
 
@@ -122,6 +130,36 @@ func _open(o: Vector3) -> void:
 		p.position = o + Vector3(-0.45 + n * 0.3, 0.9, -0.6)
 		n += 1
 	PsxKit.label(self, "Aim at a bottle and press Q: the cap twists off and falls.\nPick up the loose cap with E. PsxProp.open_part() reads psx_interact\n(detach, hinge, slide) from the glTF extras.", o + Vector3(-1.2, 1.75, -0.6), 18, PsxKit.SIGN, false, 0.0, 2.6)
+
+
+# 6: an open floor with low kerbs and the heavy props (chairs, carts). Walk into one to push it: casters
+# roll and turn to trail. Aim at it: mouse wheel (or X / Z) raises and lowers a lift, Shift + wheel (or C)
+# turns a swivel. Floor marks every 0.5 m show how far it rolls; a ruler shows the lift height.
+func _push_adjust(o: Vector3) -> void:
+	var w := 7.0
+	PsxKit.box(self, Vector3(w, 0.004, w), o + Vector3(0, 0.002, -2.0), Color(0.3, 0.32, 0.34), false)
+	for side in [-1.0, 1.0]:
+		PsxKit.box(self, Vector3(w, 0.12, 0.15), o + Vector3(0, 0.06, -2.0 + side * w / 2.0), PsxKit.ORANGE.darkened(0.3))
+		PsxKit.box(self, Vector3(0.15, 0.12, w), o + Vector3(side * w / 2.0, 0.06, -2.0), PsxKit.ORANGE.darkened(0.3))
+	for k in range(-6, 7):
+		PsxKit.box(self, Vector3(0.03, 0.005, 0.5), o + Vector3(k * 0.5, 0.004, 1.2), Color(0.8, 0.8, 0.8), false)
+	# Ruler: seat heights 0.40 to 0.60 m in 5 cm steps.
+	for h in [0.40, 0.45, 0.50, 0.55, 0.60]:
+		PsxKit.box(self, Vector3(0.4, 0.01, 0.03), o + Vector3(-3.0, h, -3.2), PsxKit.GREEN if h <= 0.5 else PsxKit.ORANGE, false)
+		PsxKit.label(self, "%.2f m" % h, o + Vector3(-2.6, h + 0.03, -3.2), 16, PsxKit.SIGN, false, 0.0, 0.5)
+	if heavy.is_empty():
+		PsxKit.label(self, "No heavy props in the pack yet\n(mass > %.0f kg)." % PsxPlayer.CARRY_MAX, o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var n := 0
+	for a in heavy:
+		var p := PsxKit.prop(a)
+		add_child(p)
+		p.position = o + Vector3(-1.5 + n * 1.5, 0.0, -2.0)
+		n += 1
+		if n >= 3:
+			break
+	PsxKit.label(self, "Heavy props (> %.0f kg): walk into one to push it.\nAim at it: mouse wheel or X / Z raise and lower,\nShift + wheel or C turn the seat. Casters trail." % PsxPlayer.CARRY_MAX,
+		o + Vector3(-1.6, 1.9, -0.2), 18, PsxKit.SIGN, false, 0.0, 3.0)
 
 
 ## Demo for screenshots: godot --path <project> res://gym/gym.tscn -- --psx-demo-open

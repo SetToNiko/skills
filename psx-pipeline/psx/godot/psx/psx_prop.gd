@@ -20,6 +20,14 @@ signal part_opened(part: Node3D, loose_body: RigidBody3D)
 
 var collision_info: Dictionary = {}
 var visual: Node3D
+var _casters: Array[Node3D] = []
+
+## A free hinge (psx_max - psx_min >= FREE_TURN degrees) with its pivot lower than CASTER_HEIGHT
+## above the prop origin is a caster. Higher, it is a swivel (a chair seat).
+const FREE_TURN := 359.0
+const CASTER_HEIGHT := 0.15
+## Friction of props with casters: they roll when the player pushes them.
+const CASTER_FRICTION := 0.08
 
 static var _material_cache: Dictionary = {}
 
@@ -40,6 +48,12 @@ func build() -> void:
 		add_child(cs)
 		if show_collision:
 			add_child(PsxProp.make_shape_preview(collision_info))
+	_casters = parts_with_role("caster")
+	if not _casters.is_empty():
+		var pm := PhysicsMaterial.new()
+		pm.friction = CASTER_FRICTION
+		physics_material_override = pm
+		angular_damp = 3.0
 
 
 ## Collision values from the glTF extras. Godot imports glTF extras as node metadata:
@@ -146,7 +160,8 @@ static func part_meta(n: Node) -> Dictionary:
 	return {}
 
 
-## The moving parts of the asset that are not open yet.
+## The moving parts that Q opens and that are not open yet. Lifts, swivels and casters are not in
+## this list: the player adjusts them (adjust_lift, turn_swivel), and casters follow the motion.
 func closed_parts() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if visual != null:
@@ -155,7 +170,8 @@ func closed_parts() -> Array[Node3D]:
 
 
 func _find_parts(n: Node, out: Array[Node3D]) -> void:
-	if n != visual and n is Node3D and not PsxProp.part_meta(n).is_empty() and not n.get_meta("psx_opened", false):
+	if n != visual and n is Node3D and not PsxProp.part_meta(n).is_empty() and not n.get_meta("psx_opened", false) \
+			and part_role(n as Node3D) == "":
 		out.append(n)
 	for c in n.get_children():
 		_find_parts(c, out)
@@ -241,3 +257,105 @@ func _detach(part: Node3D) -> RigidBody3D:
 	body.linear_velocity = linear_velocity + up * 0.8 + global_basis.x * randf_range(-0.25, 0.25)
 	body.angular_velocity = up * 10.0 + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
 	return body
+
+
+# ------------------------------------------------------------------ adjustable parts (lifts, swivels, casters)
+## The role of a moving part:
+## - "lift": a slide along the Blender Z axis (a gas-lift post). adjust_lift moves it.
+## - "swivel": a free hinge above CASTER_HEIGHT (a chair seat). turn_swivel turns it.
+## - "caster": a free hinge below CASTER_HEIGHT. It turns to trail behind the motion of the prop.
+## - "": a part that Q opens (open_part): caps, lids, doors, drawers.
+func part_role(part: Node3D) -> String:
+	var m := PsxProp.part_meta(part)
+	if m.is_empty():
+		return ""
+	var kind := String(m.get("psx_interact", ""))
+	var axis := String(m.get("psx_axis", "Z")).to_upper()
+	if kind == "slide" and axis == "Z":
+		return "lift"
+	if kind == "hinge" and absf(float(m.get("psx_max", 0.0)) - float(m.get("psx_min", 0.0))) >= FREE_TURN:
+		return "caster" if _height(part) < CASTER_HEIGHT else "swivel"
+	return ""
+
+
+## Height of the pivot of a part above the prop origin (Godot Y), from the local transforms.
+func _height(part: Node3D) -> float:
+	var t := Transform3D.IDENTITY
+	var n: Node = part
+	while n != null and n != visual and n is Node3D:
+		t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t.origin.y
+
+
+func parts_with_role(role: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if visual != null:
+		_find_role(visual, role, out)
+	return out
+
+
+func _find_role(n: Node, role: String, out: Array[Node3D]) -> void:
+	if n != visual and n is Node3D and part_role(n as Node3D) == role:
+		out.append(n)
+	for c in n.get_children():
+		_find_role(c, role, out)
+
+
+## The current value of an adjustable part: metres for a lift, degrees for a swivel. 0 = rest.
+static func part_value(part: Node3D) -> float:
+	return float(part.get_meta("psx_value", 0.0))
+
+
+func _set_part(part: Node3D, v: float) -> void:
+	var m := PsxProp.part_meta(part)
+	if not part.has_meta("psx_rest"):
+		part.set_meta("psx_rest", part.transform)
+	var rest: Transform3D = part.get_meta("psx_rest")
+	var axis := PsxProp.blender_axis(String(m.get("psx_axis", "Z")))
+	if String(m.get("psx_interact", "")) == "slide":
+		part.position = rest.origin + axis * v
+	else:
+		part.transform.basis = Basis(axis, deg_to_rad(v)) * rest.basis
+	part.set_meta("psx_value", v)
+
+
+## Raise (delta > 0) or lower each lift by delta metres, within psx_min..psx_max. True if a part moved.
+func adjust_lift(delta: float) -> bool:
+	var moved := false
+	for p in parts_with_role("lift"):
+		var m := PsxProp.part_meta(p)
+		var old := PsxProp.part_value(p)
+		var v := clampf(old + delta, float(m.get("psx_min", 0.0)), float(m.get("psx_max", 0.0)))
+		if not is_equal_approx(v, old):
+			_set_part(p, v)
+			moved = true
+	return moved
+
+
+## Turn each swivel by delta degrees (free hinges have no limit). True if a part turned.
+func turn_swivel(delta_deg: float) -> bool:
+	var parts := parts_with_role("swivel")
+	for p in parts:
+		_set_part(p, fposmod(PsxProp.part_value(p) + delta_deg + 180.0, 360.0) - 180.0)
+	return not parts.is_empty()
+
+
+## Casters turn about their stem so that the wheel trails behind the motion (as real casters do).
+func _physics_process(delta: float) -> void:
+	if _casters.is_empty() or freeze:
+		return
+	var up := global_basis.y
+	var v := linear_velocity - up * linear_velocity.dot(up)
+	if v.length() < 0.05:
+		return
+	for c in _casters:
+		var mi: MeshInstance3D = c as MeshInstance3D if c is MeshInstance3D else c.find_child("*", true, false) as MeshInstance3D
+		if mi == null:
+			continue
+		var trail := mi.global_transform * mi.get_aabb().get_center() - c.global_position
+		trail -= up * trail.dot(up)
+		if trail.length() < 0.001:
+			continue
+		var ang := trail.signed_angle_to(-v, up)
+		c.global_rotate(up, ang * minf(1.0, delta * 12.0))

@@ -108,7 +108,7 @@ The hand-layer stage draws logos and lettering in your Aseprite window, and you 
 ## Godot project of the pack (Hub, Zoo, Gym, Museum)
 Each pack gets one Godot project, `~/godot-projects/<pack name>` (`$PSX_GODOT_ROOT` changes the root). It follows [Gyms, Zoos, and Museums: your documentation should be in-game](https://rystorm.com/blog/gyms-zoos-museums-your-documentation-should-be-in-game) by Robin-Yann Storm:
 - **Zoo:** every exported asset, generated from the pack. It has one row for each family and scale references (1 m grid, 1.75 m person, 10 cm cube). Each asset has a data label, and the zoo has three lighting setups (L).
-- **Gym:** how the player handles the props: reach heights, pickup distance, throw lane, stacking table. Green easy, orange possible, red not possible.
+- **Gym:** how the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts, and push and adjust (station 6) for heavy props. Green easy, orange possible, red not possible.
 - **Museum:** the systems of the pack, working: lighting modes, texture filtering, collision and drop test, containers and culling, family atlas with MultiMesh, pixel size.
 
 After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>` and the headless smoke test (`check`). You can also run them yourself:
@@ -117,7 +117,7 @@ After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>`
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh check ~/game-assets/<pack>
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh play ~/game-assets/<pack>     # or: open, zoo-shots
 ```
-Keys in the project: WASD, mouse (click), Space, F fly, E pick up, Q open, left mouse throw, Tab hub. Also L lighting (zoo), R drop test (museum), P PS1 resolution. A centre dot and a yellow border show what you can use.
+Keys in the project: WASD, mouse (click), Space, F fly, E pick up (up to 8 kg; walk into heavier props to push them), Q open, left mouse throw, mouse wheel or X / Z raise and lower, Shift + wheel or C turn, Tab hub. Also L lighting (zoo), R drop test (museum), P PS1 resolution. A centre dot and a yellow border show what you can use.
 
 ## Workspaces (i3, sway, Hyprland)
 `psx/psx-wm.sh` moves the windows of Blender, Aseprite and Godot to fixed workspaces. It never changes the focused workspace. Set the numbers one time (the onboarding asks):

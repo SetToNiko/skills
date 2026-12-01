@@ -1,4 +1,9 @@
 # Changelog
+## 1.9.0
+- Fix: `psx_tex` `Tex.paint` (and `fill`, `gradient`) on a transparent layer darkened the colour by the opacity (amber at 0.35 came out as amber x 0.35). It now uses straight-alpha "over": the opacity lowers the alpha and keeps the colour. Opaque canvases give the same result as before.
+- Fix: `psx_game.pose()` did not move `detach` parts. A detach part now moves along its axis (the lift before it comes off). An unknown kind raises an error.
+- Godot: push and adjust. Props heavier than `PsxPlayer.CARRY_MAX` (8 kg) are pushed (walk into them), not carried. `PsxProp.part_role()`: lifts (mouse wheel or X / Z), swivels (Shift + wheel or C) and casters (they trail the motion; low friction). Q opens only caps, lids, doors and drawers. Gym station 6 "push and adjust" with the heavy props; stations 1 to 5 use only the props the player can carry. The smoke test checks lifts, swivels and casters.
+
 ## 1.8.0
 - New agent **psx-pipeline:exporter** (model sonnet). After the lead's review passes, it exports, checks the file (alpha modes, sampler, collision and interact extras), syncs the Godot project, runs the smoke test and registers the asset. The lighter no longer exports.
 - Models per agent (frontmatter): surface artist `opus`, lighter `sonnet`, exporter `sonnet`, modeler `inherit`. The lead passes `model: "sonnet"` to the modeler for simple props, and `model: "opus"` for the second fix round of an issue (lead skill, section 3a).

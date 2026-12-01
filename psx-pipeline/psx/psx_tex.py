@@ -122,8 +122,13 @@ class Tex:
         old_a = self.a[s][..., 3:4]
         if self.transparent:
             res = np.where(old_a > 0, res, top)
-        self.a[s[0], s[1], :3] = np.clip(base * (1 - alpha) + res * alpha, 0, 1)
-        self.a[s[0], s[1], 3:4] = old_a + alpha * (1 - old_a)
+        # Straight-alpha "over": the colour of an empty pixel (alpha 0) does not count. On an opaque canvas
+        # (old_a 1) this is base * (1 - alpha) + res * alpha. On a transparent layer, a partial opacity
+        # lowers the alpha but keeps the colour (before 1.8.1 it also darkened the colour by the opacity).
+        out_a = alpha + old_a * (1 - alpha)
+        rgb = (res * alpha + base * old_a * (1 - alpha)) / np.maximum(out_a, 1e-6)
+        self.a[s[0], s[1], :3] = np.clip(np.where(out_a > 0, rgb, base), 0, 1)
+        self.a[s[0], s[1], 3:4] = out_a
 
     def merge(self, lay, mode="mix", opacity=1.0):
         """Merge a layer down (its alpha is the mask)."""

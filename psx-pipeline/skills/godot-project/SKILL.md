@@ -10,7 +10,7 @@ Each asset pack has one Godot project: `pack.json` `godot_project` (default `~/g
 | Level | Article definition | What the template shows |
 |---|---|---|
 | Zoo | "This is for 3D art assets, items, and NPCs, for VFX, audio, materials, for vignettes, and art directors." | Every asset, generated from `psx_manifest.json`. One row for each family or class. Scale references: 1 m floor grid, a 1.75 m person, a 10 cm cube. Three lighting setups (L). A label with the data of each asset. |
-| Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table. Green easy, orange possible, red not possible. Teleport keys. |
+| Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts (props up to `PsxPlayer.CARRY_MAX`, 8 kg), and station 6 push and adjust for heavier props. Green easy, orange possible, red not possible. Teleport keys 1 to 6. |
 | Museum | "This is for technology & systems, for shaders & rendering, and for physics & prefabs." | The systems, working: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas and MultiMesh, pixel size. Each room has text and links to the docs. |
 
 The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, else `~/.claude/skills/psx-pipeline/psx/`). It needs `godot` (4.4 or later) and `jq`.
@@ -39,3 +39,11 @@ The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, el
 - `PsxProp.open_part()` opens a moving part from its `psx_interact` data (detach, hinge, slide). A detached part (a cap) becomes its own physics body. Use it with `await`.
 - `PsxProp.interactive = false` for showcase props: the player cannot aim at them, pick them up or open them.
 - Godot 4.3 and later import glTF extras as node metadata. If the smoke test reports "no psx_collision in the glTF extras", examine the export (`export_extras`) first.
+
+## Moving parts in the game (PsxProp)
+`PsxProp.part_role()` sorts the moving parts by their `psx_interact` extras:
+- **lift**: a slide on the Blender Z axis (a gas-lift post). `adjust_lift(m)`, keys: mouse wheel or X / Z.
+- **swivel**: a free hinge (`psx_max - psx_min >= 359`) above 0.15 m (a chair seat). `turn_swivel(deg)`, keys: Shift + wheel or C.
+- **caster**: a free hinge below 0.15 m. It turns to trail behind the motion. A prop with casters gets low friction, so it rolls.
+- other parts (caps, lids, doors, drawers): Q, `open_part()`.
+Props heavier than `PsxPlayer.CARRY_MAX` (8 kg, the manifest `mass`) cannot be picked up. The player pushes them by walking into them. The smoke test moves each lift to its limits, turns each swivel and pushes each prop with casters.

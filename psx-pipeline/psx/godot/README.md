@@ -7,10 +7,10 @@ This project shows the assets of one pack in three levels, after the idea of
 |---|---|
 | Hub | Three doors (1 Zoo, 2 Gym, 3 Museum) and the pack data |
 | Zoo | Every asset, generated from `psx_manifest.json`: one row for each family, scale references, labels, three lighting setups (L) |
-| Gym | How the player handles the props: reach heights, pickup distance, throw lane, stacking table. Green easy, orange possible, red not possible |
+| Gym | How the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts, and push and adjust for heavy props (over 8 kg: push, lifts, swivels, casters). Green easy, orange possible, red not possible |
 | Museum | The systems: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas with MultiMesh, pixel size |
 
-Keys: WASD, mouse (click), Esc, Space, F fly, E pick up, Q open (caps, lids), left mouse throw, P PS1 resolution, Tab hub.
+Keys: WASD, mouse (click), Esc, Space, F fly, E pick up (props up to 8 kg; walk into heavier props to push them), Q open (caps, lids, doors, drawers), left mouse throw, mouse wheel or X / Z raise and lower a lift, Shift + wheel or C turn a swivel, P PS1 resolution, Tab hub.
 A dot marks the centre of the screen. It turns yellow, and the object gets a yellow border, when you can use it.
 
 `psx-godot.sh sync <pack folder>` copies the exported assets in and writes the manifest. Do not edit `assets/` or `psx_manifest.json` by hand.

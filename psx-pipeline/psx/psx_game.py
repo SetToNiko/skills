@@ -72,14 +72,17 @@ def make_interactive(obj, kind, axis, minimum, maximum, pivot_world=None, rest=0
     return obj
 
 def pose(obj, value):
-    """Set an interactive part to `value` (degrees for hinge, metres for slide) relative to rest. Returns undo info."""
+    """Set an interactive part to `value` (degrees for hinge, metres for slide and detach) relative to rest.
+    A detach part (cap, lid) moves `value` along its axis, as the lift before it comes off. rest() undoes it."""
     kind, i = obj["psx_interact"], "XYZ".index(obj["psx_axis"])
     if "psx_rest_loc" not in obj:
         obj["psx_rest_loc"] = list(obj.location); obj["psx_rest_rot"] = list(obj.rotation_euler)
     if kind == "hinge":
         r = list(obj["psx_rest_rot"]); r[i] += math.radians(value); obj.rotation_euler = r
-    elif kind == "slide":
+    elif kind in ("slide", "detach"):
         l = list(obj["psx_rest_loc"]); l[i] += value; obj.location = l
+    else:
+        raise ValueError("pose: unknown psx_interact kind %r on %s" % (kind, obj.name))
 
 def rest(obj):
     if "psx_rest_loc" in obj:

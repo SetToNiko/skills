@@ -4,7 +4,9 @@ extends CharacterBody3D
 ## Metrics (the gym shows them): height 1.75 m, eye height 1.6 m, pickup reach 1.5 m.
 ## Keys: WASD move, mouse look (click to capture, Esc to release), Space jump (up in fly mode),
 ## Ctrl down in fly mode, F fly, E pick up or drop, Q open (caps, lids, doors), left mouse throw,
+## mouse wheel (or X / Z) raise / lower a lift, Shift + wheel (or C) turn a swivel,
 ## P PS1 resolution, Tab back to the hub.
+## Props heavier than CARRY_MAX cannot be picked up: walk into them to push them.
 ## A dot marks the centre of the screen. It turns yellow, and the aimed object gets a yellow border,
 ## when you can use the object. A hint under the dot shows the keys.
 
@@ -15,6 +17,11 @@ const SPEED := 3.0
 const FLY_SPEED := 5.0
 const JUMP := 4.0
 const THROW := 4.0
+const CARRY_MAX := 8.0                 # kg: heavier props are pushed, not carried
+const PUSH_ACCEL := 6.0                # m/s^2 that a push gives a prop (the push force grows with its mass)
+const PUSH_MAX_FORCE := 120.0          # N
+const LIFT_STEP := 0.01                # m for each wheel step or key press
+const TURN_STEP := 15.0                # degrees for each wheel step or key press
 const BORDER := 0.006                  # highlight border width in metres
 const DOT_IDLE := Color(1, 1, 1, 0.8)
 const DOT_ACTIVE := Color(1.0, 0.85, 0.25, 1.0)
@@ -49,7 +56,8 @@ func _ready() -> void:
 
 func _ensure_actions() -> void:
 	var keys := {"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-		"jump": KEY_SPACE, "down": KEY_CTRL, "fly": KEY_F, "pickup": KEY_E, "use": KEY_Q, "ps1": KEY_P, "hub": KEY_TAB}
+		"jump": KEY_SPACE, "down": KEY_CTRL, "fly": KEY_F, "pickup": KEY_E, "use": KEY_Q, "ps1": KEY_P, "hub": KEY_TAB,
+		"raise": KEY_X, "lower": KEY_Z, "turn": KEY_C}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -109,9 +117,15 @@ func _update_aim() -> void:
 	if held != null:
 		keys.append("E drop"); keys.append("left mouse throw")
 	elif hovered != null:
-		keys.append("E pick up")
-	if subject is PsxProp and not (subject as PsxProp).closed_parts().is_empty():
-		keys.append("Q open")
+		keys.append("E pick up" if hovered.mass <= CARRY_MAX else "walk into it to push")
+	if subject is PsxProp:
+		var sp := subject as PsxProp
+		if not sp.closed_parts().is_empty():
+			keys.append("Q open")
+		if not sp.parts_with_role("lift").is_empty():
+			keys.append("wheel raise / lower")
+		if not sp.parts_with_role("swivel").is_empty():
+			keys.append("shift+wheel turn")
 	dot.color = DOT_ACTIVE if subject != null else DOT_IDLE
 	hint.text = "  ·  ".join(keys)
 
@@ -160,6 +174,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		fly = not fly
 	if event.is_action_pressed("pickup"):
 		_pickup_or_drop()
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		var sign := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+		if event.shift_pressed:
+			_adjust(0.0, TURN_STEP * sign)
+		else:
+			_adjust(LIFT_STEP * sign, 0.0)
+	if event.is_action_pressed("raise", true):
+		_adjust(LIFT_STEP, 0.0)
+	if event.is_action_pressed("lower", true):
+		_adjust(-LIFT_STEP, 0.0)
+	if event.is_action_pressed("turn", true):
+		_adjust(0.0, TURN_STEP)
 	if event.is_action_pressed("use"):
 		var subject := held if held != null else hovered
 		if subject is PsxProp:
@@ -175,11 +202,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_deferred("change_scene_to_file", "res://hub/hub.tscn")
 
 
+## Raise or lower the lifts and turn the swivels of the held or aimed prop.
+func _adjust(lift: float, turn_deg: float) -> void:
+	var subject := held if held != null else hovered
+	if not subject is PsxProp:
+		return
+	var sp := subject as PsxProp
+	if lift != 0.0:
+		sp.adjust_lift(lift)
+	if turn_deg != 0.0:
+		sp.turn_swivel(turn_deg)
+
+
 func _pickup_or_drop() -> void:
 	if held != null:
 		_drop()
 		return
-	if hovered != null:
+	if hovered != null and hovered.mass <= CARRY_MAX:
 		held = hovered
 		_highlight(hovered, false)
 		hovered = null
@@ -219,6 +258,7 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP
 	move_and_slide()
+	_push(delta)
 	if held != null:
 		if not is_instance_valid(held):
 			held = null
@@ -226,3 +266,24 @@ func _physics_process(delta: float) -> void:
 			# Move the prop to the hold point. The speed limit stops a stuck prop from shooting away.
 			held.linear_velocity = ((hold_point.global_position - held.global_position) * 15.0).limit_length(6.0)
 	_update_aim()
+
+
+## Push the props that the player walks into: horizontal only, with a force that grows with the mass of
+## the prop (PUSH_ACCEL), up to PUSH_MAX_FORCE. No push when the prop already moves at walking speed.
+func _push(delta: float) -> void:
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var b := col.get_collider() as RigidBody3D
+		if b == null or b == held or b.freeze:
+			continue
+		if b is PsxProp and not (b as PsxProp).interactive:
+			continue
+		var n := -col.get_normal()
+		n.y = 0.0
+		if n.length() < 0.2:
+			continue
+		n = n.normalized()
+		if b.linear_velocity.dot(n) >= SPEED:
+			continue
+		b.sleeping = false
+		b.apply_central_impulse(n * minf(b.mass * PUSH_ACCEL, PUSH_MAX_FORCE) * delta)

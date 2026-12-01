@@ -65,8 +65,42 @@ func _run() -> void:
 		root.add_child(p)
 		p.position = Vector3(x, 0.0, 3.0)
 		x -= 1.0
+		for f in 2:
+			await physics_frame
+		var lifts := p.parts_with_role("lift")
+		var swivels := p.parts_with_role("swivel")
+		var casters := p.parts_with_role("caster")
+		if not lifts.is_empty():
+			var m := PsxProp.part_meta(lifts[0])
+			p.adjust_lift(10.0)
+			var top := PsxProp.part_value(lifts[0])
+			p.adjust_lift(-10.0)
+			var low := PsxProp.part_value(lifts[0])
+			if is_equal_approx(top, float(m.get("psx_max", 0.0))) and is_equal_approx(low, float(m.get("psx_min", 0.0))):
+				lines.append("PASS %s: lift %s moves %.2f to %.2f m" % [a["name"], lifts[0].name, low, top])
+			else:
+				lines.append("FAIL %s: lift %s stopped at %.3f / %.3f" % [a["name"], lifts[0].name, low, top]); fails += 1
+		if not swivels.is_empty():
+			p.turn_swivel(90.0)
+			if is_equal_approx(PsxProp.part_value(swivels[0]), 90.0):
+				lines.append("PASS %s: swivel %s turns" % [a["name"], swivels[0].name])
+			else:
+				lines.append("FAIL %s: swivel %s did not turn" % [a["name"], swivels[0].name]); fails += 1
+			p.turn_swivel(-90.0)
+		if not casters.is_empty():
+			var c0: Vector3 = casters[0].position
+			var b0: Basis = casters[0].transform.basis
+			p.apply_central_impulse(Vector3(1.0, 0, 0) * p.mass)
+			for f in 40:
+				await physics_frame
+			var moved: bool = not casters[0].transform.basis.is_equal_approx(b0)
+			if casters[0].position.is_equal_approx(c0) and moved:
+				lines.append("PASS %s: %d casters trail the motion" % [a["name"], casters.size()])
+			else:
+				lines.append("FAIL %s: casters did not turn in place (turned %s, pivot kept %s)" % [a["name"], moved, casters[0].position.is_equal_approx(c0)]); fails += 1
 		if p.closed_parts().is_empty():
-			lines.append("PASS %s: no moving parts" % a["name"])
+			if lifts.is_empty() and swivels.is_empty() and casters.is_empty():
+				lines.append("PASS %s: no moving parts" % a["name"])
 			continue
 		for f in 30:
 			await physics_frame
