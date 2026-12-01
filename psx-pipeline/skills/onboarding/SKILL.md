@@ -31,5 +31,6 @@ The tool is `<helper folder>/psx-onboard.sh`. The helper folder is `$PSX_HOME`, 
 ## Finish
 1. Run `bash psx-doctor.sh check`. It makes deeper checks (an MCP start test, the Aseprite alert setting, the relay command). Repair each FAIL with the same method.
 2. Check the Blender connection with `get_scene_info`. If the aseprite-live tools exist in the session, check Aseprite with `psx-doctor.sh ensure` and the `status` tool.
-3. Run `bash psx-onboard.sh record`. It writes `~/.config/psx-pipeline/onboarded.json` with the OS and the versions. On the next run, the lead makes only the quick check (`first-run`).
-4. Tell the user in 3 to 5 lines what was installed and what they did themselves. Then give the next step, for example: start the first asset with `/psx-pipeline`.
+3. **Workspaces (optional):** run `bash psx-wm.sh status`. If the window manager is i3, sway or Hyprland, ask the user which workspace Blender, Aseprite and Godot each use (or none). Save each answer with `bash psx-wm.sh set <app> <n>`. The lead, `psx-doctor.sh ensure` and `psx-godot.sh play`/`open` then move each window to its workspace, without a change of the focused workspace.
+4. Run `bash psx-onboard.sh record`. It writes `~/.config/psx-pipeline/onboarded.json` with the OS and the versions. On the next run, the lead makes only the quick check (`first-run`).
+5. Tell the user in 3 to 5 lines what was installed and what they did themselves. Then give the next step, for example: start the first asset with `/psx-pipeline`.

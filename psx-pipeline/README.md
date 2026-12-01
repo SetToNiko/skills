@@ -8,7 +8,7 @@ psx-pipeline/
 ├── .claude-plugin/plugin.json   manifest (bump "version" when you change things)
 ├── SKILL.md                     lead / orchestrator → /psx-pipeline
 ├── skills/<name>/SKILL.md       14 sub-skills → /psx-pipeline:<name>
-├── agents/*.md                  psx-pipeline:modeler, :surface-artist, :lighter
+├── agents/*.md                  psx-pipeline:modeler, :surface-artist, :lighter, :exporter
 ├── psx/                         helper code Blender imports + methodology
 ├── README.md  CHANGELOG.md
 ```
@@ -111,13 +111,26 @@ Each pack gets one Godot project, `~/godot-projects/<pack name>` (`$PSX_GODOT_RO
 - **Gym:** how the player handles the props: reach heights, pickup distance, throw lane, stacking table. Green easy, orange possible, red not possible.
 - **Museum:** the systems of the pack, working: lighting modes, texture filtering, collision and drop test, containers and culling, family atlas with MultiMesh, pixel size.
 
-After each Godot export, the lighter runs `psx/psx-godot.sh sync <pack folder>` and the headless smoke test (`check`). You can also run them yourself:
+After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>` and the headless smoke test (`check`). You can also run them yourself:
 ```
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh sync ~/game-assets/<pack>
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh check ~/game-assets/<pack>
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh play ~/game-assets/<pack>     # or: open, zoo-shots
 ```
 Keys in the project: WASD, mouse (click), Space, F fly, E pick up, Q open, left mouse throw, Tab hub. Also L lighting (zoo), R drop test (museum), P PS1 resolution. A centre dot and a yellow border show what you can use.
+
+## Workspaces (i3, sway, Hyprland)
+`psx/psx-wm.sh` moves the windows of Blender, Aseprite and Godot to fixed workspaces. It never changes the focused workspace. Set the numbers one time (the onboarding asks):
+```
+~/.claude/skills/psx-pipeline/psx/psx-wm.sh set blender 4
+~/.claude/skills/psx-pipeline/psx/psx-wm.sh set aseprite 5
+~/.claude/skills/psx-pipeline/psx/psx-wm.sh set godot 6
+~/.claude/skills/psx-pipeline/psx/psx-wm.sh status
+```
+They are saved in `~/.config/psx-pipeline/workspaces.conf`. `PSX_WS_BLENDER`, `PSX_WS_ASEPRITE` and `PSX_WS_GODOT` override the file. A program without a number is not moved. On other window managers the script does nothing.
+
+## Models and tokens
+Each agent file sets a default model: surface artist `opus` (the final look depends most on it), lighter and exporter `sonnet` (procedure and checks), modeler `inherit` (the lead passes `sonnet` for simple props). The lead skill (sections 3a and 3b) has the rules: small screenshots for checks, fix rounds that resume the same agent, culling and pose checks before the render, all code saved in `psx_jobs/<asset>/scripts/`, and plan updates with local Python.
 
 ## Improving it over time
 - Edit files in place and run `/reload-plugins` to pick up changes in the current session.

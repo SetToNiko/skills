@@ -31,6 +31,15 @@ PACK_JSON="$PACK_DIR/pack.json"
 PACK="$(jq -r '.pack' "$PACK_JSON")"
 PROJ="$(jq -r --arg d "$ROOT/$PACK" '.godot_project // $d' "$PACK_JSON")"
 
+# Move the Godot window (editor class "Godot", running game class = project name) to its workspace
+# (psx-wm.sh, ~/.config/psx-pipeline/workspaces.conf). Runs in the background and never blocks.
+place_godot() {
+  local name re
+  name="$(sed -n 's/^config\/name="\(.*\)"$/\1/p' "$PROJ/project.godot" 2>/dev/null | head -1)"
+  re="^(Godot$(printf '%s' "$name" | sed 's/[][\.^$*+?(){}|/]/\\&/g; s/^./|&/'))\$"
+  setsid "$HERE/psx-wm.sh" wait-place godot "$re" 60 >/dev/null 2>&1 < /dev/null &
+}
+
 copy_code() {
   for d in psx hub zoo gym museum tests; do
     mkdir -p "$PROJ/$d" && cp "$TEMPLATE/$d"/* "$PROJ/$d/"
@@ -95,7 +104,7 @@ case "$cmd" in
   check) [ -f "$PROJ/project.godot" ] || die "no project: run sync first"
          timeout 300 "$GODOT" --headless --path "$PROJ" -s res://tests/smoke.gd 2>&1 | grep -E "^(PASS|FAIL|SMOKE|SCRIPT ERROR|ERROR|Parse Error)|error" ; exit "${PIPESTATUS[0]}" ;;
   zoo-shots) timeout 300 "$GODOT" --path "$PROJ" res://zoo/zoo.tscn -- --zoo-shots 2>&1 | grep -E "^zoo shot|ERROR" ;;
-  open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & echo "open: editor started for $PROJ" ;;
-  play) setsid "$GODOT" --path "$PROJ" >/dev/null 2>&1 < /dev/null & echo "play: hub started for $PROJ" ;;
+  open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "open: editor started for $PROJ" ;;
+  play) setsid "$GODOT" --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "play: hub started for $PROJ" ;;
   *) die "unknown command: $cmd" ;;
 esac

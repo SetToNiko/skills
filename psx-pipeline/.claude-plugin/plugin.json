@@ -1,6 +1,6 @@
 {
   "name": "psx-pipeline",
   "description": "PS1/PSX-style low-poly game assets in Blender via Blender MCP: setup interview, planning, modeling, UVs, pixel textures, painted shadows, materials, lighting, export. Built from summer 85's tutorial series.",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "author": { "name": "Nikola Kisiov" }
 }

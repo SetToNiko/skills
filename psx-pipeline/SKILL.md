@@ -1,22 +1,25 @@
 ---
 name: psx-pipeline
-description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny pixel texture) 3D assets or rooms in Blender via Blender MCP. Runs setup/intake with the user (asset class, references, moving parts, glass, reuse, export), plans, then delegates to the psx-pipeline:modeler, psx-pipeline:surface-artist and psx-pipeline:lighter sub-agents in order, reviews and loops fixes. Use when the user asks for a PSX/PS1/retro asset, prop, room or scene. Run from the main session.
+description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny pixel texture) 3D assets or rooms in Blender via Blender MCP. Runs setup/intake with the user (asset class, references, moving parts, glass, reuse, export), plans, then delegates to the psx-pipeline:modeler, psx-pipeline:surface-artist, psx-pipeline:lighter and psx-pipeline:exporter sub-agents in order, reviews and loops fixes. Use when the user asks for a PSX/PS1/retro asset, prop, room or scene. Run from the main session.
 ---
 
 # PSX pipeline (lead)
 
-You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist` and `psx-pipeline:lighter`.
+You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist`, `psx-pipeline:lighter` and `psx-pipeline:exporter`.
 
 ## 0. Preconditions (onboarding and dependency check)
 The helper folder is `$PSX_HOME` if set, else `~/.claude/skills/psx-pipeline/psx/`.
 0. **First run:** run `bash <helper folder>/psx-onboard.sh first-run`. If it exits with 1, load **psx-pipeline:onboarding**. Do the onboarding completely before step 1. It sets up Blender, the Blender MCP add-on and server, Aseprite, the aseprite-live MCP server and Godot, with the commands for this OS. Aseprite is a package on NixOS. On other systems, it is built from source.
 1. Run `bash <helper folder>/psx-doctor.sh check`. Each output line is `STATUS<TAB>item<TAB>detail<TAB>fix`.
 2. **`required:` items:** if one is FAIL, stop. Show the user the detail and the fix, one numbered step at a time. Wait until the user tells you that the step is done. Then run `check` again. For a missing program, `psx-onboard.sh status` gives the install command for this OS.
-3. Blender MCP must be connected: `get_scene_info` works. If it fails, tell the user to open Blender, start the MCP add-on server, and run `/mcp` to reconnect `blender`. Note the .blend path.
+3. Blender MCP must be connected: `get_scene_info` works. If it fails, tell the user to open Blender, start the MCP add-on server, and run `/mcp` to reconnect `blender`. Note the .blend path. Then run `bash <helper folder>/psx-wm.sh place blender` (step 8).
 4. Aseprite is required: each texture is a layered `.aseprite` source file (psx-pipeline:texture-base). Run `psx-doctor.sh setup` one time when an Aseprite item fails. It installs the bridge script and turns off the modal save alerts of Aseprite. Then walk the user through the remaining fixes, as in step 2.
 5. **`live:` items** (relay, bridge connection) are needed only when someone draws in the Aseprite window. You do not have to start them now. psx-pipeline:hand-layer and the texture review stop start them with `psx-doctor.sh ensure`.
 6. Ask if the asset needs hand-drawn logos or lettering. Record the answer in `plan.setup.hand_layer` (`"on"` or `"skip"`).
 7. Blender runs **one scene**, so specialists run **one at a time, never in parallel**.
+8. **Workspaces (i3, sway, Hyprland):** `psx-wm.sh` moves the Blender, Aseprite and Godot windows to fixed workspaces, so the user sees each program on its own workspace. It never changes the focused workspace. The numbers are in `~/.config/psx-pipeline/workspaces.conf` (`psx-wm.sh status` shows them). If the window manager is supported and no number is set, ask the user one time which workspace each program uses (or none), and save each answer with `psx-wm.sh set <app> <n>`.
+   - Blender: the lead runs `psx-wm.sh place blender` after the connection check. If Blender is not running, offer to start it: `setsid blender <file.blend> >/dev/null 2>&1 & bash <helper folder>/psx-wm.sh wait-place blender`. The user still starts the MCP server in the add-on.
+   - Aseprite: `psx-doctor.sh ensure` places it. Godot: `psx-godot.sh play` and `open` place it.
 
 The doctor never installs a package. It changes only two files, each with a backup:
 - the bridge script in the Aseprite scripts folder (`install-bridge`, never through a symlink)
@@ -56,8 +59,8 @@ Load the **psx-pipeline:plan** skill and write `psx_jobs/<asset>/plan.json` (abs
 ## 3. Delegate in this order
 | Plan says | Order |
 |---|---|
-| UV-first (most props) | psx-pipeline:modeler → psx-pipeline:surface-artist → psx-pipeline:lighter |
-| `texture_first: true` (chest, wardrobe, radio, door, TV, curtains) | psx-pipeline:surface-artist (paint bases + details only) → psx-pipeline:modeler → psx-pipeline:surface-artist (UV fit + shadows) → psx-pipeline:lighter |
+| UV-first (most props) | psx-pipeline:modeler → psx-pipeline:surface-artist → psx-pipeline:lighter → (lead review) → psx-pipeline:exporter |
+| `texture_first: true` (chest, wardrobe, radio, door, TV, curtains) | psx-pipeline:surface-artist (paint bases + details only) → psx-pipeline:modeler → psx-pipeline:surface-artist (UV fit + shadows) → psx-pipeline:lighter → (lead review) → psx-pipeline:exporter |
 
 Extra stages switched on by `plan.setup`:
 | Flag | Who | Skill | When |
@@ -67,13 +70,13 @@ Extra stages switched on by `plan.setup`:
 | transparent | modeler (glass faces + contents) → surface artist (glass texture / clip alpha) → lighter (glass material) | psx-pipeline:transparency | during detailing / texture / materials |
 | container (opaque, with an opening) | modeler (interior disc, 6–8 tris over budget is allowed) → surface artist (disc UVs on one dark pixel, `uv.exempt`) | psx-pipeline:setup section 5b | during detailing / UV |
 | container (transparent) | modeler (fluid mesh) → surface artist (fluid colour) → lighter (fluid and glass materials, draw order) | psx-pipeline:transparency (Fluid containers) | during detailing / texture / materials |
-| export target | lighter | psx-pipeline:export | last, after review passes |
+| export target | exporter | psx-pipeline:export (+ psx-pipeline:godot-project for godot) | last, after the lead's review passes |
 | logos or text in `paint.details` | surface artist | psx-pipeline:hand-layer | after painted-shadows, before the texture review stop |
 
 **Texture review stop (you, with the user).** After the surface artist finishes and before the lighter starts:
 1. Read the 8x preview (`<texture name>_preview_8x.png`). Show the user its path, the colour count, and `plan.paint.lost_details`.
 2. Ask the user: approve the texture / fix pixels in Aseprite / send it back with notes.
-3. **Fix in Aseprite:** run `psx-doctor.sh ensure` (it starts the relay and Aseprite with the bridge if necessary). Then open the texture source (`plan.texture.source`) with the `open_sprite` tool. The user edits only the `hand` layer (or adds own layers) and tells you when the edits are done. Then do psx-pipeline:hand-layer steps 5 and 6 yourself: save the `.aseprite` file, run `paint.py` in Blender, and read the new preview.
+3. **Fix in Aseprite:** run `psx-doctor.sh ensure` (it starts the relay and Aseprite with the bridge if necessary). Then open the texture source (`plan.texture.source`) with the `open_sprite` tool. Tell the user the workspace of Aseprite (`psx-wm.sh ws aseprite`). The user edits only the `hand` layer (or adds own layers) and tells you when the edits are done. Then do psx-pipeline:hand-layer steps 5 and 6 yourself: save the `.aseprite` file, run `paint.py` in Blender, and read the new preview.
 4. **Send back:** brief the surface artist with the notes. This counts as a fix round.
 5. If `ensure` prints "ASK THE USER", ask the user that question, then run `ensure` again. If the aseprite-live tools do not exist in the session, tell the user to run `/mcp` and reconnect `aseprite-live`. The user can also skip the hand layer.
 6. After the user approves the texture, run `psx-doctor.sh stop-relay`.
@@ -83,21 +86,41 @@ Brief each specialist with:
 - the stage(s) to do
 - anything the previous stage reported (object names, rects that changed, tri count)
 - "Update plan.json status and return a ≤10-line report + one screenshot description."
+- the model, if it differs from the agent default (section 3a)
 
 Example: *"psx-pipeline:modeler: plan /proj/psx_jobs/radio/plan.json. Do blockout + detailing. Parts Radio (main), Handle/Antenna/Knob*2 parented. Budget 150 tris. Report tris per part and any deviations."*
 
+## 3a. Models per agent
+The frontmatter of each agent file sets its default model. The `model` parameter of the Agent tool overrides it for one run.
+| Agent | Default | Why |
+|---|---|---|
+| lead (main session) | the user's session model; Opus recommended | Setup, plan and review decide the result. A wrong plan costs more downstream than this step saves. |
+| psx-pipeline:surface-artist | opus | The final look depends most on this stage: logos at 6 px, colour limits, reading 8x previews. A weaker model loops longer here, so it does not save tokens. |
+| psx-pipeline:modeler | inherit (session model) | Pass `model: "sonnet"` for simple props that a detailed plan describes (boxes, cans, bottles, furniture from primitives). Keep the default for new or organic shapes, shells, vehicles and assemblies with several pivots. |
+| psx-pipeline:lighter | sonnet | Materials from the plan, a render preset and a checklist. The lead examines the render. |
+| psx-pipeline:exporter | sonnet | Scripted export, file checks and the smoke test, which pass or fail. |
+For the second fix round of an issue, run the owning specialist with `model: "opus"`.
+
+## 3b. Token savings (no loss of quality)
+1. **Small screenshots.** Images cost the most tokens. Use `look` with `max_size` 384–512 for checks, and 768 or more only to read fine pixels. Read the 8x preview once per pass. The lead makes one check `look` per stage.
+2. **Resume for fix rounds.** Send the fix to the specialist that did the work (SendMessage to its agent ID). A new agent reloads all skills and the plan.
+3. **Cheap checks first.** The lighter does the culling and pose checks before the render. The exporter starts only after the review passes.
+4. **Saved scripts.** Each specialist saves each Python script to `psx_jobs/<asset>/scripts/` before it runs it (`paint.py` and `uv.py` stay in `psx_jobs/<asset>/`). A fix is then an edit and a re-run, and the user can read the code. Tell each specialist this in the brief.
+5. **Local plan updates.** `psx_job` runs with local Python, not through Blender (section 0, Local Python).
+
 ## 4. Review (you)
-After the lighter's render and review, read the render image yourself and run the checklist in **psx-pipeline:lighting-render**. Also examine the texture preview (`<texture name>_preview_8x.png`) and compare the asset with each rule in `pack.json` `style.notes`. For each failing row, re-brief the owning specialist with the exact issue. **At most 2 fix rounds per issue.** After that, report it as a known limitation rather than looping.
+After the lighter's render and review, read the render image yourself and run the checklist in **psx-pipeline:lighting-render**. Also examine the texture preview (`<texture name>_preview_8x.png`) and compare the asset with each rule in `pack.json` `style.notes`. For each failing row, re-brief the owning specialist with the exact issue. **At most 2 fix rounds per issue.** After that, report it as a known limitation rather than looping. When the review passes and `plan.setup.export` has an engine, start **psx-pipeline:exporter** with the plan path, the object names, the materials and their alpha modes, and the moving parts.
 
 ## 5. Report to the user
-1. Add or update the asset in the pack: `psx_job.register_asset(pack_path, {"name", "class", "blend", "plan", "texture", "export", "status"})`.
-2. If the export engine is godot: give the Godot project path (`pack.json` `godot_project`) and the smoke test result. Offer to open it (`psx-godot.sh play` or `open`). Each export updates the Zoo, and the Gym and the Museum use the new asset too.
+1. Check that the asset is in the pack. The exporter registers it. Without an export, register it yourself: `psx_job.register_asset(pack_path, {"name", "class", "blend", "plan", "texture", "export", "status"})`.
+2. If the export engine is godot: give the Godot project path (`pack.json` `godot_project`) and the smoke test result. Offer to open it (`psx-godot.sh play` or `open`). Godot opens on its workspace (`psx-wm.sh ws godot`). Each export updates the Zoo, and the Gym and the Museum use the new asset too.
 3. Give the asset names, tris, texture name and size, the render path, what was reused from other assets, and the known limitations. Keep it short.
 4. Give the texture source path (`plan["texture"]["source"]`). The user can open it in Aseprite at any time, edit the `hand` layer or add own layers, and ask you to run `paint.py` again. A run of `paint.py` replaces only the `code:*` and `ref:*` layers.
 
 ## Specialists
 - **psx-pipeline:modeler**: psx-pipeline:blockout, psx-pipeline:detailing (+ psx-pipeline:variants-kits, psx-pipeline:interactive-parts, psx-pipeline:transparency geometry)
 - **psx-pipeline:surface-artist**: psx-pipeline:uv-layout, psx-pipeline:texture-base, psx-pipeline:pixel-details, psx-pipeline:painted-shadows, psx-pipeline:hand-layer (+ variant/glass/interior painting)
-- **psx-pipeline:lighter**: psx-pipeline:materials-assembly, psx-pipeline:lighting-render, psx-pipeline:export, psx-pipeline:godot-project (+ glass materials, pose tests)
+- **psx-pipeline:lighter**: psx-pipeline:materials-assembly, psx-pipeline:lighting-render (+ glass materials, culling and pose checks)
+- **psx-pipeline:exporter**: psx-pipeline:export, psx-pipeline:godot-project (file checks, smoke test, pack registration)
 
-For a **new family variant** (e.g. another soda brand), skip modeling: setup → surface artist (label only) → lighter (material + export).
+For a **new family variant** (e.g. another soda brand), skip modeling: setup → surface artist (label only) → lighter (material) → exporter.

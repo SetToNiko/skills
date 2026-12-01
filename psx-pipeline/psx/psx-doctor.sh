@@ -237,6 +237,8 @@ cmd_start_aseprite() {
   if bridge_connected; then echo "aseprite: bridge already connected"; return 0; fi
   have aseprite || { echo "aseprite: not installed (see check)"; return 1; }
   [ -e "$BRIDGE_DST" ] || cmd_install_bridge || return 1
+  # Move the Aseprite window to its workspace (psx-wm.sh); in the background, never blocks.
+  setsid "$HERE/psx-wm.sh" wait-place aseprite "" 60 >/dev/null 2>&1 < /dev/null &
   if aseprite_running; then
     echo "aseprite: Aseprite runs without the bridge. ASK THE USER: in Aseprite, select File > Scripts > claude-bridge (grant full trust if Aseprite asks)."
   else

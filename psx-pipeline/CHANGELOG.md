@@ -1,4 +1,10 @@
 # Changelog
+## 1.8.0
+- New agent **psx-pipeline:exporter** (model sonnet). After the lead's review passes, it exports, checks the file (alpha modes, sampler, collision and interact extras), syncs the Godot project, runs the smoke test and registers the asset. The lighter no longer exports.
+- Models per agent (frontmatter): surface artist `opus`, lighter `sonnet`, exporter `sonnet`, modeler `inherit`. The lead passes `model: "sonnet"` to the modeler for simple props, and `model: "opus"` for the second fix round of an issue (lead skill, section 3a).
+- Token savings without loss of quality (lead skill, section 3b, and each agent): `look` at 384–512 px for checks, the 8x preview read once per pass, fix rounds that resume the same agent, culling and pose checks before the render, and every Python script saved in `psx_jobs/<asset>/scripts/` before it runs.
+- Workspaces: new `psx/psx-wm.sh` (i3, sway, Hyprland) moves Blender, Aseprite and Godot to the workspaces in `~/.config/psx-pipeline/workspaces.conf` (`set`, `status`, `place`, `wait-place`). It does not change the focused workspace. `psx-doctor.sh ensure` places Aseprite, `psx-godot.sh play` and `open` place Godot (editor and running game), and the lead places Blender. The onboarding asks for the numbers.
+
 ## 1.7.2
 - Local Python: plan and pack updates (`psx_job`, standard library only) run on the local machine, not through `execute_blender_code`. The agents use `python3` if it is on PATH, else `uv run --no-project python`. A missing `python3` is no longer reported as a blocker. The rule is in the lead skill (section 0), in each agent file and in the blockout loader. Code with `bpy` or numpy still runs only in Blender.
 
