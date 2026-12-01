@@ -47,7 +47,7 @@ def new_pack(name, description="", colors=16, light_from="top-left", grime="ligh
     root = root or assets_root(); base = os.path.join(root, name); p = os.path.join(base, "pack.json")
     if os.path.exists(p):
         raise FileExistsError(p)
-    for sub in ("textures", "renders", "export", "psx_jobs"):
+    for sub in ("reference", "textures", "renders", "export", "psx_jobs"):
         os.makedirs(os.path.join(base, sub), exist_ok=True)
     spec = {"pack": name, "description": description, "created": datetime.date.today().isoformat(),
             "base_style": "psx",
@@ -174,3 +174,25 @@ def density_ok(measured_high, measured_low, target, pack_spec=None):
         if abs(m / target - 1) > tol:
             return False, f"density {m:.0f} px/m is not within {tol:.0%} of the target {target:.0f} px/m"
     return True, "ok"
+
+
+# --------------------------------------------------------------------------- reference images (pipeline 1.6.1)
+def import_references(pack_path, asset, paths):
+    """Copy reference images into <pack>/reference/<asset>/. Returns the new absolute paths in the same order.
+    The originals stay where they are. A file with the same name and the same content is reused. A file with the
+    same name and a different content gets a numbered name (never overwritten)."""
+    import shutil, filecmp
+    pack_dir = os.path.dirname(os.path.abspath(os.path.expanduser(pack_path)))
+    dst_dir = os.path.join(pack_dir, "reference", asset)
+    os.makedirs(dst_dir, exist_ok=True)
+    out = []
+    for src in paths:
+        src = os.path.abspath(os.path.expanduser(src))
+        name, ext = os.path.splitext(os.path.basename(src))
+        dst, k = os.path.join(dst_dir, name + ext), 1
+        while os.path.exists(dst) and not filecmp.cmp(src, dst, shallow=False):
+            dst = os.path.join(dst_dir, "%s_%d%s" % (name, k, ext)); k += 1
+        if not os.path.exists(dst):
+            shutil.copy2(src, dst)
+        out.append(dst)
+    return out

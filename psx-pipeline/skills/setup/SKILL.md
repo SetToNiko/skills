@@ -120,7 +120,10 @@ Ask for each object that can hold a fluid: is it opaque or transparent, and can 
 Ask for the target engine (Godot / Unity / Unreal / none) and the format (default GLB for Godot and generic, FBX for Unity and Unreal). Also ask for the collision, and for a naming convention if the project has one. Collision options: none / primitive (box, cylinder, capsule or sphere, recommended for physics props) / simple convex. Record it in `setup.export`. For `primitive`, the plan chooses the shape.
 
 ## 7. Reference images
-Ask the user for images (attach or give paths). **Minimum 1; recommended 3–6:**
+Ask the user for images (attach or give paths). **Minimum 1; recommended 3–6.**
+
+**Location:** the references of an asset live in the pack, at `<pack>/reference/<asset>/`, next to the assets that they describe. Copy each image there with `psx_job.import_references(pack_json, asset, paths)`. The function never overwrites a file and keeps the originals of the user where they are. A pasted image goes there as a file too. Record the paths in the pack folder, never the original paths.
+
 | Purpose | Shots |
 |---|---|
 | Shape and proportions | **3/4 view** (minimum). **Front + side** for anything bigger than tiny |

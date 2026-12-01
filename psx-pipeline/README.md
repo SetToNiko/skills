@@ -37,6 +37,7 @@ Each asset is part of an asset pack. The first setup question is: a new pack, or
 ~/game-assets/<pack>/          ($PSX_ASSETS_ROOT changes ~/game-assets)
 ├── pack.json                  pack style: palette, colour limit, light, grime, style notes, export defaults, asset list
 ├── <asset>.blend              one .blend file per asset
+├── reference/<asset>/         reference images of each asset (copies; the originals stay where they are)
 ├── psx_jobs/<asset>/          plan.json, paint.py, 8x texture preview
 ├── psx_jobs/families/ kits/   family and kit records
 ├── textures/                  <texture>.aseprite (layered source), <texture>.png (merged), <texture>_uvguide*.png

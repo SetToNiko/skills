@@ -1,4 +1,7 @@
 # Changelog
+## 1.6.1
+- Reference images live in the pack, at `<pack>/reference/<asset>/`, next to the assets that they describe. New `psx_job.import_references(pack_json, asset, paths)` copies them there. It never overwrites a file and keeps the originals. `new_pack` makes the `reference/` folder.
+
 ## 1.6.0
 - Godot project for each asset pack (`pack.json` `godot_project`, default `~/godot-projects/<pack name>`), after "Gyms, Zoos, and Museums: your documentation should be in-game" (Robin-Yann Storm):
   - Hub with three doors. Zoo: every asset, generated from `psx_manifest.json`, one row for each family, scale references, labels, three lighting setups, screenshot comparison. Gym: reach heights, pickup distance, throw lane, stacking table, colour-coded. Museum: lighting modes, texture filtering, collision and drop test, containers and culling, family atlas with MultiMesh, pixel size.
