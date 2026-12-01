@@ -1,4 +1,7 @@
 # Changelog
+## 1.7.2
+- Local Python: plan and pack updates (`psx_job`, standard library only) run on the local machine, not through `execute_blender_code`. The agents use `python3` if it is on PATH, else `uv run --no-project python`. A missing `python3` is no longer reported as a blocker. The rule is in the lead skill (section 0), in each agent file and in the blockout loader. Code with `bpy` or numpy still runs only in Blender.
+
 ## 1.7.1
 - Fix: the `aseprite-live` registration failed. `claude mcp add` reads `-e` as variadic, so the server name became an env var. The name now comes before `-e` (onboard, doctor, README).
 - Fix: `install blender-mcp-addon` found no add-ons folder before the first start of Blender. It now makes `<Blender config>/<version>/scripts/addons`, gives it to the installer as `BLENDERMCP_ADDONS_DIR`, and checks that the add-on is there.

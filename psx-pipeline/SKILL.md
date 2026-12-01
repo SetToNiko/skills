@@ -22,6 +22,22 @@ The doctor never installs a package. It changes only two files, each with a back
 - the bridge script in the Aseprite scripts folder (`install-bridge`, never through a symlink)
 - the `[save_file]` alerts in `aseprite.ini` (`setup-aseprite`, only while Aseprite is closed)
 
+### Local Python (outside Blender)
+Two kinds of helper code exist:
+- **Blender only:** `psx_mesh`, `psx_tex`, `psx_render`, `psx_game`, `paint.py`, `uv.py`. They use `bpy`, `bmesh`, `mathutils` or numpy. Run them with `execute_blender_code`.
+- **Local:** `psx_job` uses only the Python standard library. Run plan and pack work on the local machine, not in Blender: `load`, `save`, `mark`, `rects`, `size_class`, `estimate_extent`, `texel_plan`, `new_pack`, `add_palette`, `import_references`, `register_asset`. A local run needs no Blender round trip, and it works when Blender is closed. Exception: data that a Blender call computes (for example final UV rects) can be saved with `psx_job.save` in that same call.
+
+Use `python3` if it is on PATH. If it is not, use `uv run --no-project python` (uv is a pipeline dependency). A missing `python3` is not a blocker. Do not report it. Run with `-I` and give the helper folder as an argument:
+```bash
+H="${PSX_HOME:-$HOME/.claude/skills/psx-pipeline/psx}"
+PY=$(command -v python3 >/dev/null && echo python3 || echo "uv run --no-project python")
+$PY -I - "$H" <<'EOF'
+import sys; sys.path.insert(0, sys.argv[1]); import psx_job
+psx_job.mark("/abs/path/psx_jobs/<asset>/plan.json", "uv", "done")
+EOF
+```
+Give this rule to each specialist (their agent files contain it).
+
 ## 1. Asset pack, then setup (you, with the user)
 All assets live in an **asset pack** under the assets root: `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. The pack spec `<root>/<pack>/pack.json` defines the style of the whole pack (palette, colour limit, light direction, style notes, export defaults).
 1. Load **psx-pipeline:setup**. Do its section 0 (asset pack) first: ask if the asset is for a new pack or an existing pack, and create or read `pack.json`.

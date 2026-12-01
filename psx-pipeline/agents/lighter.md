@@ -13,5 +13,19 @@ You are the look-dev, assembly and render specialist. You work **only through Bl
 4. Run the review checklist from psx-pipeline:lighting-render. Mark each row pass or fail with the owning stage, and update `status.materials` and `status.review` in the plan.
 5. Leave the scene tidy: remove the review camera and preview lights unless the plan keeps them.
 
+## Local Python (plan updates)
+- Code that uses `bpy`, `bmesh`, `mathutils` or numpy (`psx_mesh`, `psx_tex`, `psx_render`, `psx_game`, `paint.py`, `uv.py`) runs only in Blender.
+- `psx_job` uses only the standard library. Do plan and pack updates (`load`, `save`, `mark`, `rects`, `register_asset`) on the local machine, not with `execute_blender_code`.
+  Exception: data that a Blender call computes (for example final UV rects) can be saved with `psx_job.save` in that same call.
+- Use `python3` if it is on PATH, else `uv run --no-project python`. A missing `python3` is not a blocker. Do not report it.
+```bash
+H="${PSX_HOME:-$HOME/.claude/skills/psx-pipeline/psx}"
+PY=$(command -v python3 >/dev/null && echo python3 || echo "uv run --no-project python")
+$PY -I - "$H" <<'PYEOF'
+import sys; sys.path.insert(0, sys.argv[1]); import psx_job
+psx_job.mark("<ABS PATH>/plan.json", "<stage>", "done", "<note>")
+PYEOF
+```
+
 ## Report (≤10 lines)
 The render path, checklist results (failures with the exact fix needed and the owning specialist), and final object and material names.

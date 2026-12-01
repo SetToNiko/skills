@@ -16,6 +16,8 @@ from psx_mesh import *
 plan = psx_job.load("<ABS PATH>/plan.json")
 ```
 
+Run plan updates (`psx_job.mark`, `psx_job.save`) on the local machine, not in Blender. See "Local Python" in your agent file.
+
 ## Rules
 1. **Real scale, metres, grid-snapped** (`snap()`, 0.025 m). Set dimensions explicitly, never by eye.
 2. Primitives: `make_box(name, dims, loc)`, `make_cylinder(name, r, depth, segments=6|8)`, `make_plane(name, x, y, loc)`. **Cylinders 6 sides for knobs and handles, 8 for everything else. Never more.**
