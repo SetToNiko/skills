@@ -31,7 +31,7 @@ RELAY_PID="$STATE_DIR/relay.pid"
 ASE_LOG="$STATE_DIR/aseprite.log"
 PLUGIN_RELAY="$HERE/aseprite/relay_server.py"
 PLUGIN_BRIDGE="$HERE/aseprite/claude-bridge.lua"
-MCP_INSTALL='claude mcp add -s user -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 aseprite-live -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0'
+MCP_INSTALL='claude mcp add -s user aseprite-live -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0'
 
 case "$(uname -s)" in
   Darwin) ASE_SCRIPTS="$HOME/Library/Application Support/Aseprite/scripts" ;;
@@ -100,12 +100,14 @@ mcp_command() {  # registered command of an MCP server in ~/.claude.json (user s
 }
 
 mcp_start_test() {  # send one MCP initialize request to the registered command; it must answer
-  local c="$1" out
+  local c="$1" out args=()
   if [ "$c" = "(registered)" ] || ! have timeout; then
     say WARN "required:aseprite-mcp-start" "not tested (no jq or no timeout)" ""; return 0
   fi
+  # The registered args too: a uvx registration is command "uvx" + the package in args.
+  mapfile -t args < <(jq -r '.mcpServers["aseprite-live"].args // [] | .[]' "$HOME/.claude.json" 2>/dev/null)
   out="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"psx-doctor","version":"1"}}}' \
-        | ASEPRITE_MCP_NO_UPDATE_CHECK=1 timeout 90 "$c" 2>&1 | head -c 4000)"
+        | ASEPRITE_MCP_NO_UPDATE_CHECK=1 timeout 90 "$c" "${args[@]}" 2>&1 | head -c 4000)"
   if printf '%s' "$out" | grep -q '"serverInfo"'; then
     say OK "required:aseprite-mcp-start" "the server answers initialize"
   else

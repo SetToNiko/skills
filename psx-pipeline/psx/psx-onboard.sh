@@ -24,7 +24,7 @@ PREFIX="${PSX_PREFIX:-$HOME/.local}"
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/psx-pipeline"
 LOGDIR="${XDG_CACHE_HOME:-$HOME/.cache}/psx-pipeline"
 DRY=""
-ASE_MCP='claude mcp add -s user -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 aseprite-live -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0'
+ASE_MCP='claude mcp add -s user aseprite-live -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0'
 
 have() { command -v "$1" >/dev/null 2>&1; }
 say() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "${5:-}"; }
@@ -209,16 +209,30 @@ install_item() {
   case "$item" in
     uv) run "curl -LsSf https://astral.sh/uv/install.sh | sh" ;;
     blender-mcp-addon)
-      if have blender-mcp; then run "blender-mcp install-addon"; else run "uvx mcp-for-blender install-addon"; fi
+      # Blender makes its user folder on the first start. Before that, the
+      # installer finds no add-ons folder, so give it the folder of this version.
+      if [ -z "${BLENDERMCP_ADDONS_DIR:-}" ] && ! blender_addon_found; then
+        local bv; bv="$(blender_ver | cut -d. -f1,2)"
+        if [ -n "$bv" ]; then
+          case "$(uname -s)" in
+            Darwin) export BLENDERMCP_ADDONS_DIR="$HOME/Library/Application Support/Blender/$bv/scripts/addons" ;;
+            *) export BLENDERMCP_ADDONS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/blender/$bv/scripts/addons" ;;
+          esac
+          run "mkdir -p '$BLENDERMCP_ADDONS_DIR'" || return 1
+        fi
+      fi
+      if have blender-mcp; then run "blender-mcp install-addon" || return 1; else run "uvx mcp-for-blender install-addon" || return 1; fi
+      [ -n "$DRY" ] || blender_addon_found || { echo "add-on not installed: set BLENDERMCP_ADDONS_DIR to the Blender scripts/addons folder"; return 1; }
       echo "Then in Blender: Edit > Preferences > Add-ons: enable the MCP for Blender add-on." ;;
     blender-mcp)
       mcp_registered blender && { echo "blender: already registered"; return 0; }
-      if have blender-mcp; then run "claude mcp add -s user blender -- '$(command -v blender-mcp)'"
-      else run "claude mcp add -s user blender -- uvx mcp-for-blender"; fi
+      if have blender-mcp; then run "claude mcp add -s user blender -- '$(command -v blender-mcp)'" || return 1
+      else run "claude mcp add -s user blender -- uvx mcp-for-blender" || return 1; fi
       echo "Restart Claude Code, or run /mcp and reconnect blender." ;;
     aseprite-mcp)
       mcp_registered aseprite-live && { echo "aseprite-live: already registered"; return 0; }
-      if have aseprite-mcp; then run "claude mcp add -s user aseprite-live -- '$(command -v aseprite-mcp)'"; else run "$ASE_MCP"; fi
+      if have aseprite-mcp; then run "claude mcp add -s user aseprite-live -- '$(command -v aseprite-mcp)'" || return 1
+      else run "$ASE_MCP" || return 1; fi
       echo "Restart Claude Code, or run /mcp and reconnect aseprite-live." ;;
     aseprite-setup) run "bash '$HERE/psx-doctor.sh' setup" ;;
     godot) install_godot ;;

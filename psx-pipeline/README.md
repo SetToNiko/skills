@@ -88,7 +88,7 @@ At the start of each run, the lead runs `psx/psx-doctor.sh check` and walks you 
 
 `psx-doctor.sh setup` does the automatic Aseprite setup. It installs the bridge script, and it turns off the modal save alerts in `aseprite.ini` (with a backup, only while Aseprite is closed). The doctor never installs packages. On NixOS, install Aseprite and the wrappers in your system config.
 
-The `aseprite-live` MCP server: `claude mcp add -s user -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 aseprite-live -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0`
+The `aseprite-live` MCP server: `claude mcp add -s user aseprite-live -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0`
 
 ## Layered textures (Aseprite)
 Each texture has one layered source, `textures/<texture>.aseprite`:

@@ -1,4 +1,10 @@
 # Changelog
+## 1.7.1
+- Fix: the `aseprite-live` registration failed. `claude mcp add` reads `-e` as variadic, so the server name became an env var. The name now comes before `-e` (onboard, doctor, README).
+- Fix: `install blender-mcp-addon` found no add-ons folder before the first start of Blender. It now makes `<Blender config>/<version>/scripts/addons`, gives it to the installer as `BLENDERMCP_ADDONS_DIR`, and checks that the add-on is there.
+- Fix: the doctor's `aseprite-mcp-start` test ran only the registered command (`uvx`) without its `args`, so a uvx registration always failed. It now runs the command with its args.
+- `install <item>` exits non-zero when a step fails, so a failed install no longer reports success.
+
 ## 1.7.0
 - Onboarding: new `psx/psx-onboard.sh` and skill psx-pipeline:onboarding. The lead runs `first-run` at the start. On the first run it walks the user through each missing dependency:
   - It finds the OS: NixOS, Debian/Ubuntu, Arch, Fedora, openSUSE, Void, macOS. It examines Blender (3.6 to 5.x), the Blender MCP add-on and server, Aseprite (1.3+), the aseprite-live MCP server and Godot (4.4+), with versions.
