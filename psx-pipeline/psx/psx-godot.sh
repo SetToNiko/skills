@@ -70,7 +70,21 @@ patch_imports() {   # Lossless, mipmaps on, no VRAM compression when a 3D materi
 
 import() { timeout 600 "$GODOT" --headless --import --path "$PROJ" >"$PROJ/.psx_import.log" 2>&1 || true; }
 
+# A game that `play` started runs from the project files; changing them under it (scripts, imports) can hang it.
+# sync closes that game first (the lead opens it again after an export).
+stop_play() {
+  local pidf old
+  pidf="${XDG_CACHE_HOME:-$HOME/.cache}/psx-pipeline/godot-play-$PACK.pid"
+  [ -f "$pidf" ] || return 0
+  old="$(cat "$pidf")"
+  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null | grep -q -- "--path $PROJ"; then
+    kill "$old" 2>/dev/null && echo "sync: closed the running game (pid $old) before changing the project"
+    for _ in $(seq 1 20); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
+  fi
+}
+
 do_sync() {
+  stop_play
   do_init
   [ "$OPT" = "--code" ] && { copy_code; echo "sync: template scripts refreshed"; }
   local tmp; tmp="$(mktemp)"; : > "$tmp"
@@ -89,7 +103,9 @@ do_sync() {
        lighting: ($plan.paint.lighting // $st.lighting // "hybrid"),
        tris: ($a.tris // $plan.tri_budget), density: ($plan.texture.density // $st.texel_density),
        mass: ($plan.setup.export.mass // ({"xs": 0.3, "s": 1.0, "m": 10.0, "l": 30.0, "xl": 500.0}[($a.size_class // $plan.setup.size_class // "s")] // 1.0)),
-       container: ($plan.setup.container // null)}' >> "$tmp"
+       container: ($plan.setup.container // null),
+       variants: ($a.variants // null),
+       vending: ($plan.setup.vending != null)}' >> "$tmp"
     n=$((n + 1))
   done < <(jq -c '.assets[] | select(.export != null)' "$PACK_JSON")
   jq -s --slurpfile k "$PACK_JSON" --arg pj "$PACK_JSON" --arg rd "$HERE/../README.md" '

@@ -47,6 +47,24 @@ func _run() -> void:
 			lines.append("PASS %s: materials (shading %d, Nearest Mipmap, cull back)" % [a["name"], want])
 		else:
 			lines.append("FAIL %s: materials %s" % [a["name"], bad]); fails += 1
+		var vnames := PsxKit.variant_names(a)
+		if not vnames.is_empty():
+			var fm := PsxProp.family_meta(p.visual)
+			var vbad: Array = []
+			if fm.is_empty():
+				vbad.append("no psx_variants in the glTF extras")
+			for v in vnames:
+				if not p.set_variant(String(v)):
+					vbad.append("%s: unknown" % v)
+					continue
+				var want_off = PsxProp.variant_offset(fm, String(v))
+				for mi in p.visual.find_children("*", "MeshInstance3D", true, false):
+					if (mi as MeshInstance3D).get_instance_shader_parameter("cell_offset") != want_off:
+						vbad.append("%s: offset not set on %s" % [v, mi.name])
+			if vbad.is_empty():
+				lines.append("PASS %s: %d variants, one mesh, offsets %s" % [a["name"], vnames.size(), ", ".join(vnames)])
+			else:
+				lines.append("FAIL %s: variants %s" % [a["name"], vbad]); fails += 1
 	for f in SETTLE_FRAMES:
 		await physics_frame
 	for pair in props:
@@ -67,6 +85,36 @@ func _run() -> void:
 		x -= 1.0
 		for f in 2:
 			await physics_frame
+		if p is PsxVending:
+			var vm := p as PsxVending
+			var rows := int(vm.vend.get("rows", 0)); var cols := int(vm.vend.get("cols", 0)); var depth := int(vm.vend.get("depth", 0))
+			var full := vm.total()
+			var vbad: Array = []
+			if full != rows * cols * depth:
+				vbad.append("stock %d, expected %d" % [full, rows * cols * depth])
+			if int(vm.collision_info.get("buttons", 0)) != rows * cols:
+				vbad.append("buttons %d, expected %d" % [vm.collision_info.get("buttons", 0), rows * cols])
+			var got := 0
+			for k in depth + 1:
+				if vm.dispense(0, 0) != null:
+					got += 1
+			if got != depth:
+				vbad.append("lane 0,0 gave %d cans, expected %d then empty" % [got, depth])
+			vm.break_glass()
+			await physics_frame
+			var free := 0
+			for r in rows:
+				for c in cols:
+					for can in vm.lane_cans(r, c):
+						if (can as PsxProp).interactive:
+							free += 1
+			if free != full - depth:
+				vbad.append("after break: %d cans free, expected %d" % [free, full - depth])
+			if vbad.is_empty():
+				lines.append("PASS %s: %d cans in %dx%d lanes, %d buttons, lane 0,0 sold out after %d, glass breaks" % [a["name"], full, rows, cols, rows * cols, depth])
+			else:
+				lines.append("FAIL %s: vending %s" % [a["name"], vbad]); fails += 1
+			continue
 		var lifts := p.parts_with_role("lift")
 		var swivels := p.parts_with_role("swivel")
 		var casters := p.parts_with_role("caster")
@@ -132,7 +180,14 @@ func _bad_materials(n: Node, shading: int) -> Array:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(s) as BaseMaterial3D
+			var am := mi.get_active_material(s)
+			if am is ShaderMaterial:
+				var sh := (am as ShaderMaterial).shader
+				var ok_sh := PsxProp.ATLAS_SHADER_UNSHADED if shading == BaseMaterial3D.SHADING_MODE_UNSHADED else PsxProp.ATLAS_SHADER
+				if sh != ok_sh:
+					out.append("%s/%d: atlas shader %s, expected %s" % [mi.name, s, sh.resource_path, ok_sh.resource_path])
+				continue
+			var m := am as BaseMaterial3D
 			if m == null:
 				out.append("%s/%d: no material" % [mi.name, s])
 			elif m.shading_mode != shading or m.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS or m.cull_mode != BaseMaterial3D.CULL_BACK:

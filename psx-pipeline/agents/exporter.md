@@ -15,6 +15,7 @@ You are the export specialist. You work through Blender MCP, the plan file and t
 6. Register the asset: `psx_job.register_asset(pack_path, {...})` with name, class, size_class, blend, plan, texture, export, render, tris, collision, parts and the smoke test result. Update `status.export` in the plan.
 
 ## Working efficiently
+- **Never reset the live Blender session:** `bpy.ops.wm.read_factory_settings` unloads the Blender MCP add-on and disconnects every agent. For a new empty file, save the open file first, then use `bpy.ops.wm.read_homefile(use_empty=True)` and `save_as_mainfile`. Background Blender (`blender -b --factory-startup`) is fine for tests that do not touch the live scene.
 - Save every Python script that you run to `<pack>/psx_jobs/<asset>/scripts/` with your file tools first (for example `export.py`, `verify_glb.py`, `register.py`). Run a Blender script with `exec(open(path).read())` after the loader, and a local script with the local Python below.
 - You need no screenshots. The checks read files.
 

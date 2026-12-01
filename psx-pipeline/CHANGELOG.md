@@ -1,4 +1,32 @@
 # Changelog
+## 1.12.0
+- **Vending machines (`PsxVending`, psx/godot/psx/psx_vending.gd):** a PsxProp that reads `psx_vending` (lane grid, can family, dispense point, display light, price cards, LED panel) and `psx_collision_parts` (named boxes: open cavity and tray, removable glass, one box per button) from the glTF extras.
+  - Stocks real can props of a family (atlas_offset variants), one brand per lane (`stock_seed`, `lane_brands`, `cans_per_lane`). The cans are children of the machine until they leave a lane.
+  - Q on a button: `dispense(row, col)` drops the front can into the catch tray (it rolls out and stops at the lip); lanes run out (`sold_out`). B: `break_glass()` (shards; the cans can then be taken with E). Signals `dispensed(can, row, col, price)`, `sold_out`, `glass_broken`.
+  - Display light and glow per machine (`light_color`, `light_energy`, `glow_color`, `glow_energy`). Prices per brand or lane (`prices`, `lane_prices`, `price_default`) in pixel digits on blank price cards; the LED panel shows the price of the aimed button (`led_color`).
+  - Only the aimed button is highlighted (no outline on the machine, so the glass stays see-through). An invisible tray lip is added only for machines without a modelled catch tray.
+- Physical drop (`psx_vending.drop = "chute"`): the lanes end one can width behind the glass; a chute runs from the shelf fronts down to a wider tray. A pusher lays the front can on its side and slides it over the chute, then it falls with physics (rotation locked, continuous collision) and rolls out into the catch tray. Test: 60 of 60 bought cans landed in the tray, 41 rolled out to the lip. Machines without a chute keep the old drop into the tray.
+- Broken glass stays: the shards remain on the floor (group `psx_glass_shards`, meta `psx_surface = "glass"`, physics layer 3: the player does not push them). `restore_glass()` and the `glass_restored` signal; Gym station 7 has a "Restore glass" button. New `PsxButton` (pedestal button, Q, `pressed` signal, `PsxButton.make(label, callable)`).
+- New `PsxPixelText` (3 x 5 pixel glyphs drawn into a nearest-filtered Sprite3D, one glyph pixel = one texel) for in-world numbers.
+- Zoo: a vending machine stands on the floor, full, look only. Gym: station 7 "vending" (usable). The Gym stations are a grid (3 per row, 10 x 14 m cells) and the floor is sized from their footprint. `PsxKit.ground(parent, size, center)`; the grid floor keeps 1 m squares at any size.
+- Smoke test: vending checks (stock, buttons, a lane sells out, the glass breaks).
+- `psx-godot.sh sync` closes a game that `play` started before it changes the project (a running game can hang when its files change). Run `sync --code` after any change to the template scripts.
+
+## 1.11.1
+- Godot project renders at a fixed 1920 x 1080 (stretch mode viewport, aspect keep) instead of 640 x 480 upscaled. The assets stay low poly and low res; post-processing is left to the game. HUD, hint and centre dot sized for 1080 lines.
+- P cycles 1920 x 1080 -> 640 x 480 -> 320 x 240 (a PS1 preview only).
+- Existing projects: change [display] in project.godot (viewport 1920 x 1080, stretch viewport/keep, no window overrides) and run `psx-godot.sh sync <pack> --code`.
+
+## 1.11.0
+- Family atlas with offsets (`variant_strategy: "atlas_offset"`): one mesh, one material and one GLB for every variant of a family. Each instance picks its atlas cell with a UV offset. New `psx/godot/psx/psx_atlas.gdshader` (and `_unshaded`): per-vertex lighting, Nearest Mipmap, cull back, `instance uniform cell_offset`, MultiMesh `INSTANCE_CUSTOM.xy`.
+- `PsxProp.variant`, `set_variant()`, `variants()`, `family_meta()`, `use_atlas_materials()`. `PsxKit.prop(a, frozen, variant)`, `PsxKit.asset(name)`, `variant_names()`, `variant_at()`. Variants stay normal interactive props.
+- Zoo: one exhibit for each variant. Gym: variants cycle. Museum: the MultiMesh shelf mixes the variants of a family. Smoke test: checks every variant offset. Manifest: `variants` from the pack entry.
+- variants-kits A.4, export and godot-project document the strategy (glTF V flip of the offsets).
+- 1.10.2: agents never call `wm.read_factory_settings` in the live Blender session.
+
+## 1.10.2
+- Agents never call `wm.read_factory_settings` in the live Blender session: it unloads the MCP add-on and disconnects every agent (it happened on the soda can base). Use `read_homefile(use_empty=True)` after saving the open file.
+
 ## 1.10.1
 - Exporter: materials that the plan calls opaque export as OPAQUE. The glTF exporter reads the alpha from the shader nodes: a texture Alpha link (or Alpha < 1) on the Principled BSDF gives MASK or BLEND. The blend mode setting (HASHED, DITHERED) does not decide it and cannot be set to OPAQUE in Blender 4.2+. The exporter removes the Alpha link for the export only and restores it (found on the kubleys label and fluid; the fries had no link and exported OPAQUE).
 

@@ -16,6 +16,7 @@ You are the look-dev, assembly and render specialist. You work **only through Bl
 6. Leave the scene tidy: remove the review camera and preview lights unless the plan keeps them. Save the .blend.
 
 ## Working efficiently
+- **Never reset the live Blender session:** `bpy.ops.wm.read_factory_settings` unloads the Blender MCP add-on and disconnects every agent. For a new empty file, save the open file first, then use `bpy.ops.wm.read_homefile(use_empty=True)` and `save_as_mainfile`. Background Blender (`blender -b --factory-startup`) is fine for tests that do not touch the live scene.
 - Save every Python script that you run to `<pack>/psx_jobs/<asset>/scripts/` with your file tools first, with a name that says what it does (for example `materials.py`, `pose_test.py`, `render.py`). Run a Blender script with `exec(open(path).read())` after the loader, and a local script with the local Python below. The user reads these files, and a fix becomes an edit and a re-run.
 - Screenshots for checks: `look` with `max_size` 384–512. Use 768 or more only to read fine pixels.
 

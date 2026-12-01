@@ -22,6 +22,7 @@ Paint with bleed ≥ 1 px, keep light direction consistent with `paint.light_fro
 - Judge small details from the 8x preview, not from the viewport screenshot.
 
 ## Working efficiently
+- **Never reset the live Blender session:** `bpy.ops.wm.read_factory_settings` unloads the Blender MCP add-on and disconnects every agent. For a new empty file, save the open file first, then use `bpy.ops.wm.read_homefile(use_empty=True)` and `save_as_mainfile`. Background Blender (`blender -b --factory-startup`) is fine for tests that do not touch the live scene.
 - Save every Python script that you run to `<pack>/psx_jobs/<asset>/scripts/` with your file tools first, with a name that says what it does. Run a Blender script with `exec(open(path).read())` after the loader, and a local script with the local Python below. `paint.py` and `uv.py` stay in `psx_jobs/<asset>/`. The user reads these files, and a fix becomes an edit and a re-run.
 - Screenshots for checks: `look` with `max_size` 384–512. Use 768 or more only to read fine pixels. Read the 8x preview once per pass.
 

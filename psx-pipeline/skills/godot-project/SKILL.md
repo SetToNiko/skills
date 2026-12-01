@@ -47,3 +47,9 @@ The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, el
 - **caster**: a free hinge below 0.15 m. It turns to trail behind the motion. A prop with casters gets low friction, so it rolls.
 - other parts (caps, lids, doors, drawers): Q, `open_part()`.
 Props heavier than `PsxPlayer.CARRY_MAX` (8 kg, the manifest `mass`) cannot be picked up. The player pushes them by walking into them. The smoke test moves each lift to its limits, turns each swivel and pushes each prop with casters.
+
+## Family atlas with offsets (pipeline 1.11)
+A family with `variant_strategy: "atlas_offset"` is one GLB: one mesh, one atlas texture, and the `psx_variants` UV offsets in its glTF extras. `PsxProp` replaces its materials with `psx/psx_atlas.gdshader` (one shared material) and sets the instance uniform `cell_offset` from `PsxProp.variant`.
+- Game code: `var can := PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta")`, then `add_child(can)`. Change it at run time with `can.set_variant("pepzi")`. `can.variants()` lists the names. The prop stays a normal RigidBody3D: the player picks it up and throws it.
+- The manifest has `variants` (from the `pack.json` entry). The Zoo shows one exhibit for each variant in the family row; the Gym cycles the variants; the Museum shelf mixes them in one MultiMesh (`INSTANCE_CUSTOM.xy`, `use_custom = true`).
+- The smoke test sets every variant and checks the offset on each mesh.

@@ -23,14 +23,42 @@ static func assets() -> Array:
 	return manifest().get("assets", [])
 
 
-static func prop(a: Dictionary, frozen: bool = false) -> PsxProp:
-	var p := PsxProp.new()
+## A prop of a manifest asset. For a family atlas (soda cans), variant picks the brand: the same base mesh
+## with the texture offset to that cell. Empty: the first variant.
+static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> PsxProp:
+	var p: PsxProp = PsxVending.new() if a.get("vending", false) else PsxProp.new()
+	p.variant = variant
 	p.asset_scene = load(String(a["glb"])) as PackedScene
 	p.lighting = String(a.get("lighting", "hybrid"))
 	p.prop_mass = float(a.get("mass", 0.3))
 	p.freeze = frozen
-	p.name = String(a["name"])
+	p.name = String(a["name"]) if variant == "" else "%s_%s" % [a["name"], variant]
 	return p
+
+
+## The manifest asset with this name ({} if none). Game code: PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta").
+static func asset(asset_name: String) -> Dictionary:
+	for a in assets():
+		if String(a["name"]) == asset_name:
+			return a
+	return {}
+
+
+## The variant names of a manifest asset (empty if it is not a family atlas).
+static func variant_names(a: Dictionary) -> Array:
+	var out: Array = []
+	var raw = a.get("variants")
+	if not raw is Array:
+		return out
+	for v in raw:
+		out.append(String(v["name"]) if v is Dictionary else String(v))
+	return out
+
+
+## Variant number i of an asset, cycling through its variants ("" if it has none). The gym uses it for variety.
+static func variant_at(a: Dictionary, i: int) -> String:
+	var vs := PsxKit.variant_names(a)
+	return "" if vs.is_empty() else String(vs[i % vs.size()])
 
 
 ## A text sign. billboard = turn to the camera (labels in the zoo).
@@ -76,7 +104,8 @@ static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: 
 
 
 ## Floor with a 1 m grid (scale reference) and a collision box. Top at y = 0.
-static func ground(parent: Node, size: float = 40.0) -> void:
+## The 1 m grid floor: a square of `size` metres centred on `center` (only x and z are used).
+static func ground(parent: Node, size: float = 40.0, center: Vector3 = Vector3.ZERO) -> void:
 	if _grid_mat == null:
 		var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
 		img.fill(Color(0.33, 0.32, 0.30))
@@ -86,7 +115,8 @@ static func ground(parent: Node, size: float = 40.0) -> void:
 		_grid_mat.albedo_texture = ImageTexture.create_from_image(img)
 		_grid_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		_grid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		_grid_mat.uv1_scale = Vector3(size, size, 1)   # one grid cell = 1 m
+		_grid_mat.uv1_triplanar = true                 # one grid cell = 1 m, whatever the floor size
+		_grid_mat.uv1_world_triplanar = true
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new(); bs.size = Vector3(size, 0.2, size)
@@ -95,6 +125,7 @@ static func ground(parent: Node, size: float = 40.0) -> void:
 	var pm := PlaneMesh.new(); pm.size = Vector2(size, size); pm.material = _grid_mat
 	mi.mesh = pm
 	sb.add_child(cs); sb.add_child(mi)
+	sb.position = Vector3(center.x, 0, center.z)
 	parent.add_child(sb)
 
 
@@ -133,7 +164,7 @@ static func hud(parent: Node, text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.position = Vector2(8, 6)
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", 26)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 4)
 	cl.add_child(l)
@@ -142,8 +173,18 @@ static func hud(parent: Node, text: String) -> Label:
 
 
 ## P toggles the render size between 640 x 480 (default, readable) and 320 x 240 (PS1 low resolution).
+## P cycles the render resolution: 1920 x 1080 (the project setting) -> 640 x 480 -> 320 x 240 -> 1920 x 1080.
+## The project renders a fixed 1920 x 1080 image (stretch mode viewport, aspect keep) and scales it to the
+## window. HUD sizes are set for 1080 lines. The low settings are a preview of a PS1 look only; the final post-processing
+## belongs to the game.
 static func toggle_ps1_resolution(node: Node) -> String:
 	var w := node.get_window()
-	var low := w.content_scale_size.x != 320
-	w.content_scale_size = Vector2i(320, 240) if low else Vector2i(640, 480)
-	return "320 x 240" if low else "640 x 480"
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	match w.content_scale_size.x:
+		1920:
+			w.content_scale_size = Vector2i(640, 480)
+		640:
+			w.content_scale_size = Vector2i(320, 240)
+		_:
+			w.content_scale_size = Vector2i(1920, 1080)
+	return "%d x %d" % [w.content_scale_size.x, w.content_scale_size.y]

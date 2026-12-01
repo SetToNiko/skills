@@ -14,6 +14,8 @@ extends RigidBody3D
 @export var filter_override: int = -1
 ## The player can aim at it, pick it up and open it. False for zoo exhibits.
 @export var interactive: bool = true
+## Family variant (soda can brand). Empty: the first variant in the glTF. Change it at run time with set_variant().
+@export var variant: String = ""
 
 ## A part opened (open_part). loose_body is the new physics body of a detached part, else null.
 signal part_opened(part: Node3D, loose_body: RigidBody3D)
@@ -30,6 +32,9 @@ const CASTER_HEIGHT := 0.15
 const CASTER_FRICTION := 0.08
 
 static var _material_cache: Dictionary = {}
+static var _atlas_cache: Dictionary = {}
+const ATLAS_SHADER := preload("res://psx/psx_atlas.gdshader")
+const ATLAS_SHADER_UNSHADED := preload("res://psx/psx_atlas_unshaded.gdshader")
 
 
 func _ready() -> void:
@@ -42,6 +47,9 @@ func build() -> void:
 	add_child(visual)
 	mass = prop_mass
 	PsxProp.fix_materials(visual, lighting, filter_override)
+	if not PsxProp.family_meta(visual).is_empty():
+		PsxProp.use_atlas_materials(visual, lighting)
+		set_variant(variant)
 	collision_info = PsxProp.collision_meta(visual)
 	var cs := PsxProp.make_shape(collision_info)
 	if cs != null:
@@ -359,3 +367,85 @@ func _physics_process(delta: float) -> void:
 			continue
 		var ang := trail.signed_angle_to(-v, up)
 		c.global_rotate(up, ang * minf(1.0, delta * 12.0))
+
+
+# ------------------------------------------------------------------ family atlas (pipeline 1.11)
+## The family data of the asset (glTF extras of the base mesh node): psx_family, psx_atlas_px, psx_cell_px
+## and psx_variants {name: [u offset, v offset]} in glTF UV space. {} if the asset is not a family atlas.
+static func family_meta(n: Node) -> Dictionary:
+	if n == null:
+		return {}
+	if n.has_meta("extras"):
+		var e = n.get_meta("extras")
+		if e is Dictionary and e.has("psx_variants"):
+			return e
+	if n.has_meta("psx_variants"):
+		return {"psx_family": n.get_meta("psx_family", ""), "psx_variants": n.get_meta("psx_variants")}
+	for c in n.get_children():
+		var r := PsxProp.family_meta(c)
+		if not r.is_empty():
+			return r
+	return {}
+
+
+## The variant names of this prop, in the order of the glTF (empty if it is not a family atlas).
+func variants() -> PackedStringArray:
+	var out := PackedStringArray()
+	var fm := PsxProp.family_meta(visual)
+	if not fm.is_empty():
+		for k in (fm["psx_variants"] as Dictionary).keys():
+			out.append(String(k))
+	return out
+
+
+## The UV offset of a variant, or null if the family has no such variant.
+static func variant_offset(fm: Dictionary, vname: String):
+	var vs: Dictionary = fm.get("psx_variants", {})
+	if not vs.has(vname):
+		return null
+	var o = vs[vname]
+	return Vector2(float(o[0]), float(o[1]))
+
+
+## Show another variant: the same mesh, the texture offset to the cell of that variant. Works at run time.
+## An empty name picks the first variant. Returns false for an unknown name or a prop that is not a family.
+func set_variant(vname: String) -> bool:
+	var fm := PsxProp.family_meta(visual)
+	if fm.is_empty():
+		return false
+	if vname == "":
+		var names := variants()
+		if names.is_empty():
+			return false
+		vname = names[0]
+	var off = PsxProp.variant_offset(fm, vname)
+	if off == null:
+		push_warning("PsxProp: %s has no variant '%s' (variants: %s)" % [self.name, vname, ", ".join(variants())])
+		return false
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).set_instance_shader_parameter("cell_offset", off)
+	variant = vname
+	return true
+
+
+## Replace the materials of a family asset with the shared atlas shader (one material for each atlas texture
+## and lighting mode). The offset is per instance (cell_offset), so every variant shares this material.
+static func use_atlas_materials(n: Node, mode: String) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		for i in m3.mesh.get_surface_count():
+			var src := m3.get_active_material(i) as BaseMaterial3D
+			if src == null or src.albedo_texture == null:
+				continue
+			m3.set_surface_override_material(i, PsxProp.atlas_material(src.albedo_texture, mode))
+
+
+static func atlas_material(tex: Texture2D, mode: String, use_custom: bool = false) -> ShaderMaterial:
+	var key := "%d|%s|%s" % [tex.get_instance_id(), mode, use_custom]
+	if not _atlas_cache.has(key):
+		var sm := ShaderMaterial.new()
+		sm.shader = ATLAS_SHADER_UNSHADED if mode == "painted" else ATLAS_SHADER
+		sm.set_shader_parameter("albedo_tex", tex)
+		sm.set_shader_parameter("use_custom", use_custom)
+		_atlas_cache[key] = sm
+	return _atlas_cache[key]

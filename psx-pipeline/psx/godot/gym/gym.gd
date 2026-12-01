@@ -4,27 +4,42 @@ extends Node3D
 ## Stations (keys 1 to 6 teleport): 1 reach heights, 2 pickup distance, 3 throw lane, 4 stacking table,
 ## 5 open the bottle (PsxProp.open_part), 6 push and adjust (heavy props: push, lifts, swivels, casters).
 ## Stations 1 to 5 use the props that the player can carry (mass <= PsxPlayer.CARRY_MAX); station 6 the heavier ones.
+## Station 7: vending machines (PsxVending): buy with the buttons (Q), break the glass (B), take cans (E).
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 1.5 m (PsxPlayer).
 
-const STATIONS := [
-	["1  REACH HEIGHTS", Vector3(0, 0, 0)],
-	["2  PICKUP DISTANCE", Vector3(6, 0, 0)],
-	["3  THROW LANE", Vector3(12, 0, 0)],
-	["4  STACKING TABLE", Vector3(18, 0, 0)],
-	["5  OPEN THE BOTTLE", Vector3(24, 0, 0)],
-	["6  PUSH AND ADJUST", Vector3(31, 0, 0)],
-]
+const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE", "4  STACKING TABLE",
+	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING"]
+## Stations in a grid: GRID_COLS per row, each in a CELL (x, z) metres. The throw lane needs ~11 m of depth.
+const GRID_COLS := 3
+const CELL := Vector2(10.0, 14.0)
+## What one station uses around its origin (x min/max, z min/max): the throw lane reaches z -11,
+## the player starts at z +2.2. The floor covers every station plus FLOOR_MARGIN.
+const STATION_EXTENT := Rect2(-4.5, -11.5, 9.0, 15.5)
+const FLOOR_MARGIN := 6.0
+var STATIONS: Array = []    # [name, origin], made from STATION_NAMES and the grid
 
 var player: PsxPlayer
 var assets: Array = []          # props the player can carry (stations 1 to 5)
 var heavy: Array = []           # props the player pushes (station 6)
+var machines: Array = []        # vending machines (station 7)
 
 
 func _ready() -> void:
 	PsxKit.environment(self)
-	PsxKit.ground(self, 60.0)
+	for i in STATION_NAMES.size():
+		STATIONS.append([STATION_NAMES[i], Vector3((i % GRID_COLS) * CELL.x, 0, -(i / GRID_COLS) * CELL.y)])
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for s in STATIONS:
+		var o: Vector3 = s[1]
+		lo = lo.min(Vector2(o.x, o.z) + STATION_EXTENT.position)
+		hi = hi.max(Vector2(o.x, o.z) + STATION_EXTENT.end)
+	var size := maxf(hi.x - lo.x, hi.y - lo.y) + 2.0 * FLOOR_MARGIN
+	var mid := (lo + hi) / 2.0
+	PsxKit.ground(self, size, Vector3(mid.x, 0, mid.y))
 	for a in PsxKit.assets():
-		if float(a.get("mass", 0.3)) <= PsxPlayer.CARRY_MAX:
+		if a.get("vending", false):
+			machines.append(a)
+		elif float(a.get("mass", 0.3)) <= PsxPlayer.CARRY_MAX:
 			assets.append(a)
 		else:
 			heavy.append(a)
@@ -34,6 +49,7 @@ func _ready() -> void:
 	_stack(STATIONS[3][1])
 	_open(STATIONS[4][1])
 	_push_adjust(STATIONS[5][1])
+	_vending(STATIONS[6][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
 	player = PsxPlayer.new()
@@ -41,7 +57,7 @@ func _ready() -> void:
 	_go(0)
 	if "--psx-demo-open" in OS.get_cmdline_user_args():
 		_demo_open.call_deferred()
-	PsxKit.hud(self, "GYM  |  1-6 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
+	PsxKit.hud(self, "GYM  |  1-7 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
 
 
 func _asset(i: int) -> Dictionary:
@@ -52,7 +68,7 @@ func _spawn(i: int, pos: Vector3) -> void:
 	var a := _asset(i)
 	if a.is_empty():
 		return
-	var p := PsxKit.prop(a)
+	var p := PsxKit.prop(a, false, PsxKit.variant_at(a, i / maxi(1, assets.size())))
 	add_child(p)
 	p.position = pos
 
@@ -63,7 +79,7 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
 
@@ -125,7 +141,7 @@ func _open(o: Vector3) -> void:
 		var a: Dictionary = assets[i % assets.size()]
 		if n >= 4:
 			break
-		var p := PsxKit.prop(a)
+		var p := PsxKit.prop(a, false, PsxKit.variant_at(a, i))
 		add_child(p)
 		p.position = o + Vector3(-0.45 + n * 0.3, 0.9, -0.6)
 		n += 1
@@ -160,6 +176,35 @@ func _push_adjust(o: Vector3) -> void:
 			break
 	PsxKit.label(self, "Heavy props (> %.0f kg): walk into one to push it.\nAim at it: mouse wheel or X / Z raise and lower,\nShift + wheel or C turn the seat. Casters trail." % PsxPlayer.CARRY_MAX,
 		o + Vector3(-1.6, 1.9, -0.2), 18, PsxKit.SIGN, false, 0.0, 3.0)
+
+
+# 7: vending machines. Buttons under each shelf (Q) drop a can into the tray; each lane runs out.
+# B breaks the glass; then the cans in the lanes can be taken by hand (E).
+func _vending(o: Vector3) -> void:
+	if machines.is_empty():
+		PsxKit.label(self, "No vending machine in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var n := 0
+	var placed: Array[PsxVending] = []
+	for a in machines:
+		var p := PsxKit.prop(a, true)
+		(p as PsxVending).stock_seed = 7 + n
+		add_child(p)
+		p.position = o + Vector3(-0.7 + n * 1.5, 0.0, -1.6)
+		placed.append(p as PsxVending)
+		n += 1
+		if n >= 2:
+			break
+	# Restore glass: the shards leave the floor and the panes come back (the stock stays as it is).
+	var restore_all := func() -> void:
+		for m in placed:
+			if is_instance_valid(m):
+				m.restore_glass()
+	var restore := PsxButton.make("Restore glass", restore_all, Color(0.2, 0.55, 0.85))
+	add_child(restore)
+	restore.position = o + Vector3(2.4, 0.0, -0.4)
+	PsxKit.label(self, "Aim at a button under a shelf: Q buys that can (the lane runs out).\nPick it up from the tray with E. B breaks the glass: take the cans by hand.\nThe shards stay on the floor; the blue button restores the glass.",
+		o + Vector3(-1.6, 2.3, -0.4), 18, PsxKit.SIGN, false, 0.0, 3.0)
 
 
 ## Demo for screenshots: godot --path <project> res://gym/gym.tscn -- --psx-demo-open

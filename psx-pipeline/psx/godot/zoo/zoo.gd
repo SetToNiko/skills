@@ -39,8 +39,13 @@ func _ready() -> void:
 		PsxKit.person(self, Vector3(-1.6, 0, z - 0.4))
 		var i := 0
 		for a in rows[key]:
-			_exhibit(a, Vector3(i * SPACING, 0, z))
-			i += 1
+			var vs := PsxKit.variant_names(a)
+			if vs.is_empty():
+				_exhibit(a, Vector3(i * SPACING, 0, z))
+				i += 1
+			for v in vs:
+				_exhibit(a, Vector3(i * SPACING, 0, z), String(v))
+				i += 1
 		var fl := OmniLight3D.new(); fl.position = Vector3(i * SPACING / 2.0, 2.6, z + 0.6)
 		fl.omni_range = 4.0 + i * SPACING; fl.light_color = Color(0.8, 0.9, 1.0); fl.light_energy = 1.2
 		fl.shadow_enabled = false; fl.visible = false
@@ -61,17 +66,22 @@ func _ready() -> void:
 		_screenshots()
 
 
-func _exhibit(a: Dictionary, pos: Vector3) -> void:
-	PsxKit.box(self, Vector3(0.6, COUNTER_H, 0.6), pos + Vector3(0, COUNTER_H / 2.0, 0), Color(0.42, 0.4, 0.38))
-	var p := PsxKit.prop(a, true)      # frozen: the zoo shows, the gym tests
+func _exhibit(a: Dictionary, pos: Vector3, variant: String = "") -> void:
+	var machine := bool(a.get("vending", false))     # machines stand on the floor, full of cans, look only
+	var base_h := 0.0 if machine else COUNTER_H
+	if not machine:
+		PsxKit.box(self, Vector3(0.6, COUNTER_H, 0.6), pos + Vector3(0, COUNTER_H / 2.0, 0), Color(0.42, 0.4, 0.38))
+	var p := PsxKit.prop(a, true, variant)      # frozen: the zoo shows, the gym tests
 	p.interactive = false
 	add_child(p)
-	p.position = pos + Vector3(0, COUNTER_H, 0)
-	var cube := PsxKit.box(self, Vector3(0.1, 0.1, 0.1), pos + Vector3(0.2, COUNTER_H + 0.05, 0.18), Color(0.9, 0.9, 0.9), false)
+	p.position = pos + Vector3(0, base_h, 0)
+	if machine:
+		PsxKit.label(self, "Vending machine, full stock (look only).\nBuy, break the glass and take cans in the Gym, station 7.", pos + Vector3(-0.7, 2.25, 0.6), 16, PsxKit.ORANGE, false, 0.0, 1.8)
+	var cube := PsxKit.box(self, Vector3(0.1, 0.1, 0.1), pos + Vector3(0.7 if machine else 0.2, base_h + 0.05, 0.18), Color(0.9, 0.9, 0.9), false)
 	PsxKit.label(self, "10 cm", cube.position + Vector3(-0.05, 0.1, 0), 12, PsxKit.SIGN, true, 0.0, 0.3)
-	var t := "%s\nclass %s   %s tris\n%s px/m   lighting %s" % [a["name"], a.get("size_class", "?"), str(int(a.get("tris", 0))),
+	var t := "%s\nclass %s   %s tris\n%s px/m   lighting %s" % [a["name"] if variant == "" else "%s: %s" % [a["name"], variant], a.get("size_class", "?"), str(int(a.get("tris", 0))),
 		str(int(a.get("density", 0))), a.get("lighting", "?")]
-	PsxKit.label(self, t, pos + Vector3(-0.28, COUNTER_H + 0.5, 0), 14, PsxKit.SIGN, true, 0.0, 0.9)
+	PsxKit.label(self, t, pos + Vector3(-0.28, base_h + (2.05 if machine else 0.5), 0), 14, PsxKit.SIGN, true, 0.0, 0.9)
 
 
 func _apply_preset(i: int) -> void:
@@ -81,7 +91,7 @@ func _apply_preset(i: int) -> void:
 		l.visible = preset_i == 1
 	back_light.visible = preset_i == 2
 	env.ambient_light_energy = [0.45, 0.15, 0.05][preset_i]
-	hud.text = "ZOO  |  lighting: %s (L)  |  %d assets  |  Tab hub, F fly, P PS1 resolution" % [presets[preset_i], PsxKit.assets().size()]
+	hud.text = "ZOO  |  lighting: %s (L)  |  %d assets  |  Tab hub, F fly, P resolution" % [presets[preset_i], PsxKit.assets().size()]
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -5,8 +5,9 @@ extends CharacterBody3D
 ## Keys: WASD move, mouse look (click to capture, Esc to release), Space jump (up in fly mode),
 ## Ctrl down in fly mode, F fly, E pick up or drop, Q open (caps, lids, doors), left mouse throw,
 ## mouse wheel (or X / Z) raise / lower a lift, Shift + wheel (or C) turn a swivel,
-## P PS1 resolution, Tab back to the hub.
+## P resolution (full, 640 x 480, 320 x 240), Tab back to the hub.
 ## Props heavier than CARRY_MAX cannot be picked up: walk into them to push them.
+## Vending machines (PsxVending): aim at a button and press Q to buy, B breaks the glass.
 ## A dot marks the centre of the screen. It turns yellow, and the aimed object gets a yellow border,
 ## when you can use the object. A hint under the dot shows the keys.
 
@@ -57,7 +58,7 @@ func _ready() -> void:
 func _ensure_actions() -> void:
 	var keys := {"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"jump": KEY_SPACE, "down": KEY_CTRL, "fly": KEY_F, "pickup": KEY_E, "use": KEY_Q, "ps1": KEY_P, "hub": KEY_TAB,
-		"raise": KEY_X, "lower": KEY_Z, "turn": KEY_C}
+		"raise": KEY_X, "lower": KEY_Z, "turn": KEY_C, "break": KEY_B}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -77,21 +78,21 @@ func _cursor() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(root)
 	dot = ColorRect.new()
-	dot.size = Vector2(3, 3)
+	dot.size = Vector2(6, 6)
 	dot.color = DOT_IDLE
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dot.set_anchors_preset(Control.PRESET_CENTER)
-	dot.position -= Vector2(1.5, 1.5)
+	dot.position -= Vector2(3, 3)
 	root.add_child(dot)
 	hint = Label.new()
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 11)
+	hint.add_theme_font_size_override("font_size", 24)
 	hint.add_theme_color_override("font_color", DOT_ACTIVE)
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
-	hint.add_theme_constant_override("outline_size", 4)
+	hint.add_theme_constant_override("outline_size", 8)
 	hint.set_anchors_preset(Control.PRESET_CENTER)
-	hint.size = Vector2(240, 16)
-	hint.position = Vector2(-120, 10)
+	hint.size = Vector2(900, 34)
+	hint.position = Vector2(-450, 18)
 	root.add_child(hint)
 	add_child(cl)
 
@@ -117,7 +118,15 @@ func _update_aim() -> void:
 	if held != null:
 		keys.append("E drop"); keys.append("left mouse throw")
 	elif hovered != null:
-		keys.append("E pick up" if hovered.mass <= CARRY_MAX else "walk into it to push")
+		if hovered is PsxButton:
+			keys.append((hovered as PsxButton).hint())
+		elif hovered is PsxVending:
+			(hovered as PsxVending).highlight_button(ray.get_collider_shape())
+			keys.append((hovered as PsxVending).hint_at(ray.get_collider_shape()))
+		elif hovered.mass <= CARRY_MAX:
+			keys.append("E pick up")
+		elif not hovered.freeze:
+			keys.append("walk into it to push")
 	if subject is PsxProp:
 		var sp := subject as PsxProp
 		if not sp.closed_parts().is_empty():
@@ -131,8 +140,13 @@ func _update_aim() -> void:
 
 
 ## Yellow border: an overlay copy of each mesh, scaled from its centre (psx/outline.gdshader).
+## A vending machine is not outlined (the glass must stay see-through): only the aimed button lights up.
 func _highlight(b: Node, on: bool) -> void:
 	if b == null or not is_instance_valid(b):
+		return
+	if b is PsxVending:
+		if not on:
+			(b as PsxVending).clear_highlight()
 		return
 	for mi in b.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -187,7 +201,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_adjust(-LIFT_STEP, 0.0)
 	if event.is_action_pressed("turn", true):
 		_adjust(0.0, TURN_STEP)
-	if event.is_action_pressed("use"):
+	if event.is_action_pressed("break") and hovered is PsxVending:
+		(hovered as PsxVending).break_glass()
+	if event.is_action_pressed("use") and held == null and hovered is PsxButton:
+		(hovered as PsxButton).press()
+	elif event.is_action_pressed("use") and held == null and hovered is PsxVending:
+		ray.force_raycast_update()
+		(hovered as PsxVending).use_at(ray.get_collider_shape())
+	elif event.is_action_pressed("use"):
 		var subject := held if held != null else hovered
 		if subject is PsxProp:
 			(subject as PsxProp).open_part()
@@ -218,7 +239,7 @@ func _pickup_or_drop() -> void:
 	if held != null:
 		_drop()
 		return
-	if hovered != null and hovered.mass <= CARRY_MAX:
+	if hovered != null and hovered.mass <= CARRY_MAX and not hovered is PsxVending:
 		held = hovered
 		_highlight(hovered, false)
 		hovered = null

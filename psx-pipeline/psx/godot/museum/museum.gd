@@ -145,29 +145,47 @@ func _containers(o: Vector3) -> void:
 # 5: a shelf of many copies with MultiMesh: one draw call for each mesh, one shared atlas material.
 func _atlas(o: Vector3) -> void:
 	var a: Dictionary = assets[0]
+	for x in assets:      # prefer a family atlas (soda cans): a shelf of mixed variants
+		if not PsxKit.variant_names(x).is_empty():
+			a = x
+			break
+	var mode := String(a.get("lighting", "hybrid"))
 	var inst := (load(String(a["glb"])) as PackedScene).instantiate()
-	PsxProp.fix_materials(inst, String(a.get("lighting", "hybrid")))
+	PsxProp.fix_materials(inst, mode)
+	var fm := PsxProp.family_meta(inst)
+	var vnames := PsxKit.variant_names(a)
+	var atlas := not fm.is_empty() and not vnames.is_empty()
+	if atlas:
+		PsxProp.use_atlas_materials(inst, mode)
 	var parts: Array = []
 	_collect(inst, Transform3D.IDENTITY, parts)
 	var n := 0
 	for part in parts:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = atlas      # INSTANCE_CUSTOM.xy = the atlas cell offset of each copy
 		mm.mesh = (part[0] as MeshInstance3D).mesh
 		mm.instance_count = 120
 		for k in 120:
 			var row := k / 30; var col := k % 30
 			var slot := Transform3D(Basis(), Vector3(-2.1 + col * 0.14, 0.31 + row * 0.42, -1.0))
 			mm.set_instance_transform(k, slot * (part[1] as Transform3D))
+			if atlas:
+				var off: Vector2 = PsxProp.variant_offset(fm, String(vnames[(k + row) % vnames.size()]))
+				mm.set_instance_custom_data(k, Color(off.x, off.y, 0.0, 0.0))
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm
-		mmi.material_override = (part[0] as MeshInstance3D).get_surface_override_material(0)
+		var mat := (part[0] as MeshInstance3D).get_surface_override_material(0)
+		if atlas and mat is ShaderMaterial:
+			mat = PsxProp.atlas_material((mat as ShaderMaterial).get_shader_parameter("albedo_tex"), mode, true)
+		mmi.material_override = mat
 		mmi.position = o
 		add_child(mmi)
 		n += 1
 	inst.free()
 	for row in 4:
 		PsxKit.box(self, Vector3(4.4, 0.03, 0.35), o + Vector3(0, 0.29 + row * 0.42, -1.0), Color(0.45, 0.42, 0.38))
-	PsxKit.label(self, "120 copies with MultiMesh: %d mesh parts = %d draw calls, 1 shared atlas material.\nThe HUD shows the draw calls of the frame. Use MultiMesh for static stock on shelves,\nand a RigidBody3D only for the props that the player can touch." % [n, n],
+	var mixed := ("\n%d variants of %s mixed: each copy picks its atlas cell with INSTANCE_CUSTOM (one mesh, one material)." % [vnames.size(), a["name"]]) if atlas else ""
+	PsxKit.label(self, ("120 copies with MultiMesh: %d mesh parts = %d draw calls, 1 shared atlas material." % [n, n]) + mixed + "\nThe HUD shows the draw calls of the frame. Use MultiMesh for static stock on shelves,\nand a RigidBody3D only for the props that the player can touch.",
 		o + Vector3(-2.5, 2.75, -2.2), 20, PsxKit.SIGN, false, 0.0, 5.0)
 
 

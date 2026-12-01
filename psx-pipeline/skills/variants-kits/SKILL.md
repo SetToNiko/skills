@@ -32,6 +32,12 @@ The family record is `psx_jobs/families/<family>/family.json`: base object name,
    - UVs: `psx_game.to_atlas_cell(obj, i, cell, N)` on each object of the variant (body and child parts). The base mesh keeps its cell-space UVs (fake user). The object gets its own mesh copy with the UVs scaled and moved into the cell. A second run raises an error. The template is not in the atlas.
    - Material: one material `<family>_atlas` on all variants (`psx_render.psx_material`).
    - Set `family.json` `variant_strategy` to `"atlas"`. Use one texture for each variant only if the pack has `family_atlas: null`.
+4. **Atlas with offsets (`variant_strategy: "atlas_offset"`, pipeline 1.11, recommended for Godot):** one mesh and one material for every variant. The engine picks the cell with a UV offset per instance, so a new variant is only a new cell, never a new model.
+   - One mesh `<Family>_Mesh` with its UVs in the base cell (cell 0): cell-space UVs × cell/atlas + the cell-0 origin.
+   - One export object (for example `SodaCan`) with the plain atlas material (Image Texture with the default UV, no offset nodes, no alpha link) and these custom properties (glTF extras): `psx_family`, `psx_atlas_px`, `psx_cell_px`, `psx_base_cell`, `psx_variants` = {variant: [du, dv]} in **glTF UV space**, `psx_variant_titles`. glTF flips V: the offset of cell i is ((x_i - x_0) / atlas, -(y_i - y_0) / atlas), with the cell origins from `psx_game.atlas_cell_origin`.
+   - Review row in Blender: linked duplicates of the mesh with an object-linked preview material (UV Map + Attribute "psx_uv_offset" (Object) -> Vector Math Add -> Image Texture) and the Blender-space offset in each object's `psx_uv_offset`.
+   - Export only the export object: one GLB for the whole family. In Godot, `PsxProp.variant` (or `set_variant()` at run time) sets the shader offset; `PsxKit.prop(PsxKit.asset("<family>"), false, "<variant>")` makes a prop of one variant. Register the family in `pack.json` as one asset with `variants: [{name, title}]`.
+   - Record `export_object`, `mesh`, `uv_offsets_blender` and `uv_offsets_gltf` in family.json.
 4. Record the variant in family.json.
 
 ## B. Modular kits (e.g. guns)

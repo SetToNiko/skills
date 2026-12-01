@@ -40,7 +40,7 @@ func _ready() -> void:
 	player = PsxPlayer.new()
 	add_child(player)
 	player.teleport(Vector3(0, 0, 1.5))
-	PsxKit.hud(self, "HUB  |  1 Zoo  2 Gym  3 Museum  |  WASD move, click mouse look, Esc release, F fly, P PS1 resolution")
+	PsxKit.hud(self, "HUB  |  1 Zoo  2 Gym  3 Museum  |  WASD move, click mouse look, Esc release, F fly, P resolution (full / 640 / 320)")
 
 
 func _on_door(body: Node3D, scene: String) -> void:

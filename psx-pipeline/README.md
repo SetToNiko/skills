@@ -118,7 +118,7 @@ After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>`
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh play ~/game-assets/<pack> zoo # level: zoo, gym, museum, hub (default)
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh open ~/game-assets/<pack>     # the editor; also: zoo-shots
 ```
-Keys in the project: WASD, mouse (click), Space, F fly, E pick up (up to 8 kg; walk into heavier props to push them), Q open, left mouse throw, mouse wheel or X / Z raise and lower, Shift + wheel or C turn, Tab hub. Also L lighting (zoo), R drop test (museum), P PS1 resolution. A centre dot and a yellow border show what you can use.
+Keys in the project: WASD, mouse (click), Space, F fly, E pick up (up to 8 kg; walk into heavier props to push them), Q open, left mouse throw, mouse wheel or X / Z raise and lower, Shift + wheel or C turn, Tab hub. Also L lighting (zoo), R drop test (museum), P resolution (full 1920 x 1080, then 640 x 480 and 320 x 240 previews). A centre dot and a yellow border show what you can use.
 
 ## Workspaces (i3, sway, Hyprland)
 `psx/psx-wm.sh` moves the windows of Blender, Aseprite and Godot to fixed workspaces. It never changes the focused workspace. Set the numbers one time (the onboarding asks):
