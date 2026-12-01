@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# psx-godot.sh - the Godot project of an asset pack (psx-pipeline 1.6).
+# Each pack gets one project, <root>/<pack name>, with a Hub, a Zoo, a Gym and a Museum, after the idea of
+# "Gyms, Zoos, and Museums: your documentation should be in-game" (Robin-Yann Storm).
+#
+# Commands (<pack> is the pack folder, for example ~/game-assets/retro-konbini):
+#   init <pack>        Make the project from the template, if the pack has none. Record it in pack.json
+#                      (godot_project). Never overwrites a project that exists.
+#   sync <pack>        Copy each exported asset into assets/<name>/, write psx_manifest.json from pack.json
+#                      and the plans, set the texture imports (Lossless, mipmaps, no VRAM compression),
+#                      and import. Runs init first if necessary. --code also refreshes the template scripts.
+#   check <pack>       Headless smoke test (tests/smoke.gd). Exit code 0 = pass.
+#   zoo-shots <pack>   Zoo screenshots for each lighting setup, compared with the last run (opens a window).
+#   open <pack>        Open the editor.     play <pack>   Run the hub.
+#
+# Environment: PSX_GODOT_ROOT (default ~/godot-projects), GODOT (default godot).
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMPLATE="$HERE/godot"
+ROOT="${PSX_GODOT_ROOT:-$HOME/godot-projects}"
+GODOT="${GODOT:-godot}"
+
+die() { echo "psx-godot: $*" >&2; exit 1; }
+command -v jq >/dev/null || die "jq is not on PATH"
+
+cmd="${1:-}"; PACK_DIR="${2:-}"; OPT="${3:-}"
+[ -n "$cmd" ] && [ -n "$PACK_DIR" ] || die "usage: psx-godot.sh init|sync [--code]|check|zoo-shots|open|play <pack folder>"
+PACK_DIR="$(cd "$PACK_DIR" 2>/dev/null && pwd)" || die "no pack folder: $2"
+PACK_JSON="$PACK_DIR/pack.json"
+[ -f "$PACK_JSON" ] || die "no pack.json in $PACK_DIR"
+PACK="$(jq -r '.pack' "$PACK_JSON")"
+PROJ="$(jq -r --arg d "$ROOT/$PACK" '.godot_project // $d' "$PACK_JSON")"
+
+copy_code() {
+  for d in psx hub zoo gym museum tests; do
+    mkdir -p "$PROJ/$d" && cp "$TEMPLATE/$d"/* "$PROJ/$d/"
+  done
+  cp "$TEMPLATE/README.md" "$PROJ/README.md"
+}
+
+do_init() {
+  if [ -f "$PROJ/project.godot" ]; then echo "init: project exists: $PROJ (not changed)"; return 0; fi
+  [ -e "$PROJ" ] && [ -n "$(ls -A "$PROJ" 2>/dev/null)" ] && die "init: $PROJ exists and is not a Godot project. Not changed."
+  mkdir -p "$PROJ/assets" "$PROJ/textures"
+  copy_code
+  sed -e "s|@@PACK@@|$PACK|g" -e "s|@@PACK_DIR@@|$PACK_DIR|g" "$TEMPLATE/project.godot" > "$PROJ/project.godot"
+  jq --arg p "$PROJ" '.godot_project = $p' "$PACK_JSON" > "$PACK_JSON.tmp" && mv "$PACK_JSON.tmp" "$PACK_JSON"
+  echo "init: made $PROJ (recorded in pack.json godot_project)"
+}
+
+patch_imports() {   # Lossless, mipmaps on, no VRAM compression when a 3D material uses the texture
+  find "$PROJ/assets" "$PROJ/textures" -name "*.png.import" 2>/dev/null | while read -r f; do
+    sed -i -e 's/^compress\/mode=.*/compress\/mode=0/' -e 's/^mipmaps\/generate=.*/mipmaps\/generate=true/' \
+           -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/' "$f"
+  done
+}
+
+import() { timeout 600 "$GODOT" --headless --import --path "$PROJ" >"$PROJ/.psx_import.log" 2>&1 || true; }
+
+do_sync() {
+  do_init
+  [ "$OPT" = "--code" ] && { copy_code; echo "sync: template scripts refreshed"; }
+  local tmp; tmp="$(mktemp)"; : > "$tmp"
+  local n=0
+  while read -r row; do
+    local name exp plan glb
+    name="$(jq -r '.name' <<<"$row")"; exp="$(jq -r '.export' <<<"$row")"; plan="$(jq -r '.plan' <<<"$row")"
+    [ -f "$PACK_DIR/$exp" ] || { echo "sync: skip $name: no file $exp"; continue; }
+    mkdir -p "$PROJ/assets/$name"
+    cp "$PACK_DIR/$exp" "$PROJ/assets/$name/$name.glb"
+    glb="res://assets/$name/$name.glb"
+    jq -n --argjson a "$row" --slurpfile p "$PACK_DIR/$plan" --slurpfile k "$PACK_JSON" --arg glb "$glb" '
+      ($p[0]) as $plan | ($k[0].style) as $st |
+      {name: $a.name, class: ($a.class // $plan.setup.class), size_class: ($a.size_class // $plan.setup.size_class),
+       family: ($plan.setup.family // null), glb: $glb,
+       lighting: ($plan.paint.lighting // $st.lighting // "hybrid"),
+       tris: ($a.tris // $plan.tri_budget), density: ($plan.texture.density // $st.texel_density),
+       mass: ($plan.setup.export.mass // ({"xs": 0.3, "s": 1.0, "m": 10.0, "l": 30.0, "xl": 500.0}[($a.size_class // $plan.setup.size_class // "s")] // 1.0)),
+       container: ($plan.setup.container // null)}' >> "$tmp"
+    n=$((n + 1))
+  done < <(jq -c '.assets[] | select(.export != null)' "$PACK_JSON")
+  jq -s --slurpfile k "$PACK_JSON" --arg pj "$PACK_JSON" --arg rd "$HERE/../README.md" '
+    {pack: {name: $k[0].pack, description: $k[0].description, lighting: $k[0].style.lighting,
+            texel_density: $k[0].style.texel_density, colors: $k[0].style.colors, notes: $k[0].style.notes,
+            pack_json: $pj, plugin_readme: $rd},
+     assets: .}' "$tmp" > "$PROJ/psx_manifest.json"
+  rm -f "$tmp"
+  import; patch_imports; import
+  echo "sync: $n assets -> $PROJ/psx_manifest.json (import log: $PROJ/.psx_import.log)"
+}
+
+case "$cmd" in
+  init) do_init ;;
+  sync) do_sync ;;
+  check) [ -f "$PROJ/project.godot" ] || die "no project: run sync first"
+         timeout 300 "$GODOT" --headless --path "$PROJ" -s res://tests/smoke.gd 2>&1 | grep -E "^(PASS|FAIL|SMOKE|SCRIPT ERROR|ERROR|Parse Error)|error" ; exit "${PIPESTATUS[0]}" ;;
+  zoo-shots) timeout 300 "$GODOT" --path "$PROJ" res://zoo/zoo.tscn -- --zoo-shots 2>&1 | grep -E "^zoo shot|ERROR" ;;
+  open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & echo "open: editor started for $PROJ" ;;
+  play) setsid "$GODOT" --path "$PROJ" >/dev/null 2>&1 < /dev/null & echo "play: hub started for $PROJ" ;;
+  *) die "unknown command: $cmd" ;;
+esac

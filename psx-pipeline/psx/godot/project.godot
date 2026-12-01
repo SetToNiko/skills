@@ -1,0 +1,25 @@
+; @@PACK@@: Godot project of the asset pack (psx-pipeline). Hub, Zoo, Gym, Museum.
+; Made and updated by psx-godot.sh. Pack source: @@PACK_DIR@@
+config_version=5
+
+[application]
+
+config/name="@@PACK@@"
+run/main_scene="res://hub/hub.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=480
+window/size/window_width_override=1280
+window/size/window_height_override=960
+window/stretch/mode="viewport"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+shading/overrides/force_vertex_shading=true

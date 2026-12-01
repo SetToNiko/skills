@@ -1,0 +1,41 @@
+---
+name: godot-project
+description: Make and update the Godot project of an asset pack (psx-pipeline) after an export. The project has a Hub and three levels. The Zoo shows every asset (generated from the manifest). The Gym shows how the player handles the props. The Museum shows the systems of the pack, working. It runs the headless smoke test. Use after psx-pipeline:export when the export engine is godot, or when the user asks to see the pack in Godot.
+---
+
+# PSX Godot project (Hub, Zoo, Gym, Museum)
+
+Each asset pack has one Godot project: `pack.json` `godot_project` (default `~/godot-projects/<pack name>`). The project follows the idea of [Gyms, Zoos, and Museums: your documentation should be in-game](https://rystorm.com/blog/gyms-zoos-museums-your-documentation-should-be-in-game) (Robin-Yann Storm). The documentation of the pack is in the game, near the content, so it stays current with the assets.
+
+| Level | Article definition | What the template shows |
+|---|---|---|
+| Zoo | "This is for 3D art assets, items, and NPCs, for VFX, audio, materials, for vignettes, and art directors." | Every asset, generated from `psx_manifest.json`. One row for each family or class. Scale references: 1 m floor grid, a 1.75 m person, a 10 cm cube. Three lighting setups (L). A label with the data of each asset. |
+| Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table. Green easy, orange possible, red not possible. Teleport keys. |
+| Museum | "This is for technology & systems, for shaders & rendering, and for physics & prefabs." | The systems, working: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas and MultiMesh, pixel size. Each room has text and links to the docs. |
+
+The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, else `~/.claude/skills/psx-pipeline/psx/`). It needs `godot` (4.4 or later) and `jq`.
+
+## After each Godot export
+1. `bash psx-godot.sh sync <pack folder>`. It does these steps:
+   1. It makes the project from the template if the pack has none (`init`), and records it in `pack.json` `godot_project`. It never overwrites a project that exists.
+   2. It copies each exported asset (`pack.json` assets with an `export`) to `assets/<name>/<name>.glb`.
+   3. It writes `psx_manifest.json` from `pack.json` and the plans. The Zoo, the Gym and the Museum read this file at each start, so no level needs manual changes.
+   4. It sets the texture imports (Lossless, mipmaps on, no VRAM compression in 3D), and imports headless.
+2. `bash psx-godot.sh check <pack folder>`: the headless smoke test. It tests each asset:
+   - it loads, and it has a collision shape from the glTF extras
+   - its materials have the pack settings
+   - it settles after a drop from 1 m Exit code 0 = pass.
+3. If the smoke test fails, report each FAIL line to the lead with the owning stage (export, detailing, materials-assembly). Do not change the project scripts to make a test pass.
+4. Record the project path and the smoke test result in the plan log, and in the `pack.json` asset entry (`godot`: "smoke pass" or "smoke fail").
+
+## Other commands
+- `sync <pack> --code`: also copy the template scripts again (after a plugin update). This overwrites `psx/`, `hub/`, `zoo/`, `gym/`, `museum/` and `tests/`. Do not use it if the user changed those scripts.
+- `zoo-shots <pack>`: screenshots of the Zoo for each lighting setup, compared with the last run (percentage of changed pixels). It opens a window, so run it only when the user can see the screen or asks for it.
+- `open <pack>` (editor) and `play <pack>` (the hub): only when the user asks.
+
+## Rules
+- Do not edit `assets/` or `psx_manifest.json` by hand. `sync` writes them.
+- `psx/psx_prop.gd` (class `PsxProp`) is for the game too. It builds the collision from the glTF extras. It also sets the materials for the lighting mode: per-vertex for hybrid and engine, unshaded for painted, Nearest Mipmap, back faces culled.
+- `PsxProp.open_part()` opens a moving part from its `psx_interact` data (detach, hinge, slide). A detached part (a cap) becomes its own physics body. Use it with `await`.
+- `PsxProp.interactive = false` for showcase props: the player cannot aim at them, pick them up or open them.
+- Godot 4.3 and later import glTF extras as node metadata. If the smoke test reports "no psx_collision in the glTF extras", examine the export (`export_extras`) first.

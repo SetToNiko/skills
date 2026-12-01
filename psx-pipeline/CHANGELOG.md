@@ -1,0 +1,73 @@
+# Changelog
+## 1.6.0
+- Godot project for each asset pack (`pack.json` `godot_project`, default `~/godot-projects/<pack name>`), after "Gyms, Zoos, and Museums: your documentation should be in-game" (Robin-Yann Storm):
+  - Hub with three doors. Zoo: every asset, generated from `psx_manifest.json`, one row for each family, scale references, labels, three lighting setups, screenshot comparison. Gym: reach heights, pickup distance, throw lane, stacking table, colour-coded. Museum: lighting modes, texture filtering, collision and drop test, containers and culling, family atlas with MultiMesh, pixel size.
+  - `psx/psx-godot.sh`: `init`, `sync [--code]`, `check` (headless smoke test), `zoo-shots`, `open`, `play`. Template in `psx/godot/`. `PsxProp` (psx/psx_prop.gd) is for the game too.
+  - New skill psx-pipeline:godot-project. The export skill and the lighter run `sync` and `check` after each Godot export. psx-doctor checks for godot and jq.
+  - `PsxProp.open_part()` opens moving parts from the `psx_interact` data in the glTF extras: detach (a cap twists off and becomes its own physics body), hinge, slide. Gym station 5 and the museum containers room use it (Q). The smoke test opens each part and checks that a loose part settles.
+  - Player: a centre dot, a yellow highlight border on usable objects (outline shader, scaled from the centre, so flat-shaded meshes get no cracks), and a key hint. Zoo exhibits and museum comparison props are not interactive (`PsxProp.interactive`).
+  - Player fix: no collision between the player and the held prop (and for 0.3 s after a drop), and a speed limit for the held prop.
+
+## 1.5.0
+- Lighting modes (`style.lighting`, `plan.paint.lighting`): `hybrid` (default), `painted`, `engine`. The shading is split into `code:ao` (light-independent, multiply) and `code:light` (painted directional light, overlay on 50 % grey). `code:light` is visible only in the `painted` mode. In Godot, `hybrid` and `engine` use per-vertex shading, and `painted` uses unshaded materials. Objects that move or roll are always `hybrid`.
+- Containers: a screw cap or press-on lid gets a neck that continues inside the cap to the inside of the cap top, an inside wall over the full height of the neck, an interior disc at its bottom, and a cap liner. These are the approved exceptions to the tri budget.
+- In the hybrid mode, painted relief from `light_from` stays only for fine details of 1-2 px.
+- `psx_tex.Stack` and `psx_ase` know the layers `code:ao` and `code:light`. `code:shadows` (1.4) stays in the order as a legacy name of `code:ao`. New `psx_ase.remove_layers(path, names)` deletes old code layers. It refuses `hand` and user layers.
+- `psx_job.new_pack` has `lighting="hybrid"` by default.
+- Review: a new checklist row tests the model with backface culling on, as game engines draw it.
+- `psx_game.export_asset(single_sided=True)`: glTF writes a material as double-sided when backface culling is off in Blender. The export turns culling on for the export only, then restores it.
+- Containers: the inside wall shares the mouth vertices with the outer wall (welded), so no gap shows at the mouth.
+
+## 1.4.0
+- Containers (setup section 5b): an opaque container with an opening gets a dark interior disc by default (6–8 tris, the one approved exception to the tri budget). A transparent container gets an inner fluid mesh in the fluid colour, drawn before the bottle (psx-pipeline:transparency, Fluid containers).
+- Aseprite is required. Each texture has one layered source file, `<tex dir>/<texture name>.aseprite` (`plan.texture.source`), with the layers `code:base`, `code:details`, `hand`, user layers, `code:shadows` (multiply), `code:grime` (multiply) and `ref:uvguide` (hidden).
+- New `psx_tex.Stack` (named code layers) and `psx/psx_ase.py`:
+  - `sync(stack, source)` puts the code layers into the file. It never changes `hand` or the user layers, and it keeps the layer order.
+  - `flatten(source)` returns the merged visible layers. `copy_layer` copies a layer from another file.
+  - Work files go in temporary folders that the module deletes after each call. Nothing goes in the pack folder.
+  - Live mode through the relay when the file is open in the connected Aseprite window (unsaved user edits stay), else Aseprite batch mode. If Aseprite runs without a connected bridge, it starts the relay with psx-doctor and waits up to 45 s for the bridge panel to reconnect. It stops only if the bridge does not connect.
+- The texture PNG comes only from the merge, then bleed, colour limit, save and preview. The painted shadows now also darken the hand-drawn pixels.
+- psx-pipeline:hand-layer draws on the `hand` layer of the source. No separate hand file and no PNG export.
+- psx-doctor: Aseprite items are required. New `setup` and `setup-aseprite` (turn off the modal save alerts in `aseprite.ini`, with a backup, only while Aseprite is closed) and `install-bridge --update`. The check confirms the alert setting and the bridge version.
+
+## 1.3.0
+- New `psx/psx-doctor.sh` (Bash, no Python needed):
+  - `check` examines each dependency and gives the fix for each failure. Required items stop the pipeline. Hand-layer items stop only the hand-layer stage.
+  - The check starts the registered aseprite-live MCP server with one `initialize` request, so a server that cannot start shows as FAIL.
+  - `start-relay`, `stop-relay`, `start-aseprite`, `ensure` and `install-bridge` start the services automatically.
+- The lead runs `check` first and walks the user through each fix, or records `plan.setup.hand_layer: "skip"`.
+- psx-pipeline:hand-layer runs `ensure` to start the relay and Aseprite with the bridge. The lead stops the relay after the review stop.
+- The plugin includes the patched relay (it refuses browser requests) and the bridge script in `psx/aseprite/`, for machines without the dotfiles.
+- aseprite-live-mcp 0.2.0 needs the mcp SDK 1.x. The install command pins `mcp==1.30.0`.
+- No modal dialogs in agent runs: the bridge script turns off the Aseprite alerts `save_file.show_file_format_doesnt_support_alert` and `show_export_animation_in_sequence_alert` at each start. psx-pipeline:hand-layer saves the `hand` layer with `Image:saveAs` (one flat image) and never saves a copy of a layered sprite as PNG. The test pixel is erased with a transparent pixel, because `undo()` in the live editor can keep it.
+- Relay fix: the Aseprite WebSocket client sends `Origin: ws://127.0.0.1:9877`. The relay now accepts no Origin or its own `ws://` origin, and it still refuses each browser `http(s)://` origin.
+
+## 1.2.0
+- Size classes xs, s, m, l, xl (by the largest real dimension) replace the tiers tiny to huge.
+- One pixel size for each pack: `style.texel_density` (default 256 px/m). Each class has a maximum loss (xs ×1, s ×1, m ×2, l ×2, xl ×4). Losses are powers of two, so the pixel grid stays consistent across the pack. Each asset uses the smallest loss that fits `style.max_texture`.
+- The plan selects the texture size from the pixel size (`psx_job.size_class`, `estimate_extent`, `texel_plan`) and lists the lost and simplified details (`plan.paint.lost_details`).
+- UV check of square pixels and density: `psx_mesh.texel_axes`, `psx_mesh.texel_report`, `psx_job.density_ok`. Unseen faces go in `plan.uv.exempt`.
+- New skill psx-pipeline:hand-layer: the surface artist draws logos and lettering in the live Aseprite editor (aseprite-live MCP server). The artist corrects pixels by hand.
+- The lead makes a texture review stop with the user before the lighter starts.
+- New pack keys: `texel_density`, `max_texture`, `texture_step`, `texel_tolerance`, `texture_pot_classes`, `family_atlas`, `size_classes`. This version removes `texture_scale`.
+- Game engine efficiency (many physics props in one scene):
+  - xs and s textures have power-of-two sides, so they fit atlas cells.
+  - Families use one shared atlas texture and one material by default (`style.family_atlas`, 256 px). New helpers: `psx_game.atlas_cell_origin`, `psx_game.to_atlas_cell`.
+  - Primitive collision (box, cylinder, capsule, sphere) is the default: `psx_game.mark_collision` writes the shape as glTF extras. No collision mesh.
+  - Godot: Nearest Mipmap filtering with mipmaps on, so small props at a distance do not shimmer. MultiMesh for static clutter.
+- UV rule for tapered strips (cone shoulders, lampshades): the mean density must pass.
+
+## 1.1.0
+- Asset packs: each asset is in a pack at `~/game-assets/<pack>/` (`$PSX_ASSETS_ROOT` changes the root). The setup asks for a new or an existing pack first. `pack.json` holds the palette, the colour limit, the light direction, grime, style notes, export defaults, and the asset list. Order of authority: plan > pack > PSX defaults.
+- `psx_job`: `assets_root`, `list_packs`, `new_pack`, `pack`, `style`, `register_asset`, `add_palette`.
+- Palette limit: `Tex.quantize(n)` (default 16 colours, PS1 4-bit) or `quantize(palette=...)` for a locked pack palette. `Tex.count_colours()`.
+- Hand layer: `Tex.apply_hand_layer(path)` merges a hand-drawn PNG (logos, lettering) at the end of the pixel details. `paint.py` runs again with no loss of hand work.
+- UV guide: `psx_tex.uv_guide(objs, w, h, path, scale)` writes a guide PNG for pixel editors.
+- 8x preview: `Tex.preview(path, scale)` for review of small details.
+- `to_blender` keeps a path relative to the .blend file (`relative=True`).
+- `save_png` and the new file functions work in Blender and in plain Python.
+- Export: Godot 4 import settings (material `texture_filter` Nearest, Lossless compression, no mipmaps).
+
+## 1.0.0
+- Plugin layout: lead skill + 14 sub-skills + 3 agents + bundled helpers.
+- Covers tutorial parts 1–3, plus setup/reference intake, families & modular kits, interactive parts, transparency, game export.

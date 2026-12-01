@@ -1,0 +1,138 @@
+---
+name: setup
+description: Setup and intake interview for a new PS1/PSX-style game asset — classifies the asset (consumable/family, prop, interactive, vehicle, modular kit, environment), collects and vets reference images, and records the size class (xs to xl), moving parts, transparent sections, reuse, and game-engine export target in plan.json. Step 0 of the PSX pipeline; runs in the main session because it asks the user.
+---
+
+# PSX setup & reference intake
+
+This runs **before psx-pipeline:plan, in the main session**, because it needs the user. Ask with AskUserQuestion: at most 4 questions per call, using the multiple-choice options below. Skip anything the request already answers, and don't re-ask things recorded for an existing family or kit. Write the answers to `plan["setup"]` (create `psx_jobs/<asset>/plan.json` if needed).
+
+## 0. Asset pack (always first)
+The assets root is `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. Each pack is a folder `<root>/<pack>/` with a `pack.json` spec.
+1. Find the packs: each folder in the root that has a `pack.json`. Read the `pack` and `description` of each.
+2. Ask: "Is this asset for a new asset pack or an existing one?" The options are up to 3 existing packs and "New pack". If there are more than 3 packs, show the 3 with the newest `pack.json`. The user can type another pack name.
+3. **Existing pack:** read its `pack.json`. Tell the user the pack style in 2 lines. Use the pack `export` values as defaults, and ask the export questions only if the user wants different values for this asset.
+4. **New pack:** ask for the pack name. Give 2 names made from the request as options. The user can type a different name. Use lowercase letters, digits and `-` in the folder name. Then ask the pack style questions in two calls:
+   | Question | Options |
+   |---|---|
+   | Pixel size (texel density) | 128 px/m (chunky, 7.8 mm pixels) / 256 px/m (recommended, 3.9 mm) / 320 px/m (fine, 3.1 mm) |
+   | Colour limit per texture | 16 (PS1 4-bit, recommended) / 256 (PS1 8-bit) / no limit |
+   | Light direction | top-left (recommended) / top-right / top |
+   | Wear and grime | clean / light (recommended) / heavy |
+   | Lighting mode | hybrid (recommended) / painted / engine. psx-pipeline:painted-shadows explains the modes |
+   | Default export | Godot GLB / Unity FBX / Unreal FBX / none |
+   For the pixel size, tell the user what it means for the first asset: its texture size and its smallest paintable detail (`psx_job.texel_plan`).
+   Then make the pack with `psx_job.new_pack(name, description, colors=, light_from=, grime=, export={...})`, and set `style.texel_density` in `pack.json`. The function writes `pack.json` in the format below and makes the folders `textures/`, `renders/`, `export/` and `psx_jobs/`. It does not overwrite a pack that exists.
+5. The pack palette starts empty. psx-pipeline:plan adds the main colours of the first asset to `style.palette`. The user can edit `pack.json` at any time. Agents read the current file at each run.
+6. Record the pack in the plan: `plan["pack"] = "<abs path>/pack.json"`.
+
+`pack.json` format:
+```json
+{
+  "pack": "retro-convenience-store",
+  "description": "Late-90s Japanese convenience store props",
+  "created": "2026-11-30",
+  "base_style": "psx",
+  "style": {
+    "palette": {"blue": [0.10, 0.30, 0.78]},
+    "palette_lock": false,
+    "colors": 16,
+    "light_from": "top-left",
+    "grime": "light",
+    "lighting": "hybrid",
+    "tri_scale": 1.0,
+    "texel_density": 256,
+    "max_texture": 256,
+    "texture_step": 8,
+    "texel_tolerance": 0.15,
+    "texture_pot_classes": ["xs", "s"],
+    "family_atlas": 256,
+    "size_classes": {},
+    "notes": []
+  },
+  "export": {"engine": "godot", "format": "glb", "collision": "primitive", "naming": null},
+  "assets": [],
+  "families": [],
+  "kits": []
+}
+```
+- `palette_lock: true`: each texture snaps to the pack palette (`quantize(palette=...)`). Use it only after the palette is complete.
+- `tri_scale` multiplies the tri budgets in section 2.
+- These keys set the pixel size (see section 2):
+  - `texel_density`: px per metre at loss ×1
+  - `max_texture`: the largest texture side in px
+  - `texture_step`: texture sides are multiples of this value
+  - `texel_tolerance`: the allowed difference from the target density, and the allowed pixel aspect
+  - `texture_pot_classes`: the size classes whose texture sides are powers of two (default xs and s), so the textures fit atlas cells
+  - `family_atlas`: the side in px of the shared atlas texture of each family (default 256). `null` gives one texture for each variant
+  - `size_classes`: changes to the table in section 2
+- `notes`: style rules for the whole pack that differ from the PSX base. Example: "no pure black, darkest colour is 0.08". Each agent obeys each note.
+
+## 1. Classify (one question, inferred if obvious)
+| Class | Examples | Consequences |
+|---|---|---|
+| `consumable` | soda can, cigarette pack, snack, ammo box | Size class xs. Usually part of a **family** (shared base mesh, per-variant label). Consider one atlas for many. |
+| `prop` | lamp, phone, radio, plant | Standard series workflow |
+| `interactive` | chest with opening drawers, wardrobe doors, fridge, safe | Moving parts are separate objects with pivots, limits and interiors |
+| `vehicle` | car, van, bike | Interactive (doors, hood, trunk, wheels) + transparent windows + interior |
+| `modular` | gun with swappable barrel/stock/sight/mag, modular shelving | Kit of components with sockets and a shared scale and atlas |
+| `environment` | room, house façade, street piece | Shell + furniture layout. Windows may be transparent |
+
+One asset can have several flags: `{"class": "vehicle", "interactive": true, "transparent": true}`.
+
+## 2. Size class → budgets and pixel size
+The whole pack has **one pixel size**: `style.texel_density` px per metre (default 256 px/m, so 1 px is 3.9 mm). The size class comes from the **largest real dimension** (`psx_job.size_class(size_m, pack)`).
+
+| Class | Largest dimension | Examples | Tris | Maximum loss | Pixel size at 256 px/m | Smallest paintable detail |
+|---|---|---|---|---|---|---|
+| xs | < 0.15 m | can, pack, key | 12–60 | ×1 | 256 px/m | 3.9 mm |
+| s | 0.15–0.5 m | phone, radio, lamp | 30–150 | ×1 | 256 px/m | 3.9 mm |
+| m | 0.5–1.5 m | nightstand, chair, TV | 50–300 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm |
+| l | 1.5–3 m | bed, wardrobe, door | 100–500 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm |
+| xl | ≥ 3 m | vehicle, room, building | 300–1500 | ×4 | 256, 128 or 64 px/m | 3.9, 7.8 or 15.6 mm |
+
+- **Loss** is the pixel-size multiplier. It is always a power of two, so a pixel of a larger asset is exactly 2×2 or 4×4 pixels of a smaller asset. The pixel grid stays consistent across the pack.
+- Each asset uses **the smallest loss that fits** its texture in `style.max_texture` (default 256 px, the PS1 texture page). The class maximum is a limit, not a target. `psx_job.texel_plan` makes this choice.
+- A detail smaller than 1 px at the chosen loss is **lost**. A detail of 1–2 px is **simplified**. psx-pipeline:plan lists both.
+- Sometimes the class maximum loss does not fit one texture. Then split the texture by area (body, interior, wheels). For repeated surfaces (walls, floors), use tiling textures. The density applies to each tile.
+- The pack can change each value in `style.size_classes` (for example `{"m": {"max_loss": 1}}`). Use `max_loss: 1` in each class for a strict single pixel size.
+- Faces that nobody sees (bottoms, backs against a wall) are exceptions. They can use a lower density. List them in `plan["uv"]["exempt"]`.
+
+## 3. Reuse (ask when relevant)
+- **Family:** "Is this one of a set sharing a shape (e.g. several soda brands)?" If yes, record `setup.family` = family name. If the family exists in `psx_jobs/families/<family>/family.json`, reuse its base mesh, UV template and label rect, and only the variant's label art is new. If it doesn't exist yet, this asset defines the base.
+- **Furniture set:** does it belong with existing assets (wood, handles)? Record the sources.
+- **Kit:** for `modular`, record the kit name, the slots (e.g. receiver = core; barrel, stock, sight, magazine, grip), and which variants to build now. The first build defines the socket positions and conventions in `psx_jobs/kits/<kit>/kit.json`.
+
+## 4. Moving parts (interactive / vehicle)
+For each part, record name, `kind` (hinge / slide / detach), axis, pivot (hinge line or slide start, described or measured), limits (e.g. 0–80°, 0–0.35 m), and whether the **inside becomes visible** (drawer box, door inner panel, car interior, glovebox). Rest pose is **closed**. Ask whether they want a demo animation.
+
+## 5. Transparent sections
+For each section, record which faces (windows, windscreen, vending glass, lamp glass), type `blend` (tinted glass) or `clip` (hard cut-out: fences, fringe, leaves), tint and opacity, painted dirt or reflection streaks, and **what must be visible behind it** (a low-poly interior? shelves of cans? curtains?). Anything visible through glass becomes extra parts in the plan.
+
+## 5b. Containers (bottles, cans, jars, jugs, cups)
+Ask for each object that can hold a fluid: is it opaque or transparent, and can the player see into it (a removable cap or lid, an open top)? Record `plan.setup.container = {"wall": "opaque|transparent", "opening": "none|cap|lid|open", "fluid": {"colour": [r, g, b], "opacity": 0–1, "fill": 0–1}}`.
+- **Opaque wall, with an opening:** add an **interior disc** by default. It is one dark n-gon that faces up, a few mm below the rim, with its vertices on the inside of the wall. Engines cull back faces, so without the disc the player sees through the object when the cap is off. Its UVs go to one dark pixel of the texture. It adds 6–8 tris. This disc, a threaded neck inside a cap and a cap liner are the approved exceptions to the tri budget of the size class. Add the disc and the liner to `plan.uv.exempt`.
+- **Transparent wall:** model the fluid inside, as psx-pipeline:transparency (Fluid containers) says. Its colour and translucency must show through the wall.
+- **No opening:** no disc and no fluid mesh.
+- **Screw cap or press-on lid:** the neck continues up **inside** the cap to the inside of the cap top. The cap top is about 1–2 mm thick. Keep a gap of about 1–2 mm between the neck and the cap wall. The mouth at the top of the neck is open. An inside wall (faces that point inward, about 0.5 mm inside the outer wall) covers the full height of the neck, and the interior disc closes its bottom at the base of the neck. The cap gets a **liner**: one n-gon at the inside of the cap top that faces down, on the same dark pixel as the disc. A removable cap is a separate part with its pivot at the bottom of the cap (psx-pipeline:interactive-parts). The neck strip (threads painted, not modeled) and the liner count in the budget. They are part of the approved container exception.
+
+## 6. Game export
+Ask for the target engine (Godot / Unity / Unreal / none) and the format (default GLB for Godot and generic, FBX for Unity and Unreal). Also ask for the collision, and for a naming convention if the project has one. Collision options: none / primitive (box, cylinder, capsule or sphere, recommended for physics props) / simple convex. Record it in `setup.export`. For `primitive`, the plan chooses the shape.
+
+## 7. Reference images
+Ask the user for images (attach or give paths). **Minimum 1; recommended 3–6:**
+| Purpose | Shots |
+|---|---|
+| Shape and proportions | **3/4 view** (minimum). **Front + side** for anything bigger than tiny |
+| Hero details | 1 straight-on close-up per detail (label, dial, keypad, logo, dashboard) |
+| Materials | 1 flat, evenly lit, straight-on swatch per material |
+| Interactive | the part **open** as well as closed (inside of the drawer or door) |
+| Transparent | what's behind or through the glass |
+| Modular | each component isolated, side-on |
+| Families | one label or front per variant (the shape comes from the base) |
+| Size | one known dimension (or the agent assumes typical real sizes and says so) |
+
+**Vet each image** by reading it and noting: angle (front / side / 3/4 / top / close-up), sharpness, glare or perspective (bad for swatches, OK for shape), and what it's good for. Record it in `setup.references` as `{"path", "angle", "use": ["shape"|"detail:<name>"|"material:<name>"], "quality": "good|usable|poor", "notes"}`. Tell the user briefly which gaps remain (e.g. "no side view — I'll infer depth"). **If they have none**, continue: shape from typical real-world proportions, materials procedural or from Poly Haven, and note that in the plan.
+
+## Output
+`plan["setup"]` is filled in, and the lead continues with **psx-pipeline:plan**, which turns these choices into parts, rects and budgets. Summarize the setup to the user in 3–5 lines before building.

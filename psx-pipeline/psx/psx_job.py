@@ -1,0 +1,176 @@
+# psx_job.py — tiny helper so Blender-side code can read/write the shared asset plan (psx_jobs/<asset>/plan.json).
+import json, os
+
+def load(path):
+    with open(os.path.expanduser(path)) as f:
+        return json.load(f)
+
+def save(path, plan):
+    path = os.path.expanduser(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(plan, f, indent=2)
+
+def rects(plan):
+    """UV rect dict {name: (u0,v0,u1,v1)} from the plan."""
+    return {k: tuple(v) for k, v in plan.get("uv", {}).get("rects", {}).items()}
+
+def mark(path, stage, status="done", note=None):
+    p = load(path); p.setdefault("status", {})[stage] = status
+    if note: p.setdefault("log", []).append(f"{stage}: {note}")
+    save(path, p); return p
+
+
+# --------------------------------------------------------------------------- asset packs (pipeline 1.1)
+# A pack is <root>/<pack>/ with pack.json. root = $PSX_ASSETS_ROOT, else ~/game-assets.
+# The pack root is also the project directory: <asset>.blend, psx_jobs/, textures/, renders/, export/.
+import datetime
+
+def assets_root():
+    return os.path.expanduser(os.environ.get("PSX_ASSETS_ROOT", "~/game-assets"))
+
+def list_packs(root=None):
+    """[(pack name, abs path of pack.json, description, mtime)], newest first."""
+    root = root or assets_root(); out = []
+    if os.path.isdir(root):
+        for d in os.listdir(root):
+            p = os.path.join(root, d, "pack.json")
+            if os.path.isfile(p):
+                try: spec = load(p)
+                except (OSError, ValueError): continue
+                out.append((spec.get("pack", d), p, spec.get("description", ""), os.path.getmtime(p)))
+    return sorted(out, key=lambda t: -t[3])
+
+def new_pack(name, description="", colors=16, light_from="top-left", grime="light", lighting="hybrid",
+             export=None, notes=None, root=None):
+    """Make <root>/<name>/ with pack.json and the sub-folders. Never overwrites a pack.json that exists."""
+    root = root or assets_root(); base = os.path.join(root, name); p = os.path.join(base, "pack.json")
+    if os.path.exists(p):
+        raise FileExistsError(p)
+    for sub in ("textures", "renders", "export", "psx_jobs"):
+        os.makedirs(os.path.join(base, sub), exist_ok=True)
+    spec = {"pack": name, "description": description, "created": datetime.date.today().isoformat(),
+            "base_style": "psx",
+            "style": {"palette": {}, "palette_lock": False, "colors": colors, "light_from": light_from,
+                      "grime": grime, "lighting": lighting, "tri_scale": 1.0, "texel_density": 256, "max_texture": 256,
+                      "texture_step": 8, "texel_tolerance": 0.15, "texture_pot_classes": ["xs", "s"],
+                      "family_atlas": 256, "size_classes": {}, "notes": list(notes or [])},
+            "export": export or {"engine": None, "format": None, "collision": None, "naming": None},
+            "assets": [], "families": [], "kits": []}
+    save(p, spec); return p
+
+def pack(plan):
+    """The pack spec of a plan, or {} if the plan has no pack."""
+    p = plan.get("pack")
+    return load(p) if p and os.path.exists(os.path.expanduser(p)) else {}
+
+def style(plan, key, default=None):
+    """Value from the plan "paint" section, else the pack "style" section, else default (plan > pack > default)."""
+    v = plan.get("paint", {}).get(key)
+    return v if v is not None else pack(plan).get("style", {}).get(key, default)
+
+def register_asset(pack_path, entry):
+    """Add or replace (by "name") an asset entry in pack.json."""
+    spec = load(pack_path); items = [a for a in spec.get("assets", []) if a.get("name") != entry["name"]]
+    items.append(entry); spec["assets"] = items; save(pack_path, spec); return spec
+
+def add_palette(pack_path, colours):
+    """Add named colours to the pack palette. Existing names do not change. Does nothing if palette_lock is true."""
+    spec = load(pack_path); st = spec.setdefault("style", {})
+    if st.get("palette_lock"):
+        return spec
+    pal = st.setdefault("palette", {})
+    for k, v in colours.items():
+        pal.setdefault(k, list(v))
+    save(pack_path, spec); return spec
+
+
+# --------------------------------------------------------------------------- size classes and pixel size (pipeline 1.2)
+# One pack-wide pixel size: style.texel_density px per metre at loss 1 (256 px/m = 1 px is 3.9 mm).
+# Each size class (xs to xl, by the largest real dimension) has a maximum "loss": the pixel-size
+# multiplier that the class may use if the texture does not fit max_texture at loss 1. Losses are
+# powers of two (1, 2, 4), so a pixel of a larger asset is exactly 2x2 or 4x4 pixels of a smaller
+# asset, and the pixel grid stays consistent across the pack.
+import math
+
+DEFAULT_SIZE_CLASSES = {
+    "xs": {"max_m": 0.15, "max_loss": 1, "tris": [12, 60],    "examples": "can, pack, key"},
+    "s":  {"max_m": 0.5,  "max_loss": 1, "tris": [30, 150],   "examples": "phone, radio, lamp"},
+    "m":  {"max_m": 1.5,  "max_loss": 2, "tris": [50, 300],   "examples": "nightstand, chair, TV"},
+    "l":  {"max_m": 3.0,  "max_loss": 2, "tris": [100, 500],  "examples": "bed, wardrobe, door"},
+    "xl": {"max_m": None, "max_loss": 4, "tris": [300, 1500], "examples": "vehicle, room, building"},
+}
+DEFAULT_PIXEL_STYLE = {"texel_density": 256, "max_texture": 256, "texture_step": 8, "texture_pot_classes": ["xs", "s"],
+                       "texel_tolerance": 0.15, "size_classes": DEFAULT_SIZE_CLASSES}
+
+def pixel_style(pack_spec=None):
+    """Pixel-size settings of a pack (style keys), with defaults for missing keys."""
+    st = dict(DEFAULT_PIXEL_STYLE)
+    st.update({k: v for k, v in ((pack_spec or {}).get("style") or {}).items() if k in DEFAULT_PIXEL_STYLE})
+    classes = {k: dict(v) for k, v in DEFAULT_SIZE_CLASSES.items()}
+    for k, v in (st.get("size_classes") or {}).items():
+        classes.setdefault(k, {}).update(v)
+    st["size_classes"] = classes
+    return st
+
+def size_class(size_m, pack_spec=None):
+    """Size class name ("xs" to "xl") from the largest real dimension in metres."""
+    big = max(size_m) if hasattr(size_m, "__iter__") else float(size_m)
+    order = sorted(pixel_style(pack_spec)["size_classes"].items(),
+                   key=lambda kv: float("inf") if kv[1].get("max_m") is None else kv[1]["max_m"])
+    for name, c in order:
+        if c.get("max_m") is None or big < c["max_m"]:
+            return name
+    return order[-1][0]
+
+def estimate_extent(islands_m):
+    """Rough shelf packing of UV islands [(w_m, h_m), ...] at real size. Returns (w_m, h_m) of the layout."""
+    isl = sorted(((float(w), float(h)) for w, h in islands_m), key=lambda t: -t[1])
+    if not isl:
+        return (0.0, 0.0)
+    width = max(max(w for w, _ in isl), math.sqrt(sum(w * h for w, h in isl)) * 1.15)
+    x = y = row_h = used_w = 0.0
+    for w, h in isl:
+        if x > 0 and x + w > width:
+            y += row_h; x = row_h = 0.0
+        x += w; row_h = max(row_h, h); used_w = max(used_w, x)
+    return (used_w, y + row_h)
+
+def texel_plan(size_m, uv_extent_m, pack_spec=None, islands=1):
+    """Choose the loss and the texture size for an asset.
+    uv_extent_m: (w, h) in metres of the packed UV layout at real size (estimate_extent can make it).
+    islands: number of UV islands, for padding (2 px around each island).
+    Result: class, loss, density (px/m), tex_w, tex_h, min_detail_m (smallest paintable detail), fits,
+    and textures_needed when even the class maximum loss does not fit one texture."""
+    st = pixel_style(pack_spec); cls = size_class(size_m, pack_spec)
+    c = st["size_classes"][cls]; step = max(1, int(st["texture_step"])); cap = int(st["max_texture"])
+    pad = 2 * (int(math.sqrt(max(1, islands))) + 1)       # 2 px between island rows/columns and at the edges
+    pot = cls in (st.get("texture_pot_classes") or [])    # xs and s: power-of-two sides, for atlas cells
+    def size_at(loss):
+        d = st["texel_density"] / loss
+        w = math.ceil(uv_extent_m[0] * d) + pad; h = math.ceil(uv_extent_m[1] * d) + pad
+        if pot:
+            return d, 1 << max(3, (w - 1).bit_length()), 1 << max(3, (h - 1).bit_length())
+        return d, int(math.ceil(w / step) * step), int(math.ceil(h / step) * step)
+    loss = 1; best = None
+    while loss <= int(c["max_loss"]):
+        d, w, h = size_at(loss)
+        best = (loss, d, w, h)
+        if w <= cap and h <= cap:
+            return {"class": cls, "loss": loss, "density": d, "tex_w": w, "tex_h": h,
+                    "min_detail_m": round(1.0 / d, 4), "fits": True, "textures_needed": 1}
+        loss *= 2
+    loss, d, w, h = best
+    need = math.ceil(w / cap) * math.ceil(h / cap)
+    return {"class": cls, "loss": loss, "density": d, "tex_w": min(w, cap), "tex_h": min(h, cap),
+            "min_detail_m": round(1.0 / d, 4), "fits": False, "textures_needed": need}
+
+def density_ok(measured_high, measured_low, target, pack_spec=None):
+    """Compare measured texel density (px/m, both directions) with the target. Returns (ok, reason)."""
+    tol = pixel_style(pack_spec)["texel_tolerance"]
+    if measured_high / max(measured_low, 1e-9) > 1 + tol:
+        return False, f"pixels not square: {measured_high:.0f} x {measured_low:.0f} px/m (limit {1 + tol:.2f}:1)"
+    for m in (measured_high, measured_low):
+        if abs(m / target - 1) > tol:
+            return False, f"density {m:.0f} px/m is not within {tol:.0%} of the target {target:.0f} px/m"
+    return True, "ok"
