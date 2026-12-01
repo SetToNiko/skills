@@ -68,6 +68,7 @@ Extra stages switched on by `plan.setup`:
 | family / kit | modeler (base mesh, sockets) → surface artist (variant labels / atlas) | psx-pipeline:variants-kits | base during modeling; variants after the base passes review |
 | interactive / vehicle | modeler (separate parts, pivots, cavities, interiors) → surface artist (interior rects + cavity AO) → lighter (pose tests) | psx-pipeline:interactive-parts | during detailing / UV / review |
 | transparent | modeler (glass faces + contents) → surface artist (glass texture / clip alpha) → lighter (glass material) | psx-pipeline:transparency | during detailing / texture / materials |
+| always | modeler (closed shapes, minimum thickness per size class) → surface artist (UVs on closure faces, `uv.exempt`) → lighter (check from below, culling on) | psx-pipeline:setup section 2 | blockout / detailing / UV / review |
 | container (opaque, with an opening) | modeler (interior disc, 6–8 tris over budget is allowed) → surface artist (disc UVs on one dark pixel, `uv.exempt`) | psx-pipeline:setup section 5b | during detailing / UV |
 | container (transparent) | modeler (fluid mesh) → surface artist (fluid colour) → lighter (fluid and glass materials, draw order) | psx-pipeline:transparency (Fluid containers) | during detailing / texture / materials |
 | export target | exporter | psx-pipeline:export (+ psx-pipeline:godot-project for godot) | last, after the lead's review passes |
@@ -113,7 +114,9 @@ After the lighter's render and review, read the render image yourself and run th
 
 ## 5. Report to the user
 1. Check that the asset is in the pack. The exporter registers it. Without an export, register it yourself: `psx_job.register_asset(pack_path, {"name", "class", "blend", "plan", "texture", "export", "status"})`.
-2. If the export engine is godot: give the Godot project path (`pack.json` `godot_project`) and the smoke test result. Offer to open it (`psx-godot.sh play` or `open`). Godot opens on its workspace (`psx-wm.sh ws godot`). Each export updates the Zoo, and the Gym and the Museum use the new asset too.
+2. If the export engine is godot and the smoke test passed, the asset is in the Zoo. **Open the game for the user without asking:** `bash <helper folder>/psx-godot.sh play <pack folder> zoo`. It starts in the Zoo on the Godot workspace (`psx-wm.sh ws godot`), and it closes a game that an earlier `play` of this pack started, so only one game window is open. Do not open it when the smoke test failed. Then give the Godot project path (`pack.json` `godot_project`), the smoke test result, and where to test the asset:
+   - Zoo: look at it, three lighting setups (L).
+   - Gym (Tab to the Hub, door 2): props up to 8 kg at stations 1 to 5 (pick up, throw, stack, Q open); heavier props at station 6 (push, mouse wheel raise and lower, Shift + wheel turn).
 3. Give the asset names, tris, texture name and size, the render path, what was reused from other assets, and the known limitations. Keep it short.
 4. Give the texture source path (`plan["texture"]["source"]`). The user can open it in Aseprite at any time, edit the `hand` layer or add own layers, and ask you to run `paint.py` again. A run of `paint.py` replaces only the `code:*` and `ref:*` layers.
 

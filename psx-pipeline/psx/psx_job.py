@@ -94,11 +94,11 @@ def add_palette(pack_path, colours):
 import math
 
 DEFAULT_SIZE_CLASSES = {
-    "xs": {"max_m": 0.15, "max_loss": 1, "tris": [12, 60],    "examples": "can, pack, key"},
-    "s":  {"max_m": 0.5,  "max_loss": 1, "tris": [30, 150],   "examples": "phone, radio, lamp"},
-    "m":  {"max_m": 1.5,  "max_loss": 2, "tris": [50, 300],   "examples": "nightstand, chair, TV"},
-    "l":  {"max_m": 3.0,  "max_loss": 2, "tris": [100, 500],  "examples": "bed, wardrobe, door"},
-    "xl": {"max_m": None, "max_loss": 4, "tris": [300, 1500], "examples": "vehicle, room, building"},
+    "xs": {"max_m": 0.15, "max_loss": 1, "tris": [12, 60],    "min_px": 1, "examples": "can, pack, key"},
+    "s":  {"max_m": 0.5,  "max_loss": 1, "tris": [30, 150],   "min_px": 1, "examples": "phone, radio, lamp"},
+    "m":  {"max_m": 1.5,  "max_loss": 2, "tris": [50, 300],   "min_px": 1, "examples": "nightstand, chair, TV"},
+    "l":  {"max_m": 3.0,  "max_loss": 2, "tris": [100, 500],  "min_px": 2, "examples": "bed, wardrobe, door"},
+    "xl": {"max_m": None, "max_loss": 4, "tris": [300, 1500], "min_px": 2, "examples": "vehicle, room, building"},
 }
 DEFAULT_PIXEL_STYLE = {"texel_density": 256, "max_texture": 256, "texture_step": 8, "texture_pot_classes": ["xs", "s"],
                        "texel_tolerance": 0.15, "size_classes": DEFAULT_SIZE_CLASSES}
@@ -122,6 +122,26 @@ def size_class(size_m, pack_spec=None):
         if c.get("max_m") is None or big < c["max_m"]:
             return name
     return order[-1][0]
+
+def min_thickness(size_m, pack_spec=None, density=None):
+    """Minimum thickness in metres of sheet-like parts (shells, seats, panels, doors, shades, lids, glass panes):
+    a whole number of texture pixels at the asset's density (px/m, plan.texture.density), so the edge strip
+    gets square pixels (texel_tolerance) and no sub-pixel UVs. 1 px for xs, s and m, 2 px for l and xl
+    (style.size_classes.<class>.min_px). Without a density, the class density at its maximum loss.
+    Thicker parts use whole-pixel steps too: n / density.
+    Lighting sets no floor: the Godot template has no real-time shadows, and an EEVEE test with the
+    shadowed "main" preset showed no light leak down to 2 mm (pipeline 1.10)."""
+    st = pixel_style(pack_spec)
+    cls = st["size_classes"][size_class(size_m, pack_spec)]
+    if density is None:
+        density = st["texel_density"] / float(cls.get("max_loss", 1))
+    return float(cls.get("min_px", 1)) / float(density)
+
+def open_edges(bm):
+    """Number of boundary edges (1 face) and non-manifold edges (3+ faces) of a bmesh. Closed shapes have 0 and 0."""
+    b = sum(1 for e in bm.edges if len(e.link_faces) == 1)
+    n = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+    return b, n
 
 def estimate_extent(islands_m):
     """Rough shelf packing of UV islands [(w_m, h_m), ...] at real size. Returns (w_m, h_m) of the layout."""

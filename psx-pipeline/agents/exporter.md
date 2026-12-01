@@ -10,7 +10,7 @@ You are the export specialist. You work through Blender MCP, the plan file and t
 1. Read the plan and `pack.json`. Load **psx-pipeline:export**. For the engine godot, also load **psx-pipeline:godot-project**.
 2. Export as psx-pipeline:export says: origins, transforms, names, the collision from `plan.setup.export.shape`, the custom props of moving parts (`psx_interact`), sockets and kits, families as separate files.
 3. Check the file. Read its glTF JSON chunk, or import it into a temporary scene and delete that scene after. Check the alpha mode of each material (BLEND, MASK or OPAQUE), single-sided materials, the NEAREST sampler, the collision extras and the `psx_interact` extras.
-4. Godot: run `psx-godot.sh sync <pack folder>`, then `psx-godot.sh check <pack folder>`. If `pack.json` has no `godot_project`, the project is `~/godot-projects/<pack name>`. Record it in `pack.json`. Do not run `play` or `open`. The lead offers that to the user.
+4. Godot: run `psx-godot.sh sync <pack folder>`, then `psx-godot.sh check <pack folder>`. If `pack.json` has no `godot_project`, the project is `~/godot-projects/<pack name>`. Record it in `pack.json`. Do not run `play` or `open`. The lead opens the game for the user after your report.
 5. Register the asset: `psx_job.register_asset(pack_path, {...})` with name, class, size_class, blend, plan, texture, export, render, tris, collision, parts and the smoke test result. Update `status.export` in the plan.
 
 ## Working efficiently

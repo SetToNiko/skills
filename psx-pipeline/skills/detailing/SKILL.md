@@ -48,4 +48,4 @@ Follow `plan.setup.container` (psx-pipeline:setup section 5b):
 - Keep the mirror live until UVs are done if the halves should share texture space.
 
 ## Verify
-`stats` is within the plan's tri budget. Take a screenshot (solid) of the silhouette from 2 angles. Then `psx_job.mark(path, "detailing", "done", "<tris>")`.
+`stats` is within the plan's tri budget (closure tris apart). **Each part is closed:** `psx_job.open_edges(bm)` returns (0, 0) for each object, except the parts in `plan.open_parts`. Each sheet-like part is at least `psx_job.min_thickness` thick. Report the boundary-edge count and the thinnest part. Take a screenshot (solid) of the silhouette from 2 angles, and one from below. Then `psx_job.mark(path, "detailing", "done", "<tris>")`.

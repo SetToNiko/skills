@@ -29,7 +29,8 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
    - primitive (box / cylinder with 6–8 sides / plane / leaf)
    - dimensions and location
    - modeling operations
-   - faces to delete because nobody sees them
+   - `closure`: the faces nobody sees in the rest pose (bottom, back, leg tops, underside). They stay in the mesh: every part is closed (psx-pipeline:setup section 2). Never plan a deleted face.
+   - `thickness` of each sheet-like part (shell, seat, panel, door, shade, lid, glass pane): at least `psx_job.min_thickness(size_m, pack, plan["texture"]["density"])` (whole texture pixels; set it after step 5, when the density is known)
    - mirror (axis and pivot object)
    - shading: `flat` (hard props) or `smooth` / `auto60` (fabric, upholstery, plants, pots)
    - link: `join` into the main object, or `parent` if it may animate (radio knobs and antenna, phone handset, doors, leaves)
@@ -46,7 +47,7 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
 7. **Set reuse:** if the asset belongs with existing ones, reuse their pixels or meshes: wood, handles, a lamp shade. List the source file and region.
 8. **UV rect map:** named rects `(u0,v0,u1,v1)` with at least 2 px padding.
    - each visible rect has the size of its island at `plan["texture"]["density"]`, with square pixels. The hero face does not get extra density. Its detail comes from the paint.
-   - unseen faces get a tiny corner. List them in `plan["uv"]["exempt"]`.
+   - closure faces (unseen in the rest pose) get a small rect at a lower density, or share one. List them in `plan["uv"]["exempt"]`.
    - identical faces share one rect (stacking)
    - include rects for decals and free-space extras (logo, remote control, fringe band, knob side strip)
 9. **Paint plan:** palette (3–6 muted colours), `light_from` (default `top-left`; must match where the scene light will be), and the base material per rect (photo / procedural / flat). List the pixel details and where the painted shadows go. Choose shadows `"base"` (painted into the texture) or `"layer"` (a separate `<asset>_shadows` texture, for upholstery whose fabric may be swapped).
@@ -68,7 +69,7 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
   "reuse": [{"from": "/abs/path/textures/chest_150.png", "what": "handle pill", "src_px": [20, 110, 36, 116]}],
   "parts": [
     {"name": "Radio", "prim": "box", "dims": [0.22, 0.07, 0.15], "loc": [0, 0, 0.6], "ops": ["recess dial: inset+extrude -0.004"],
-     "delete": ["bottom"], "mirror": null, "shading": "flat", "link": "main"},
+     "closure": ["bottom"], "mirror": null, "shading": "flat", "link": "main"},
     {"name": "Knob", "prim": "cyl8", "dims": [0.05, 0.05, 0.015], "rot_deg": [90, 22.5, 0], "link": "parent:Radio"}
   ],
   "uv": {"rects": {"front": [0.02, 0.36, 0.98, 0.98], "sides": [0.02, 0.02, 0.6, 0.3], "knob_face": [0.78, 0.02, 0.98, 0.22]}},

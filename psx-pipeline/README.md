@@ -111,11 +111,12 @@ Each pack gets one Godot project, `~/godot-projects/<pack name>` (`$PSX_GODOT_RO
 - **Gym:** how the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts, and push and adjust (station 6) for heavy props. Green easy, orange possible, red not possible.
 - **Museum:** the systems of the pack, working: lighting modes, texture filtering, collision and drop test, containers and culling, family atlas with MultiMesh, pixel size.
 
-After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>` and the headless smoke test (`check`). You can also run them yourself:
+After each Godot export, the exporter runs `psx/psx-godot.sh sync <pack folder>` and the headless smoke test (`check`). When it passes, the lead opens the game in the Zoo on the Godot workspace. You can also run them yourself:
 ```
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh sync ~/game-assets/<pack>
 ~/.claude/skills/psx-pipeline/psx/psx-godot.sh check ~/game-assets/<pack>
-~/.claude/skills/psx-pipeline/psx/psx-godot.sh play ~/game-assets/<pack>     # or: open, zoo-shots
+~/.claude/skills/psx-pipeline/psx/psx-godot.sh play ~/game-assets/<pack> zoo # level: zoo, gym, museum, hub (default)
+~/.claude/skills/psx-pipeline/psx/psx-godot.sh open ~/game-assets/<pack>     # the editor; also: zoo-shots
 ```
 Keys in the project: WASD, mouse (click), Space, F fly, E pick up (up to 8 kg; walk into heavier props to push them), Q open, left mouse throw, mouse wheel or X / Z raise and lower, Shift + wheel or C turn, Tab hub. Also L lighting (zoo), R drop test (museum), P PS1 resolution. A centre dot and a yellow border show what you can use.
 

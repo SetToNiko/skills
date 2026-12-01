@@ -31,7 +31,8 @@ EEVEE, Film filter size 0, compositor Scale(0.5) → Pixelate → Scale(2). On B
 | Check | Owner |
 |---|---|
 | Real-world scale, sits on its support | blockout |
-| Tris within budget; ≤ 8-sided cylinders; nothing modeled that should be painted | detailing |
+| Tris within budget (closure tris apart); ≤ 8-sided cylinders; nothing modeled that should be painted | detailing |
+| Closed shapes: 0 boundary and 0 non-manifold edges on each object, except `plan.open_parts`; sheet-like parts at least `psx_job.min_thickness` thick. Look from below: no holes | detailing |
 | Hard props flat, soft or organic ones smooth / auto-smooth | detailing |
 | No stretching, no white seams. Pixel size: `texel_report` passes for each visible part (square pixels, density within tolerance of `plan.texture.density`) | uv-layout |
 | Loss not above the class maximum. Each item in `plan.paint.lost_details` is accepted in the plan | plan |

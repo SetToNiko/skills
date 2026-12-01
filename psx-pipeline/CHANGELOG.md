@@ -1,4 +1,13 @@
 # Changelog
+## 1.10.0
+- **Closed shapes:** every part is a closed volume (0 boundary and 0 non-manifold edges). The pipeline no longer deletes hidden faces: bottoms, backs, leg tops and undersides stay, so a prop that flips, rolls or opens shows no holes. They are closure faces, with small UV rects at a lower density (`uv.exempt`) and tris counted apart from the class budget (`tris_closure`). Only decal planes and alpha-clip cards in `plan.open_parts` stay open. Glass panes are closed slabs.
+- **Minimum thickness** of sheet-like parts: a whole number of texture pixels at the asset's density, 1 px for xs to m and 2 px for l and xl (`psx_job.min_thickness(size_m, pack, density)`, pack override `style.size_classes.<class>.min_px`). Whole pixels keep the edge strips square. The texture sets the floor, not the lighting: Godot has no real-time shadows, and an EEVEE test with the shadowed main preset showed no light leak down to 2 mm. New `psx_job.open_edges(bm)`.
+- Plan field `closure` replaces `delete`. Detailing and the review checklist check closed shapes, the thickness, and a view from below.
+
+## 1.9.1
+- When an asset is complete (export done, smoke test passed), the lead opens the game in the Zoo without asking: `psx-godot.sh play <pack> zoo`, on the Godot workspace.
+- `psx-godot.sh play <pack> [zoo|gym|museum|hub]` starts at the given level. It closes a game that an earlier `play` of the same pack started (pid file in `~/.cache/psx-pipeline/`), so the new assets load and only one game window is open. Editor windows stay open.
+
 ## 1.9.0
 - Fix: `psx_tex` `Tex.paint` (and `fill`, `gradient`) on a transparent layer darkened the colour by the opacity (amber at 0.35 came out as amber x 0.35). It now uses straight-alpha "over": the opacity lowers the alpha and keeps the colour. Opaque canvases give the same result as before.
 - Fix: `psx_game.pose()` did not move `detach` parts. A detach part now moves along its axis (the lift before it comes off). An unknown kind raises an error.

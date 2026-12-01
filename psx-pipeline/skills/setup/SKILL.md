@@ -83,20 +83,24 @@ One asset can have several flags: `{"class": "vehicle", "interactive": true, "tr
 ## 2. Size class → budgets and pixel size
 The whole pack has **one pixel size**: `style.texel_density` px per metre (default 256 px/m, so 1 px is 3.9 mm). The size class comes from the **largest real dimension** (`psx_job.size_class(size_m, pack)`).
 
-| Class | Largest dimension | Examples | Tris | Maximum loss | Pixel size at 256 px/m | Smallest paintable detail |
-|---|---|---|---|---|---|---|
-| xs | < 0.15 m | can, pack, key | 12–60 | ×1 | 256 px/m | 3.9 mm |
-| s | 0.15–0.5 m | phone, radio, lamp | 30–150 | ×1 | 256 px/m | 3.9 mm |
-| m | 0.5–1.5 m | nightstand, chair, TV | 50–300 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm |
-| l | 1.5–3 m | bed, wardrobe, door | 100–500 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm |
-| xl | ≥ 3 m | vehicle, room, building | 300–1500 | ×4 | 256, 128 or 64 px/m | 3.9, 7.8 or 15.6 mm |
+| Class | Largest dimension | Examples | Tris | Maximum loss | Pixel size at 256 px/m | Smallest paintable detail | Minimum thickness (px) |
+|---|---|---|---|---|---|---|---|
+| xs | < 0.15 m | can, pack, key | 12–60 | ×1 | 256 px/m | 3.9 mm | 1 px (3.9 mm) |
+| s | 0.15–0.5 m | phone, radio, lamp | 30–150 | ×1 | 256 px/m | 3.9 mm | 1 px (3.9 mm) |
+| m | 0.5–1.5 m | nightstand, chair, TV | 50–300 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm | 1 px (3.9 or 7.8 mm) |
+| l | 1.5–3 m | bed, wardrobe, door | 100–500 | ×2 | 256 or 128 px/m | 3.9 or 7.8 mm | 2 px (7.8 or 15.6 mm) |
+| xl | ≥ 3 m | vehicle, room, building | 300–1500 | ×4 | 256, 128 or 64 px/m | 3.9, 7.8 or 15.6 mm | 2 px (7.8, 15.6 or 31.3 mm) |
 
 - **Loss** is the pixel-size multiplier. It is always a power of two, so a pixel of a larger asset is exactly 2×2 or 4×4 pixels of a smaller asset. The pixel grid stays consistent across the pack.
 - Each asset uses **the smallest loss that fits** its texture in `style.max_texture` (default 256 px, the PS1 texture page). The class maximum is a limit, not a target. `psx_job.texel_plan` makes this choice.
 - A detail smaller than 1 px at the chosen loss is **lost**. A detail of 1–2 px is **simplified**. psx-pipeline:plan lists both.
 - Sometimes the class maximum loss does not fit one texture. Then split the texture by area (body, interior, wheels). For repeated surfaces (walls, floors), use tiling textures. The density applies to each tile.
 - The pack can change each value in `style.size_classes` (for example `{"m": {"max_loss": 1}}`). Use `max_loss: 1` in each class for a strict single pixel size.
-- Faces that nobody sees (bottoms, backs against a wall) are exceptions. They can use a lower density. List them in `plan["uv"]["exempt"]`.
+- Faces that nobody sees in the rest pose (bottoms, backs against a wall) stay in the mesh (closed shapes). They can use a lower density. List them in `plan["uv"]["exempt"]`. Their tris are `tris_closure`, apart from the class budget.
+
+**Closed shapes (pipeline 1.10).** Every part is a closed volume: each edge has exactly 2 faces (0 boundary edges, 0 non-manifold edges). Keep the faces that nobody sees in the rest pose (bottoms on the floor, backs against walls, tops of legs under a body, the underside of a seat, the inside end of a lever). A prop can flip, roll, open or be picked up, and an open shape then shows holes and leaks light. These **closure faces** get small UV rects at a lower density (`plan.uv.exempt`), and their tris are counted apart from the class budget (`tris_closure`), like the container exceptions. The only open meshes allowed are flat decal planes on a surface and alpha-clip cards (leaves, fringe), and the plan lists them by name in `plan.open_parts`. Openings that the object really has (a cup, a drawer box, a bottle mouth, a hand hole) are made with walls that have thickness, so the shape stays closed.
+
+**Minimum thickness (pipeline 1.10).** Each sheet-like part (shell, seat, panel, door, shade, lid, glass pane) is a **whole number of texture pixels** thick at the asset's density: `psx_job.min_thickness(size_m, pack, plan["texture"]["density"])`. Minimum 1 px for xs, s and m, 2 px for l and xl (their edges are larger on the screen). Example: the office chair at 128 px/m gets a 7.8 mm shell. A thickness between whole pixels (1 cm at 128 px/m is 1.28 px) makes a non-square edge strip that fails the pixel-size check and smears. Thicker parts use whole-pixel steps too. The texture sets this floor, not the lighting: the Godot template has no real-time shadows, and with back-face culling the two sides of a closed part cannot z-fight. An EEVEE test with the shadowed "main" preset showed no light leak down to 2 mm. The pack can change the pixel count in `style.size_classes.<class>.min_px`.
 
 ## 3. Reuse (ask when relevant)
 - **Family:** "Is this one of a set sharing a shape (e.g. several soda brands)?" If yes, record `setup.family` = family name. If the family exists in `psx_jobs/families/<family>/family.json`, reuse its base mesh, UV template and label rect, and only the variant's label art is new. If it doesn't exist yet, this asset defines the base.

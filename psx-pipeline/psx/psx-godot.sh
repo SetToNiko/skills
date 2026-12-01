@@ -11,7 +11,11 @@
 #                      and import. Runs init first if necessary. --code also refreshes the template scripts.
 #   check <pack>       Headless smoke test (tests/smoke.gd). Exit code 0 = pass.
 #   zoo-shots <pack>   Zoo screenshots for each lighting setup, compared with the last run (opens a window).
-#   open <pack>        Open the editor.     play <pack>   Run the hub.
+#   open <pack>        Open the editor.
+#   play <pack> [zoo|gym|museum|hub]
+#                      Run the game, from the Hub or from the given level. A game that an earlier `play`
+#                      of this pack started is closed first, so the new assets load and only one game window
+#                      is open. Editor windows (open) stay open. The window goes to the Godot workspace (psx-wm.sh).
 #
 # Environment: PSX_GODOT_ROOT (default ~/godot-projects), GODOT (default godot).
 set -u
@@ -24,7 +28,7 @@ die() { echo "psx-godot: $*" >&2; exit 1; }
 command -v jq >/dev/null || die "jq is not on PATH"
 
 cmd="${1:-}"; PACK_DIR="${2:-}"; OPT="${3:-}"
-[ -n "$cmd" ] && [ -n "$PACK_DIR" ] || die "usage: psx-godot.sh init|sync [--code]|check|zoo-shots|open|play <pack folder>"
+[ -n "$cmd" ] && [ -n "$PACK_DIR" ] || die "usage: psx-godot.sh init|sync [--code]|check|zoo-shots|open <pack folder> | play <pack folder> [zoo|gym|museum|hub]"
 PACK_DIR="$(cd "$PACK_DIR" 2>/dev/null && pwd)" || die "no pack folder: $2"
 PACK_JSON="$PACK_DIR/pack.json"
 [ -f "$PACK_JSON" ] || die "no pack.json in $PACK_DIR"
@@ -105,6 +109,20 @@ case "$cmd" in
          timeout 300 "$GODOT" --headless --path "$PROJ" -s res://tests/smoke.gd 2>&1 | grep -E "^(PASS|FAIL|SMOKE|SCRIPT ERROR|ERROR|Parse Error)|error" ; exit "${PIPESTATUS[0]}" ;;
   zoo-shots) timeout 300 "$GODOT" --path "$PROJ" res://zoo/zoo.tscn -- --zoo-shots 2>&1 | grep -E "^zoo shot|ERROR" ;;
   open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "open: editor started for $PROJ" ;;
-  play) setsid "$GODOT" --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "play: hub started for $PROJ" ;;
+  play)
+    scene="${OPT:-hub}"
+    case "$scene" in hub|zoo|gym|museum) ;; *) die "play: unknown level '$scene' (zoo, gym, museum or hub)" ;; esac
+    [ -f "$PROJ/$scene/$scene.tscn" ] || die "play: no $scene/$scene.tscn in $PROJ (run sync first)"
+    pidf="${XDG_CACHE_HOME:-$HOME/.cache}/psx-pipeline/godot-play-$PACK.pid"
+    mkdir -p "$(dirname "$pidf")"
+    if [ -f "$pidf" ] && old="$(cat "$pidf")" && [ -n "$old" ] && kill -0 "$old" 2>/dev/null \
+        && tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null | grep -q -- "--path $PROJ"; then
+      kill "$old" 2>/dev/null; echo "play: closed the earlier game (pid $old)"
+      for _ in $(seq 1 20); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
+    fi
+    setsid "$GODOT" --path "$PROJ" "res://$scene/$scene.tscn" >/dev/null 2>&1 < /dev/null &
+    echo $! > "$pidf"
+    place_godot
+    echo "play: $scene started for $PROJ (workspace: $("$HERE/psx-wm.sh" ws godot || true))" ;;
   *) die "unknown command: $cmd" ;;
 esac

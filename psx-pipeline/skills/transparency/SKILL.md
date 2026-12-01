@@ -17,7 +17,7 @@ Same as psx-pipeline:variants-kits (`psx_tex`, `psx_render`).
 | `blend` (glass) | windows, windscreens, vending glass, lamp glass, bottles | **Separate material slot**: `psx_render.glass_material(name, tint, opacity)`, or with a small glass texture (`image=…, use_texture_alpha=True`) |
 
 ## Geometry
-- Glass is **single-sided**: one face per pane, no thickness. Put it on its own mesh island or object: `Car_Glass`, or faces assigned to the glass slot with `psx_render.assign(obj, glass_mat, face_indices)`.
+- Glass is a **closed slab** with the minimum thickness (`psx_job.min_thickness`): outer face, inner face and edge faces, so it shows from inside and outside and after the object flips. Put it on its own mesh island or object: `Car_Glass`, or faces assigned to the glass slot with `psx_render.assign(obj, glass_mat, face_indices)`.
 - Inset the glass 2–10 mm from the frame so the frame edge reads.
 - **Model what's behind it**, at the lowest level that reads:
   - vending machine: 3–4 shelf slabs with **cans from the family** (linked duplicates)

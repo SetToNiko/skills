@@ -11,7 +11,7 @@ Timestamps refer to the uploaded video.
 |---|---|
 | Geometry | Very low poly. Cylinders with 6–8 sides. Hard, faceted silhouettes. Detail comes from the texture, not from geometry. |
 | Scale | Model at real-world size in metres (nightstand body 0.5 × 0.4 × 0.35 m). |
-| Hidden faces | Delete faces nobody will see: tops of legs, lampshade caps, back of handles. |
+| Hidden faces | The video deletes faces nobody will see: tops of legs, lampshade caps, back of handles. **The pipeline does not (1.10):** every shape is closed and sheet parts have a minimum thickness, because props flip, roll and open in a game (psx-pipeline:setup section 2). |
 | Texture size | One small texture per asset, sized to the object: **100** (lamp), **128** (nightstand, phone), **150** (chest of drawers), **200** (armchair, TV), **256** (double bed). |
 | Shading mode | Hard props are flat-shaded. **Soft objects (bedspread, upholstered armchair) use Shade Smooth** (part 2). |
 | Budget example | The TV is **70 triangles** with a 200×200 texture. Most of the detail is painted. |

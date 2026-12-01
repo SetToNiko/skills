@@ -16,7 +16,7 @@ Same as psx-pipeline:variants-kits (`psx_mesh`, `psx_game`, `psx_job`).
    - hinges: on the hinge line (door edge, hood's rear edge)
    - slides: the closed position, sliding along local +Y (out of the front)
    - Set both with `make_interactive(obj, "hinge"|"slide", axis, min, max, pivot_world=…)`. Limits are stored as custom props (exported to the engine) and Blender limit constraints.
-3. **Cut the opening into the body.** The carcass gets a real cavity: inset the front, extrude inward, and delete the faces hidden behind. The drawer is a box (front + 4 sides + bottom, **no top face**) sitting in that cavity.
+3. **Cut the opening into the body.** The carcass gets a real cavity: inset the front and extrude inward; the cavity walls keep the carcass closed. The drawer is an open-topped box whose walls have the minimum thickness (`psx_job.min_thickness`), with rim faces on top, so it is a closed shape that sits in that cavity.
 4. **Clearance gap** of 2–5 mm around moving parts, so they don't z-fight or clip. Check `overlap_check(part, body)` at both rest and max.
 5. **Interiors only where visible when open:** a dark low-poly box (6–12 tris) with a darker painted interior rect. Cars: a seat block, a dash slab and a steering-wheel hexagon. Anything never seen open gets nothing.
 6. **Thickness:** doors and drawer fronts get real but minimal thickness (an extrude of 0.01–0.04 m, like the series' doors). The thin edge strip shares the side wood texels.

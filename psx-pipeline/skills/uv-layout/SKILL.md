@@ -22,7 +22,7 @@ Same loader as psx-pipeline:blockout. Work in `with Edit(obj) as bm:`. `apply_sc
 | Seamless floors and walls | `planar_project` at a scale that gives the tiling you want (UVs may exceed 0–1) |
 
 ## Layout rules
-- **Pixel size:** each visible island gets the size of its faces at `plan.texture.density`, with square pixels (pipeline 1.2). The hero face gets no extra density. Rotate islands with `rotate90=True` to pack them. Unseen faces (bottoms, backs against a wall) get a tiny corner and go in `plan.uv.exempt`.
+- **Pixel size:** each visible island gets the size of its faces at `plan.texture.density`, with square pixels (pipeline 1.2). The hero face gets no extra density. Rotate islands with `rotate90=True` to pack them. Closure faces (bottoms, backs against a wall, undersides, rims of sheet parts) get small rects at a lower density, or share one, and go in `plan.uv.exempt`. Never leave a face without UVs: a closed shape shows each face when the prop flips.
 - **Stack** identical faces into one rect: all legs, mirrored sides, front and back strips, all lamp-base facets. Mirrored halves of a symmetric object: unwrap while the mirror is live, or `fit(..., flip_u=True)` into the twin's rect.
 - **Keep patterned centres unique:** stack the armchair arms and back, but give the seat and backrest centre their own space, so a floral pattern isn't mirrored where it's most visible.
 - **Padding** at least 2 px between islands and from the edges.
