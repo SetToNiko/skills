@@ -25,6 +25,18 @@ Then run `/reload-plugins` in a session, or restart. It shows as `psx-pipeline@s
 - Remove any older loose copies (`~/.claude/skills/psx-*`, `~/.claude/agents/psx-*`, `~/.claude/psx/`) so they don't load twice.
 - Blender (3.6–5.x) with the Blender MCP add-on must run on the same machine.
 
+## First run (onboarding)
+The first `/psx-pipeline` run starts the onboarding (`psx/psx-onboard.sh`, skill psx-pipeline:onboarding). It finds your OS and walks you through each missing dependency: Blender, the Blender MCP add-on and server, Aseprite, the aseprite-live MCP server, and Godot.
+- **You run** the system-level commands (sudo, or a change to your NixOS config). The lead gives the exact command for your OS.
+- **The lead runs** the user-level installs after you agree. They need no root and go in `~/.local`. They include the MCP registrations, the Blender add-on, Godot (the official 4.x release, SHA-512 checked), and Aseprite.
+- **Aseprite** is a Nix package on NixOS (unfree licence). On each other system it is built from source with the official build script (10 to 30 minutes). The Aseprite EULA allows a build for your own use, but not sharing the binary.
+
+You can also run it yourself:
+```
+~/.claude/skills/psx-pipeline/psx/psx-onboard.sh status
+~/.claude/skills/psx-pipeline/psx/psx-onboard.sh install aseprite --dry-run
+```
+
 ## Use
 ```
 /psx-pipeline a 1998 CRT television on a small wooden stand

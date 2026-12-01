@@ -7,9 +7,11 @@ description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny
 
 You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist` and `psx-pipeline:lighter`.
 
-## 0. Preconditions (dependency check)
-1. Run `bash <helper folder>/psx-doctor.sh check`. The helper folder is `$PSX_HOME` if set, else `~/.claude/skills/psx-pipeline/psx/`. Each output line is `STATUS<TAB>item<TAB>detail<TAB>fix`.
-2. **`required:` items:** if one is FAIL, stop. Show the user the detail and the fix, one numbered step at a time. Wait until the user tells you that the step is done. Then run `check` again.
+## 0. Preconditions (onboarding and dependency check)
+The helper folder is `$PSX_HOME` if set, else `~/.claude/skills/psx-pipeline/psx/`.
+0. **First run:** run `bash <helper folder>/psx-onboard.sh first-run`. If it exits with 1, load **psx-pipeline:onboarding**. Do the onboarding completely before step 1. It sets up Blender, the Blender MCP add-on and server, Aseprite, the aseprite-live MCP server and Godot, with the commands for this OS. Aseprite is a package on NixOS. On other systems, it is built from source.
+1. Run `bash <helper folder>/psx-doctor.sh check`. Each output line is `STATUS<TAB>item<TAB>detail<TAB>fix`.
+2. **`required:` items:** if one is FAIL, stop. Show the user the detail and the fix, one numbered step at a time. Wait until the user tells you that the step is done. Then run `check` again. For a missing program, `psx-onboard.sh status` gives the install command for this OS.
 3. Blender MCP must be connected: `get_scene_info` works. If it fails, tell the user to open Blender, start the MCP add-on server, and run `/mcp` to reconnect `blender`. Note the .blend path.
 4. Aseprite is required: each texture is a layered `.aseprite` source file (psx-pipeline:texture-base). Run `psx-doctor.sh setup` one time when an Aseprite item fails. It installs the bridge script and turns off the modal save alerts of Aseprite. Then walk the user through the remaining fixes, as in step 2.
 5. **`live:` items** (relay, bridge connection) are needed only when someone draws in the Aseprite window. You do not have to start them now. psx-pipeline:hand-layer and the texture review stop start them with `psx-doctor.sh ensure`.

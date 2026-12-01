@@ -1,4 +1,11 @@
 # Changelog
+## 1.7.0
+- Onboarding: new `psx/psx-onboard.sh` and skill psx-pipeline:onboarding. The lead runs `first-run` at the start. On the first run it walks the user through each missing dependency:
+  - It finds the OS: NixOS, Debian/Ubuntu, Arch, Fedora, openSUSE, Void, macOS. It examines Blender (3.6 to 5.x), the Blender MCP add-on and server, Aseprite (1.3+), the aseprite-live MCP server and Godot (4.4+), with versions.
+  - System-level steps (sudo, NixOS config) are commands for the user. User-level steps run with `install <item>` after the user agrees: uv, the MCP registrations, the Blender add-on, the Aseprite setup, Godot (official 4.x release, SHA-512 checked, in `~/.local`), and Aseprite.
+  - Aseprite on systems other than NixOS: built from source with the official `build.sh --auto --norun` and the prebuilt Skia. With clang it uses libstdc++, as the Aseprite INSTALL.md says.
+  - `record` writes `~/.config/psx-pipeline/onboarded.json`. Later runs make only a quick check.
+
 ## 1.6.1
 - Reference images live in the pack, at `<pack>/reference/<asset>/`, next to the assets that they describe. New `psx_job.import_references(pack_json, asset, paths)` copies them there. It never overwrites a file and keeps the originals. `new_pack` makes the `reference/` folder.
 
