@@ -8,7 +8,7 @@ description: Paint the base layer of a PS1/PSX-style texture in Blender via Blen
 This replaces the video's Photoshop base layers. Everything runs inside Blender through `execute_blender_code`.
 
 ## Layered source (pipeline 1.4)
-Each texture has one Aseprite source file: `plan["texture"]["source"]` (default `<tex dir>/<texture name>.aseprite`). Aseprite is required. Its layers, bottom to top:
+Each texture has one Aseprite source file: `plan["texture"]["source"]` (default `<asset dir>/textures/<texture name>.aseprite`). Aseprite is required. Its layers, bottom to top:
 
 | Layer | Written by | Blend |
 |---|---|---|
@@ -51,4 +51,4 @@ Pixel space: x ↔ u, y ↔ v, **y=0 is the bottom row**. `t.uv_rect(*R["front"]
 For assets that come in versions (door 1 and door 2), put the painting in a function `paint(variant)` and export each variant under its own name. Never hand-copy textures.
 
 ## Hand-off
-The texture now has bases only. Pass the same script state, or re-run it, to psx-pipeline:pixel-details. Keep the paint script in `psx_jobs/<asset>/paint.py`. It's the editable "layered PSD" source.
+The texture now has bases only. Pass the same script state, or re-run it, to psx-pipeline:pixel-details. Keep the paint script in `<asset dir>/job/paint.py`. It's the editable "layered PSD" source.

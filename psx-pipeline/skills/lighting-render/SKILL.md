@@ -23,7 +23,7 @@ Same as psx-pipeline:materials-assembly (`psx_render`).
 ```python
 pixel_render(down=0.5, res=1080)   # 0.25 = chunkier pixels
 frame_camera(target_obj)           # or place the camera for a room shot
-render_to("<abs>/renders/<asset>.png")
+render_to("<asset dir>/renders/<asset>.png")
 ```
 EEVEE, Film filter size 0, compositor Scale(0.5) → Pixelate → Scale(2). On Blender 5.x check the compositor group got built (it's a node group there). If the render isn't pixelated, inspect and fix the links or the Scale "Relative" mode.
 

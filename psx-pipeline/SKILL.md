@@ -36,7 +36,7 @@ H="${PSX_HOME:-$HOME/.claude/skills/psx-pipeline/psx}"
 PY=$(command -v python3 >/dev/null && echo python3 || echo "uv run --no-project python")
 $PY -I - "$H" <<'EOF'
 import sys; sys.path.insert(0, sys.argv[1]); import psx_job
-psx_job.mark("/abs/path/psx_jobs/<asset>/plan.json", "uv", "done")
+psx_job.mark("/abs/<asset dir>/job/plan.json", "uv", "done")
 EOF
 ```
 Give this rule to each specialist (their agent files contain it).
@@ -44,17 +44,17 @@ Give this rule to each specialist (their agent files contain it).
 ## 1. Asset pack, then setup (you, with the user)
 All assets live in an **asset pack** under the assets root: `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. The pack spec `<root>/<pack>/pack.json` defines the style of the whole pack (palette, colour limit, light direction, style notes, export defaults).
 1. Load **psx-pipeline:setup**. Do its section 0 (asset pack) first: ask if the asset is for a new pack or an existing pack, and create or read `pack.json`.
-2. Put the .blend file at `<root>/<pack>/<asset>.blend`. If the open .blend file has a different path, ask the user which action to do:
-   - save the current scene as `<root>/<pack>/<asset>.blend`
-   - open a new empty file and save it as `<root>/<pack>/<asset>.blend`
-   Do not overwrite a .blend file that exists. The pack root is the project directory: `psx_jobs/`, `textures/`, `renders/` and `export/` are in it.
+2. **Asset folder (pipeline 1.13):** every asset lives in `<root>/<pack>/<class>/<size class>/<asset>/`, made with `psx_job.asset_paths(pack_json, class, size_class, asset, texture_name, make=True)` as soon as the intake gives the class and the size class. It holds `<asset>.blend`, `textures/` (.png, .aseprite, UV guides), `export/<asset>.glb`, `renders/<asset>.png`, `reference/` and `job/` (plan.json, paint.py, uv.py, scripts/, 8x previews). A family or a kit core is an asset folder too (family.json / kit.json at its top). Put the .blend file at that `blend` path. If the open .blend file has a different path, ask the user which action to do:
+   - save the current scene as the asset's `.blend`
+   - open a new empty file (`bpy.ops.wm.read_homefile(use_empty=True)`) and save it as the asset's `.blend`
+   Do not overwrite a .blend file that exists. Give every specialist the asset folder in the brief. Older packs (before 1.13) had shared folders at the pack root (`psx_jobs/`, `textures/`, `renders/`, `export/`, `reference/`); move them into asset folders (the test-room pack keeps its migration scripts in `.migration/`).
 3. Do the rest of the setup intake. It covers classification, size class (xs to xl), family/kit reuse, moving parts, transparent sections and export target. It also collects **reference images** (min 1, ideally 3–6). Skip each question that the pack spec answers. Only the main session can ask the user questions, so do this before any delegation.
 4. Summarize the pack and the setup in 3–5 lines and continue unless the user objects. After the plan, also give the size class, the loss, the pixel size (px/m and mm per pixel), and `plan.paint.lost_details`.
 
 Give each specialist the absolute path of `pack.json` in its brief. Order of authority: the plan overrides the pack spec, and the pack spec overrides the default PSX rules in the skills. A plan value that differs from the pack spec needs a reason in the plan log.
 
 ## 2. Plan (you)
-Load the **psx-pipeline:plan** skill and write `psx_jobs/<asset>/plan.json` (absolute path). For a room, write one plan per asset plus `psx_jobs/room/plan.json` covering the shell, layout and lighting. Order them so set members reuse each other's work: chest before wardrobe, nightstand before door handle.
+Load the **psx-pipeline:plan** skill and write `<asset dir>/job/plan.json` (absolute path; `asset_paths(...)["plan"]`). For a room, write one plan per asset plus `<pack>/environment/xl/room/job/plan.json` covering the shell, layout and lighting. Order them so set members reuse each other's work: chest before wardrobe, nightstand before door handle.
 
 ## 3. Delegate in this order
 | Plan says | Order |
@@ -89,7 +89,7 @@ Brief each specialist with:
 - "Update plan.json status and return a ≤10-line report + one screenshot description."
 - the model, if it differs from the agent default (section 3a)
 
-Example: *"psx-pipeline:modeler: plan /proj/psx_jobs/radio/plan.json. Do blockout + detailing. Parts Radio (main), Handle/Antenna/Knob*2 parented. Budget 150 tris. Report tris per part and any deviations."*
+Example: *"psx-pipeline:modeler: plan /proj/prop/s/radio/job/plan.json. Do blockout + detailing. Parts Radio (main), Handle/Antenna/Knob*2 parented. Budget 150 tris. Report tris per part and any deviations."*
 
 ## 3a. Models per agent
 The frontmatter of each agent file sets its default model. The `model` parameter of the Agent tool overrides it for one run.
@@ -106,7 +106,7 @@ For the second fix round of an issue, run the owning specialist with `model: "op
 1. **Small screenshots.** Images cost the most tokens. Use `look` with `max_size` 384–512 for checks, and 768 or more only to read fine pixels. Read the 8x preview once per pass. The lead makes one check `look` per stage.
 2. **Resume for fix rounds.** Send the fix to the specialist that did the work (SendMessage to its agent ID). A new agent reloads all skills and the plan.
 3. **Cheap checks first.** The lighter does the culling and pose checks before the render. The exporter starts only after the review passes.
-4. **Saved scripts.** Each specialist saves each Python script to `psx_jobs/<asset>/scripts/` before it runs it (`paint.py` and `uv.py` stay in `psx_jobs/<asset>/`). A fix is then an edit and a re-run, and the user can read the code. Tell each specialist this in the brief.
+4. **Saved scripts.** Each specialist saves each Python script to `<asset dir>/job/scripts/` before it runs it (`paint.py` and `uv.py` stay in `<asset dir>/job/`). A fix is then an edit and a re-run, and the user can read the code. Tell each specialist this in the brief.
 5. **Local plan updates.** `psx_job` runs with local Python, not through Blender (section 0, Local Python).
 
 ## 4. Review (you)

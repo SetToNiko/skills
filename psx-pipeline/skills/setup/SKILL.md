@@ -5,7 +5,7 @@ description: Setup and intake interview for a new PS1/PSX-style game asset — c
 
 # PSX setup & reference intake
 
-This runs **before psx-pipeline:plan, in the main session**, because it needs the user. Ask with AskUserQuestion: at most 4 questions per call, using the multiple-choice options below. Skip anything the request already answers, and don't re-ask things recorded for an existing family or kit. Write the answers to `plan["setup"]` (create `psx_jobs/<asset>/plan.json` if needed).
+This runs **before psx-pipeline:plan, in the main session**, because it needs the user. Ask with AskUserQuestion: at most 4 questions per call, using the multiple-choice options below. Skip anything the request already answers, and don't re-ask things recorded for an existing family or kit. Write the answers to `plan["setup"]` (create `<asset dir>/job/plan.json` if needed).
 
 ## 0. Asset pack (always first)
 The assets root is `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. Each pack is a folder `<root>/<pack>/` with a `pack.json` spec.
@@ -22,7 +22,7 @@ The assets root is `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. Each pack is
    | Lighting mode | hybrid (recommended) / painted / engine. psx-pipeline:painted-shadows explains the modes |
    | Default export | Godot GLB / Unity FBX / Unreal FBX / none |
    For the pixel size, tell the user what it means for the first asset: its texture size and its smallest paintable detail (`psx_job.texel_plan`).
-   Then make the pack with `psx_job.new_pack(name, description, colors=, light_from=, grime=, export={...})`, and set `style.texel_density` in `pack.json`. The function writes `pack.json` in the format below and makes the folders `textures/`, `renders/`, `export/` and `psx_jobs/`. It does not overwrite a pack that exists.
+   Then make the pack with `psx_job.new_pack(name, description, colors=, light_from=, grime=, export={...})`, and set `style.texel_density` in `pack.json`. The function writes `pack.json` in the format below (with `layout`). Assets get their own folders later, `<pack>/<class>/<size class>/<asset>/` (`psx_job.asset_paths`, pipeline 1.13). It does not overwrite a pack that exists.
 5. The pack palette starts empty. psx-pipeline:plan adds the main colours of the first asset to `style.palette`. The user can edit `pack.json` at any time. Agents read the current file at each run.
 6. Record the pack in the plan: `plan["pack"] = "<abs path>/pack.json"`.
 
@@ -103,9 +103,9 @@ The whole pack has **one pixel size**: `style.texel_density` px per metre (defau
 **Minimum thickness (pipeline 1.10).** Each sheet-like part (shell, seat, panel, door, shade, lid, glass pane) is a **whole number of texture pixels** thick at the asset's density: `psx_job.min_thickness(size_m, pack, plan["texture"]["density"])`. Minimum 1 px for xs, s and m, 2 px for l and xl (their edges are larger on the screen). Example: the office chair at 128 px/m gets a 7.8 mm shell. A thickness between whole pixels (1 cm at 128 px/m is 1.28 px) makes a non-square edge strip that fails the pixel-size check and smears. Thicker parts use whole-pixel steps too. The texture sets this floor, not the lighting: the Godot template has no real-time shadows, and with back-face culling the two sides of a closed part cannot z-fight. An EEVEE test with the shadowed "main" preset showed no light leak down to 2 mm. The pack can change the pixel count in `style.size_classes.<class>.min_px`.
 
 ## 3. Reuse (ask when relevant)
-- **Family:** "Is this one of a set sharing a shape (e.g. several soda brands)?" If yes, record `setup.family` = family name. If the family exists in `psx_jobs/families/<family>/family.json`, reuse its base mesh, UV template and label rect, and only the variant's label art is new. If it doesn't exist yet, this asset defines the base.
+- **Family:** "Is this one of a set sharing a shape (e.g. several soda brands)?" If yes, record `setup.family` = family name. If the family exists (its folder `<pack>/<class>/<size class>/<family>/family.json`), reuse its base mesh, UV template and label rect, and only the variant's label art is new. If it doesn't exist yet, this asset defines the base.
 - **Furniture set:** does it belong with existing assets (wood, handles)? Record the sources.
-- **Kit:** for `modular`, record the kit name, the slots (e.g. receiver = core; barrel, stock, sight, magazine, grip), and which variants to build now. The first build defines the socket positions and conventions in `psx_jobs/kits/<kit>/kit.json`.
+- **Kit:** for `modular`, record the kit name, the slots (e.g. receiver = core; barrel, stock, sight, magazine, grip), and which variants to build now. The first build defines the socket positions and conventions in `<kit core dir>/kit.json` (the kit core is its own asset folder).
 
 ## 4. Moving parts (interactive / vehicle)
 For each part, record name, `kind` (hinge / slide / detach), axis, pivot (hinge line or slide start, described or measured), limits (e.g. 0–80°, 0–0.35 m), and whether the **inside becomes visible** (drawer box, door inner panel, car interior, glovebox). Rest pose is **closed**. Ask whether they want a demo animation.
@@ -126,7 +126,7 @@ Ask for the target engine (Godot / Unity / Unreal / none) and the format (defaul
 ## 7. Reference images
 Ask the user for images (attach or give paths). **Minimum 1; recommended 3–6.**
 
-**Location:** the references of an asset live in the pack, at `<pack>/reference/<asset>/`, next to the assets that they describe. Copy each image there with `psx_job.import_references(pack_json, asset, paths)`. The function never overwrites a file and keeps the originals of the user where they are. A pasted image goes there as a file too. Record the paths in the pack folder, never the original paths.
+**Location:** the references of an asset live in its folder, `<asset dir>/reference/` (pipeline 1.13: `psx_job.import_references(pack_json, asset, paths, asset_dir=paths["dir"])`). Copy each image there with `psx_job.import_references(pack_json, asset, paths)`. The function never overwrites a file and keeps the originals of the user where they are. A pasted image goes there as a file too. Record the paths in the pack folder, never the original paths.
 
 | Purpose | Shots |
 |---|---|

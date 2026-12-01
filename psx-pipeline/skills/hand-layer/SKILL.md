@@ -9,7 +9,7 @@ Code makes poor letters and symbols at 3–6 px. In this step, you draw them on 
 
 ## Preconditions (automatic start)
 1. If `plan.setup.hand_layer` is `"skip"`, do not do this stage.
-2. The texture source exists: `plan["texture"]["source"]` (default `<tex dir>/<texture name>.aseprite`). `paint.py` makes it (psx-pipeline:painted-shadows, Finish). If it does not exist, stop and report it.
+2. The texture source exists: `plan["texture"]["source"]` (default `<asset dir>/textures/<texture name>.aseprite`). `paint.py` makes it (psx-pipeline:painted-shadows, Finish). If it does not exist, stop and report it.
 3. Run `bash <helper folder>/psx-doctor.sh ensure` with a timeout of 4 minutes. It does these steps:
    1. It turns off the modal save alerts of Aseprite.
    2. It starts the relay in the background if no relay answers (log: `~/.cache/psx-pipeline/relay.log`).

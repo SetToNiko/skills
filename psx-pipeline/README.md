@@ -49,11 +49,13 @@ Each asset is part of an asset pack. The first setup question is: a new pack, or
 ~/game-assets/<pack>/          ($PSX_ASSETS_ROOT changes ~/game-assets)
 ├── pack.json                  pack style: palette, colour limit, light, grime, style notes, export defaults, asset list
 ├── <asset>.blend              one .blend file per asset
-├── reference/<asset>/         reference images of each asset (copies; the originals stay where they are)
-├── psx_jobs/<asset>/          plan.json, paint.py, 8x texture preview
-├── psx_jobs/families/ kits/   family and kit records
-├── textures/                  <texture>.aseprite (layered source), <texture>.png (merged), <texture>_uvguide*.png
-├── renders/  export/
+├── <class>/<size class>/<asset>/   one folder per asset (pipeline 1.13), for example interactive/l/vending_machine/
+│   ├── <asset>.blend
+│   ├── textures/              <texture>.aseprite (layered source), <texture>.png (merged), <texture>_uvguide*.png
+│   ├── export/<asset>.glb     renders/<asset>.png     reference/ (copies of the reference images)
+│   └── job/                   plan.json, paint.py, uv.py, scripts/, 8x texture previews, notes
+├── <class>/<size class>/<family>/family.json   a family (shared mesh + atlas) is one asset folder
+├── <class>/<size class>/<kit core>/kit.json    a kit core (the plate) is one asset folder; dishes reference it
 ```
 To change the style of the whole pack, edit `pack.json`. The agents read it at each run. The plan overrides the pack, and the pack overrides the default PSX rules.
 
@@ -91,7 +93,7 @@ At the start of each run, the lead runs `psx/psx-doctor.sh check` and walks you 
 The `aseprite-live` MCP server: `claude mcp add -s user aseprite-live -e ASEPRITE_MCP_NO_UPDATE_CHECK=1 -- uvx --with mcp==1.30.0 aseprite-live-mcp==0.2.0`
 
 ## Layered textures (Aseprite)
-Each texture has one layered source, `textures/<texture>.aseprite`:
+Each texture has one layered source, `<asset dir>/textures/<texture>.aseprite`:
 
 | Layer | Written by |
 |---|---|
@@ -101,7 +103,7 @@ Each texture has one layered source, `textures/<texture>.aseprite`:
 | `code:ao` (multiply), `code:light` (overlay, hidden in the hybrid mode), `code:grime` (multiply) | `paint.py` |
 | `ref:uvguide` (hidden) | `paint.py` |
 
-A run of `paint.py` replaces only the `code:*` and `ref:*` layers, then merges the visible layers into `textures/<texture>.png`. Your `hand` pixels and your own layers stay. The painted shadows also darken your hand-drawn pixels, so the lighting stays consistent. Do not edit `<texture>.png` directly. The next run of `paint.py` overwrites it.
+A run of `paint.py` replaces only the `code:*` and `ref:*` layers, then merges the visible layers into `<asset dir>/textures/<texture>.png`. Your `hand` pixels and your own layers stay. The painted shadows also darken your hand-drawn pixels, so the lighting stays consistent. Do not edit `<texture>.png` directly. The next run of `paint.py` overwrites it.
 
 The hand-layer stage draws logos and lettering in your Aseprite window, and you correct the pixels by hand. It starts the relay and Aseprite automatically (`psx-doctor.sh ensure`). Aseprite asks to trust the bridge script at the first start and after each change of the script: grant full trust. If Aseprite is already open without the bridge, select File > Scripts > claude-bridge. The lead stops the relay after the texture review (`psx-doctor.sh stop-relay`).
 

@@ -25,7 +25,7 @@ Same as psx-pipeline:variants-kits (`psx_game`).
 6. **Modifiers** applied or acceptable: glTF/FBX apply them on export via the options below.
 
 ## Export
-`export_asset(root, "<abs>/export/<asset>.<glb|fbx>", engine="godot"|"unity"|"unreal"|"gltf")`
+`export_asset(root, "<asset dir>/export/<asset>.<glb|fbx>", engine="godot"|"unity"|"unreal"|"gltf")`
 - **Families:** one file per variant, or one file with every variant as a separate object. Atlas families share the texture file. A family with `variant_strategy: "atlas_offset"` (psx-pipeline:variants-kits A.4) exports **one** GLB: only its export object, with the `psx_variants` offsets as extras. Godot applies the offset per instance (`psx_atlas.gdshader`).
 - **Kits:** one file per component, sockets included as empties, plus the core.
 - Custom props (`psx_interact`, `psx_min`/`psx_max`, `psx_kit`/`psx_slot`) go as glTF extras or FBX user properties.

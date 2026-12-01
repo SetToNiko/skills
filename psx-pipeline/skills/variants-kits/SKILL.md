@@ -15,7 +15,7 @@ from psx_mesh import *; from psx_game import *
 ```
 
 ## A. Families (shared base shape)
-The family record is `psx_jobs/families/<family>/family.json`: base object name, .blend path, UV template rects (`label`, `top`, `bottom`), texture size, and variants built so far.
+The family record is `<family dir>/family.json` (the family is one asset folder, `<pack>/<class>/<size class>/<family>/`, pipeline 1.13): base object name, .blend path, UV template rects (`label`, `top`, `bottom`), texture size, and variants built so far.
 
 **Defining the base (first member):**
 1. Model the shape once. Soda can: `make_cylinder(r=0.033, depth=0.122, segments=8)`, top ring inset and lowered, bottom tapered. Pack: a box with a lid seam painted, not modeled.
@@ -26,7 +26,7 @@ The family record is `psx_jobs/families/<family>/family.json`: base object name,
 1. Paint only the label rect for the new brand: psx-pipeline:texture-base + psx-pipeline:pixel-details on a copy of the template. Pixel text and logos, 2–3 flat colours, a 1-px highlight line for metal.
 2. `mat = psx_render.psx_material(f"{family}_{variant}", img)`, then `family_variant(base, f"{Family}_{Variant}", mat, offset)`. The mesh is shared and the material is linked per object.
 3. **Atlas** (default when the pack has `style.family_atlas`): all variants of the family share one texture and one material. An engine then draws them with fewer state changes, and with MultiMesh.
-   - Atlas file: `<tex dir>/<family>_atlas_<N>.png`, N = `style.family_atlas` (default 256). The cell size is the variant texture size (for example 64, so a 256 atlas has 16 cells). Cell padding is 0, because each cell already has its own 2 px padding.
+   - Atlas file: `<asset dir>/textures/<family>_atlas_<N>.png`, N = `style.family_atlas` (default 256). The cell size is the variant texture size (for example 64, so a 256 atlas has 16 cells). Cell padding is 0, because each cell already has its own 2 px padding.
    - Each variant keeps its own cell source (`<variant>_<px>.aseprite`), its merged cell PNG (`<variant>_<px>.png`) and its own `paint.py`. The template also has its own source. Stamp the merged cells into the atlas: `atlas.stamp(cell_tex.a, x0, y0)`. Never resample. The atlas itself has no `.aseprite` source.
    - Record the cell index of each variant in `family.json` (`atlas.cells`). Cell 0 is the bottom-left cell, as in `atlas_rect`. `psx_game.atlas_cell_origin(i, cell, N)` gives its pixel origin in `psx_tex` (y = 0 at the bottom).
    - UVs: `psx_game.to_atlas_cell(obj, i, cell, N)` on each object of the variant (body and child parts). The base mesh keeps its cell-space UVs (fake user). The object gets its own mesh copy with the UVs scaled and moved into the cell. A second run raises an error. The template is not in the atlas.
@@ -41,7 +41,7 @@ The family record is `psx_jobs/families/<family>/family.json`: base object name,
 4. Record the variant in family.json.
 
 ## B. Modular kits (e.g. guns)
-The kit record is `psx_jobs/kits/<kit>/kit.json`: slots, socket transforms, per-slot size envelope, texture strategy, and the variants list.
+The kit record is `<kit core dir>/kit.json` (the kit core is its own asset folder; each component folder references it, pipeline 1.13): slots, socket transforms, per-slot size envelope, texture strategy, and the variants list.
 
 **Conventions (decide on the first build, never change after):**
 - The **core** component (receiver, frame) owns the sockets: `add_socket(core, "barrel", loc, rot)`, giving `SOCKET_barrel`, `SOCKET_stock`, `SOCKET_sight`, `SOCKET_mag` and so on. Socket +Y points away from the core along the attachment direction, +Z up.

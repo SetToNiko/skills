@@ -1,4 +1,10 @@
 # Changelog
+## 1.13.0
+- **Asset folders:** every asset of a pack lives in `<pack>/<class>/<size class>/<asset>/` with `<asset>.blend`, `textures/`, `export/<asset>.glb`, `renders/<asset>.png`, `reference/` and `job/` (plan.json, paint.py, uv.py, scripts/, previews). A family or a kit core is an asset folder too (family.json / kit.json at its top). No shared `textures/`, `export/`, `renders/`, `reference/` or `psx_jobs/` at the pack root any more.
+- New `psx_job.asset_dir()` and `psx_job.asset_paths()` (every standard path of an asset). `import_references(..., asset_dir=)`. `new_pack` makes only the pack folder and records `layout` in pack.json; pack.json asset entries get `dir`.
+- The lead makes the asset folder as soon as the intake gives the class and the size class, and gives it to every specialist. The agents and skills use `<asset dir>/...` paths. Image paths inside a .blend are relative to its folder, so an asset folder can be moved.
+- The test-room pack was migrated (scripts in `test-room/.migration/`).
+
 ## 1.12.0
 - **Vending machines (`PsxVending`, psx/godot/psx/psx_vending.gd):** a PsxProp that reads `psx_vending` (lane grid, can family, dispense point, display light, price cards, LED panel) and `psx_collision_parts` (named boxes: open cavity and tray, removable glass, one box per button) from the glTF extras.
   - Stocks real can props of a family (atlas_offset variants), one brand per lane (`stock_seed`, `lane_brands`, `cans_per_lane`). The cans are children of the machine until they leave a lane.

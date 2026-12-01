@@ -1,4 +1,4 @@
-# psx_job.py — tiny helper so Blender-side code can read/write the shared asset plan (psx_jobs/<asset>/plan.json).
+# psx_job.py — tiny helper so Blender-side code can read/write the shared asset plan (<asset dir>/job/plan.json).
 import json, os
 
 def load(path):
@@ -23,7 +23,10 @@ def mark(path, stage, status="done", note=None):
 
 # --------------------------------------------------------------------------- asset packs (pipeline 1.1)
 # A pack is <root>/<pack>/ with pack.json. root = $PSX_ASSETS_ROOT, else ~/game-assets.
-# The pack root is also the project directory: <asset>.blend, psx_jobs/, textures/, renders/, export/.
+# The pack root holds pack.json and one folder per asset (pipeline 1.13):
+#   <pack>/<class>/<size class>/<asset>/  <asset>.blend, textures/, export/, renders/, reference/, job/
+# job/ holds plan.json, paint.py, uv.py, scripts/ and the 8x previews. A family or a kit core is an asset folder too
+# (family.json / kit.json at its top). asset_paths() gives every path.
 import datetime
 
 def assets_root():
@@ -47,8 +50,7 @@ def new_pack(name, description="", colors=16, light_from="top-left", grime="ligh
     root = root or assets_root(); base = os.path.join(root, name); p = os.path.join(base, "pack.json")
     if os.path.exists(p):
         raise FileExistsError(p)
-    for sub in ("reference", "textures", "renders", "export", "psx_jobs"):
-        os.makedirs(os.path.join(base, sub), exist_ok=True)
+    os.makedirs(base, exist_ok=True)
     spec = {"pack": name, "description": description, "created": datetime.date.today().isoformat(),
             "base_style": "psx",
             "style": {"palette": {}, "palette_lock": False, "colors": colors, "light_from": light_from,
@@ -56,8 +58,34 @@ def new_pack(name, description="", colors=16, light_from="top-left", grime="ligh
                       "texture_step": 8, "texel_tolerance": 0.15, "texture_pot_classes": ["xs", "s"],
                       "family_atlas": 256, "size_classes": {}, "notes": list(notes or [])},
             "export": export or {"engine": None, "format": None, "collision": None, "naming": None},
-            "assets": [], "families": [], "kits": []}
+            "assets": [], "families": [], "kits": [],
+            "layout": {"version": 1, "pattern": "<class>/<size_class>/<asset>/", "folders": list(LAYOUT_FOLDERS)}}
     save(p, spec); return p
+
+LAYOUT_FOLDERS = ("textures", "export", "renders", "reference", "job")
+
+def asset_dir(pack_path, cls, size_class, name, make=False):
+    """<pack>/<class>/<size class>/<asset>/ (absolute). make=True creates it and its sub-folders."""
+    base = os.path.dirname(os.path.abspath(os.path.expanduser(pack_path)))
+    d = os.path.join(base, cls, size_class, name)
+    if make:
+        for sub in LAYOUT_FOLDERS:
+            os.makedirs(os.path.join(d, sub), exist_ok=True)
+        os.makedirs(os.path.join(d, "job", "scripts"), exist_ok=True)
+    return d
+
+def asset_paths(pack_path, cls, size_class, name, texture_name=None, make=False):
+    """Every standard path of an asset (absolute): dir, blend, job, plan, scripts, textures, export (GLB),
+    render, reference, and with texture_name: texture (.png) and source (.aseprite)."""
+    d = asset_dir(pack_path, cls, size_class, name, make)
+    p = {"dir": d, "blend": os.path.join(d, name + ".blend"), "job": os.path.join(d, "job"),
+         "plan": os.path.join(d, "job", "plan.json"), "scripts": os.path.join(d, "job", "scripts"),
+         "textures": os.path.join(d, "textures"), "export": os.path.join(d, "export", name + ".glb"),
+         "render": os.path.join(d, "renders", name + ".png"), "reference": os.path.join(d, "reference")}
+    if texture_name:
+        p["texture"] = os.path.join(d, "textures", texture_name + ".png")
+        p["source"] = os.path.join(d, "textures", texture_name + ".aseprite")
+    return p
 
 def pack(plan):
     """The pack spec of a plan, or {} if the plan has no pack."""
@@ -197,13 +225,14 @@ def density_ok(measured_high, measured_low, target, pack_spec=None):
 
 
 # --------------------------------------------------------------------------- reference images (pipeline 1.6.1)
-def import_references(pack_path, asset, paths):
-    """Copy reference images into <pack>/reference/<asset>/. Returns the new absolute paths in the same order.
+def import_references(pack_path, asset, paths, asset_dir=None):
+    """Copy reference images into <asset dir>/reference/ (pipeline 1.13 layout; pass asset_dir from asset_paths),
+    or into <pack>/reference/<asset>/ for an older pack without asset_dir. Returns the new absolute paths in order.
     The originals stay where they are. A file with the same name and the same content is reused. A file with the
     same name and a different content gets a numbered name (never overwritten)."""
     import shutil, filecmp
     pack_dir = os.path.dirname(os.path.abspath(os.path.expanduser(pack_path)))
-    dst_dir = os.path.join(pack_dir, "reference", asset)
+    dst_dir = os.path.join(asset_dir, "reference") if asset_dir else os.path.join(pack_dir, "reference", asset)
     os.makedirs(dst_dir, exist_ok=True)
     out = []
     for src in paths:

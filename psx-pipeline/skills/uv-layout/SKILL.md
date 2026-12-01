@@ -41,5 +41,5 @@ Same loader as psx-pipeline:blockout. Work in `with Edit(obj) as bm:`. `apply_sc
 - Write the measured values in the plan log.
 - Write the final rects back into `plan["uv"]["rects"]` (`psx_job.save`), then `psx_job.mark(path, "uv", "done")`.
 - Write the UV guide. It becomes the hidden `ref:uvguide` layer of the texture source (psx-pipeline:painted-shadows, Finish). Use object mode. Write it at the texture size and at 8x:
-  `psx_tex.uv_guide(objs, W, H, "<tex dir>/<texture name>_uvguide.png")` and `psx_tex.uv_guide(objs, W, H, "<tex dir>/<texture name>_uvguide_8x.png", scale=8)`.
+  `psx_tex.uv_guide(objs, W, H, "<asset dir>/textures/<texture name>_uvguide.png")` and `psx_tex.uv_guide(objs, W, H, "<asset dir>/textures/<texture name>_uvguide_8x.png", scale=8)`.
   Record both paths in `plan["texture"]["uv_guide"]`.

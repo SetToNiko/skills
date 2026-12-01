@@ -1,11 +1,11 @@
 ---
 name: plan
-description: Plan a PS1/PSX-style 3D asset before building it — real-world size, parts list, tri budget, texture size, UV rect map, texture-first decision, set reuse, palette and light direction — written to psx_jobs/<asset>/plan.json. First step of the PSX pipeline.
+description: Plan a PS1/PSX-style 3D asset before building it — real-world size, parts list, tri budget, texture size, UV rect map, texture-first decision, set reuse, palette and light direction — written to <asset dir>/job/plan.json. First step of the PSX pipeline.
 ---
 
 # PSX asset planning
 
-The output is a **plan file** that every later step reads and updates: `psx_jobs/<asset>/plan.json`, in the project directory, always referenced by absolute path. No Blender work happens in this step, except `get_scene_info` to see what already exists. Full reference: `~/.claude/skills/psx-pipeline/psx/psx-methodology.md`.
+The output is a **plan file** that every later step reads and updates: `<asset dir>/job/plan.json` in the asset folder `<pack>/<class>/<size class>/<asset>/` (`psx_job.asset_paths`), always referenced by absolute path. No Blender work happens in this step, except `get_scene_info` to see what already exists. Full reference: `~/.claude/skills/psx-pipeline/psx/psx-methodology.md`.
 
 ## Inputs
 `plan["setup"]` from **psx-pipeline:setup**: class flags, size tier, family/kit, moving parts, transparent sections, export, and vetted references. Use the references: shape from the 3/4, front and side views, details from close-ups, materials from swatches. Map each reference to the parts and rects it feeds (`parts[].refs`, `paint.bases`). With no references, state the assumed proportions.
@@ -64,9 +64,9 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
 {
   "asset": "radio", "brief": "late-90s wooden tabletop radio", "blend": "/abs/path/scene.blend",
   "size_m": [0.22, 0.07, 0.15], "location": [0, 0, 0.52], "tri_budget": 150,
-  "texture": {"w": 128, "h": 128, "name": "radio_128", "path": "/abs/path/textures/radio_128.png",
-              "source": "/abs/path/textures/radio_128.aseprite", "texture_first": true},
-  "reuse": [{"from": "/abs/path/textures/chest_150.png", "what": "handle pill", "src_px": [20, 110, 36, 116]}],
+  "texture": {"w": 128, "h": 128, "name": "radio_128", "path": "/abs/pack/prop/s/radio/textures/radio_128.png",
+              "source": "/abs/pack/prop/s/radio/textures/radio_128.aseprite", "texture_first": true},
+  "reuse": [{"from": "/abs/pack/prop/m/chest/textures/chest_150.png", "what": "handle pill", "src_px": [20, 110, 36, 116]}],
   "parts": [
     {"name": "Radio", "prim": "box", "dims": [0.22, 0.07, 0.15], "loc": [0, 0, 0.6], "ops": ["recess dial: inset+extrude -0.004"],
      "closure": ["bottom"], "mirror": null, "shading": "flat", "link": "main"},
@@ -77,7 +77,7 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
             "light_from": "top-left", "bases": {"front": "procedural wood"},
             "details": ["1px frame 3px in", "dial w/ 2 rows marks", "speaker 2px lines"],
             "shadows": "base", "grime": "hard_light 0.1 + hard_mix 0.04",
-            "colors": 16, "hand_layer": "/abs/path/textures/radio_128_hand.png"},
+            "colors": 16, "hand_layer": null},
   "pack": "/home/<user>/game-assets/<pack>/pack.json",
   "setup": {"class": "prop", "flags": {"interactive": false, "transparent": false}, "size_class": "s",
             "family": null, "kit": null, "export": {"engine": "godot", "format": "glb", "collision": "box"},

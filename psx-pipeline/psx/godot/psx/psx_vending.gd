@@ -338,6 +338,10 @@ func dispense(row: int, col: int) -> PsxProp:
 ## (between the shelf front and the glass), then lets it go. It falls with physics into the tray, and the sloping
 ## catch tray rolls it out to the lip.
 func _drop_off_shelf(can: PsxProp) -> void:
+	if can.top_level:              # a can in world space: back to machine-local space before the pusher moves it
+		var g := can.global_transform
+		can.top_level = false
+		can.transform = global_transform.affine_inverse() * g
 	var ch = vend.get("chute", {})
 	var y = ch.get("y", [-0.369, -0.29]) if ch is Dictionary else [-0.369, -0.29]
 	var over_z := -(float(y[0]) + float(y[1])) / 2.0          # Blender y of the chute middle -> Godot z
@@ -543,9 +547,8 @@ func break_glass() -> void:
 	for r in lanes.size():
 		for c in (lanes[r] as Array).size():
 			for can in lane_cans(r, c):
-				var gt := (can as Node3D).global_transform
-				(can as Node3D).top_level = true
-				(can as Node3D).global_transform = gt
+				# The cans stay children of the machine (machine-local positions keep working for the pusher);
+				# picking one up unfreezes it, and the machine itself never moves.
 				(can as PsxProp).interactive = true
 	glass_broken.emit()
 
