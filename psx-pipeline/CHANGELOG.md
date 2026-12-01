@@ -1,4 +1,7 @@
 # Changelog
+## 1.10.1
+- Exporter: materials that the plan calls opaque export as OPAQUE. The glTF exporter reads the alpha from the shader nodes: a texture Alpha link (or Alpha < 1) on the Principled BSDF gives MASK or BLEND. The blend mode setting (HASHED, DITHERED) does not decide it and cannot be set to OPAQUE in Blender 4.2+. The exporter removes the Alpha link for the export only and restores it (found on the kubleys label and fluid; the fries had no link and exported OPAQUE).
+
 ## 1.10.0
 - **Closed shapes:** every part is a closed volume (0 boundary and 0 non-manifold edges). The pipeline no longer deletes hidden faces: bottoms, backs, leg tops and undersides stay, so a prop that flips, rolls or opens shows no holes. They are closure faces, with small UV rects at a lower density (`uv.exempt`) and tris counted apart from the class budget (`tris_closure`). Only decal planes and alpha-clip cards in `plan.open_parts` stay open. Glass panes are closed slabs.
 - **Minimum thickness** of sheet-like parts: a whole number of texture pixels at the asset's density, 1 px for xs to m and 2 px for l and xl (`psx_job.min_thickness(size_m, pack, density)`, pack override `style.size_classes.<class>.min_px`). Whole pixels keep the edge strips square. The texture sets the floor, not the lighting: Godot has no real-time shadows, and an EEVEE test with the shadowed main preset showed no light leak down to 2 mm. New `psx_job.open_edges(bm)`.
