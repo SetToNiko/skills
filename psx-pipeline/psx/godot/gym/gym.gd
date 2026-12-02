@@ -240,32 +240,38 @@ func _vending(o: Vector3) -> void:
 # 8: shelving from the gondola kit: a 2-bay island with end caps (one peg bay) and a 2-bay wall unit,
 # stocked with cans and bags (E takes one; aim at one to see its price). A PsxStoreArea around the station
 # (default preset, res://psx/presets/stock_physics.tres) shows how a store area sets how easily the frozen stock
-# wakes: throw a can at the shelves, push a held can into them or walk into them.
+# wakes: throw a can at the shelves, push a held can into them or walk into them. Its layout is left empty, so
+# the shelves use the default res://psx/presets/store_layout.tres (5 facings per bay, 1 family bag, fill 0.5;
+# edit it while the Gym runs and the shelves restock).
 func _shelving(o: Vector3) -> void:
 	if kits.is_empty():
 		PsxKit.label(self, "No shelving kit in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
 		return
 	var a: Dictionary = kits[0]
+	# the runs are centred on the station from the kit's own sizes (bay_width, end caps; 0.60 m bays in 1.19)
+	var asm := PsxGondola.assembly_of(a)
+	var isl := PsxGondola.run_span(asm, 2, 2)
+	var wal := PsxGondola.run_span(asm, 2, 0)
 	# placed before add_child: the frozen stock is kinematic, and moving it after the build would sweep it
 	var island := PsxKit.gondola(a, {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1]), "stock_seed": 11})
-	island.position = o + Vector3(-1.0, 0, -2.6)
+	island.position = o + Vector3(-(isl.x + isl.y) / 2.0, 0, -2.6)
 	add_child(island)
 	var wall := PsxKit.gondola(a, {"bays": 2, "double_sided": false, "stock_seed": 12})
-	wall.position = o + Vector3(-1.0, 0, -5.6)
+	wall.position = o + Vector3((wal.x + wal.y) / 2.0, 0, -5.6)       # turned 180 deg: its run goes to -x
 	wall.rotation_degrees = Vector3(0, 180, 0)
 	add_child(wall)
-	# the store area: a box around both units (its preset empty = the default stock_physics.tres); a thin
-	# outline on the floor shows it
+	# the store area: a box around both units with a 1.2 m aisle each side (its preset empty = the default
+	# stock_physics.tres; its layout empty = the default store_layout.tres); a thin outline on the floor shows it
 	var area := PsxStoreArea.new()
 	area.name = "StoreArea"
-	area.size = Vector3(5.4, 3.0, 5.4)
+	area.size = Vector3(maxf(isl.y - isl.x, wal.y - wal.x) + 2.4, 3.0, 5.4)
 	area.position = o + Vector3(0, 1.5, -4.0)
 	add_child(area)
 	var outline := Color(0.3, 0.75, 0.95)
 	for e in [[Vector3(area.size.x, 0.004, 0.03), Vector3(0, 0, -area.size.z / 2.0)], [Vector3(area.size.x, 0.004, 0.03), Vector3(0, 0, area.size.z / 2.0)],
 			[Vector3(0.03, 0.004, area.size.z), Vector3(-area.size.x / 2.0, 0, 0)], [Vector3(0.03, 0.004, area.size.z), Vector3(area.size.x / 2.0, 0, 0)]]:
 		PsxKit.box(self, e[0], o + Vector3(0, 0.003, -4.0) + e[1], outline, false)
-	PsxKit.label(self, "Shelving kit: island (2 bays, end caps, a peg bay) and a wall unit.\nTake a can with E; aim at one to see its price. PsxKit.gondola(asset, {bays, double_sided, end_caps, peg_bays, ...}).\nStore area (blue outline, PsxStoreArea): the stock stays frozen until a prop, a woken item or you hit it\nfaster than its preset (stock_physics.tres: 0.5 m/s). Throw a can at the shelves or walk into them.",
+	PsxKit.label(self, "Shelving kit: island (2 bays, end caps, a peg bay) and a wall unit.\nTake a can with E; aim at one to see its price. PsxKit.gondola(asset, {bays, double_sided, end_caps, peg_bays, ...}).\nStore area (blue outline, PsxStoreArea): the stock stays frozen until a prop, a woken item or you hit it\nfaster than its preset (stock_physics.tres: 0.5 m/s). Throw a can at the shelves or walk into them.\nFacings and fill: store_layout.tres (PsxStoreLayout; a store area can have its own).",
 		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
 
 

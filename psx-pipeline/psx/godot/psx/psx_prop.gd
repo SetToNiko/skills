@@ -53,7 +53,7 @@ func _ready() -> void:
 func build() -> void:
 	visual = asset_scene.instantiate() as Node3D
 	add_child(visual)
-	mass = prop_mass
+	mass = maxf(prop_mass, 0.01)      # kits (gondola) have mass 0 in the pack: a body needs > 0
 	PsxProp.fix_materials(visual, lighting, filter_override)
 	if not PsxProp.family_meta(visual).is_empty():
 		PsxProp.use_atlas_materials(visual, lighting)

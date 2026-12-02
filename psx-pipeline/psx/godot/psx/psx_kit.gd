@@ -43,7 +43,8 @@ static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> P
 
 
 ## Shelving from a gondola kit asset: config keys are PsxGondola properties (bays, double_sided, end_caps,
-## shelf_heights, peg_bays, stock, stock_depth, stock_seed, interactive, prices, price_default).
+## shelf_heights, peg_bays, stock, stock_depth (0 = the store layout's fill), hook_depth (0 = the layout's fill), stock_seed,
+## interactive, prices, price_default).
 static func gondola(a: Dictionary, config: Dictionary = {}) -> PsxGondola:
 	var g := PsxGondola.new()
 	g.kit_scene = load(String(a["glb"])) as PackedScene

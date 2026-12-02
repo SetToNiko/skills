@@ -69,4 +69,6 @@ An asset can ship extra base-colour textures for the same model in `<asset dir>/
 - Prices show when the player aims at an item, under the key hint: "Talkers  $1.20" (shelf stock, vending buttons). The currency is the project setting `psx/store/currency_symbol` (default "$").
 - Gym station 8 (SHELVING) stands in a `PsxStoreArea` (blue floor outline, default preset).
 - Tests: `tests/stock_test.gd` (wake speeds, cascade, player bump, store area override, vending cans, hover prices, no price labels).
+- Fill (1.19): the gondola kit has 0.60 m bays; shelves hold 7 cans per row; `fill_fraction` 0.5 (default) stocks half the rows that fit (rounded up), spread front to back; leaning family bags packed at the back; each peg row has 2 hooks with 2 bags each, spread along the hook. Station 8 and the Zoo exhibit are placed from the kit's sizes.
+- Store layout (1.19): facings and fill come from `PsxStoreLayout` (`psx/presets/store_layout.tres`: 5 facings per bay level spread evenly, 1 family bag centred, fill 0.5; edit it while the game runs and the shelves restock). A `PsxStoreArea` can set its own `layout` for the gondolas inside it; station 8's area leaves it empty (= the default). Gym island: 205 items (wall unit 54); Zoo exhibit: 104.
 

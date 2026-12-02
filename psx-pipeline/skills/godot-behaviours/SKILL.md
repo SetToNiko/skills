@@ -3,7 +3,7 @@ name: godot-behaviours
 description: Conventions for the Godot side of PSX assets and environments (psx-pipeline) — behaviour scripts on PsxProp, reusable component nodes (PsxFlicker), live presets with pristine/decrepit values (PsxPreset, PsxTuning), the scene deterioration state (PsxSceneState), pack-palette colours, Jolt pitfalls and headless test patterns. Use when writing or changing asset or environment behaviour in the pack's Godot project (psx-pipeline:engine-dev).
 ---
 
-# Godot behaviours (pipeline 1.18)
+# Godot behaviours (pipeline 1.19)
 
 ## Where code lives
 - Template: `$PSX_HOME/godot/` (`psx/` scripts and shaders, `psx/presets/*.tres`, `hub/ zoo/ gym/ museum/ tests/`). `psx-godot.sh sync <pack> --code` copies it into the project; existing preset files are never overwritten (the user tunes them).
@@ -22,7 +22,8 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxFlicker` (Node) | reusable light flicker; child of any Light3D; `glow_meshes` / `glow_materials` in sync |
 | `PsxStock` | shelf stock: `tag(item, price, title)`, waking (`wake`, `bump`, `touching`), `preset_for(pos)`, `money(cents)` |
 | `PsxStockPreset` | how easily stock wakes (single values, no `_decrepit`, not blended); default `stock_physics.tres` |
-| `PsxStoreArea` (Node3D) | a box (`size`) whose `stock_preset` rules the stock inside it |
+| `PsxStoreArea` (Node3D) | a box (`size`) whose `stock_preset` rules the stock inside it and whose `layout` rules the gondolas inside it |
+| `PsxStoreLayout` | facings and fill of the shelves (single values, not blended); default `store_layout.tres` |
 | `PsxPixelText` | pixel-font labels (the vending LED) |
 
 ## Rules
@@ -41,6 +42,23 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 - Defaults 0.5 m/s each (`res://psx/presets/stock_physics.tres`, live). `PsxStoreArea` overrides it for the stock inside its box; membership is decided at wake time (areas can be added or moved after stocking; first containing area wins). **A box for now:** real store areas may need complex shapes (L-shaped aisles, several boxes, polygons), and this node will change then.
 - Non-stock frozen soft bags (zoo exhibits) keep `PsxSoftPreset.knock_speed`.
 
+## Gondola sizes and fill (pipeline 1.19)
+- No fixed kit sizes in code: `PsxGondola` reads `bay_width`, `upright_half`, shelf/base/end cap numbers from the `psx_gondola` extras and the peg hook places from `psx_pegbar_hooks_x` (Gondola_PegBar; fallback: the 4 hooks of the old 1.0 m kit). Layouts place a run before `add_child` with `PsxGondola.assembly_of(asset)` and `run_span(asm, bays, end_caps)` (x range incl. end caps).
+- Facings (store layout, below): min(`layout.facings_of(item)`, `floor((usable_width + 0.009) / pitch)`), each in the middle of an equal share of the usable width (`cell = width / n`). Fit: the packed rows from the front gap to the back panel (end caps: 1.5 cm in front of the nominal back line). Leaning bags: rows like books, step = (bag thickness + 4 mm) / cos(tilt), until the front row's mesh reaches the front gap. Hooks: places at thickness + 6 mm up to 1 cm inside the tip (the peg bar collision depth - 2 cm).
+- Fill (user choice: a shelf packed front to back sets the whole shelf colliding when one item is taken): `layout.fill_fraction` (default 0.5) -> `rows_of(fit, override)` = ceil(fit x fill_fraction), at least 1, at most fit; `stock_depth` / `hook_depth` n > 0 force n. Upright rows and hook bags are spread evenly over the fit places (`spread(i, n, fit)`: first at the front / bar, last at the back / tip); leaning rows stay packed at the back panel (they rest on each other). Measured: 5 can rows -> 3 (8.6 cm gaps), leaning 2 -> 1, hooks 4 -> 2.
+- Peg bays: the level under the peg bar ends where the hook bags hang (`_hook_drop()`), so leaning bags there do not reach into them.
+- A Gym island with the default layout is 205 frozen items (wall unit 54, Zoo exhibit 104), all idle.
+
+## Store layout (pipeline 1.19)
+- `PsxStoreLayout` (`res://psx/presets/store_layout.tres`, `PsxTuning.live`; single values, NOT blended by deterioration): `facings` (5: the most items side by side per shelf in one bay; 5 cans in 0.55 m = 11 cm apart), `facings_by_item` (asset name -> max facings, `{"chip_bag_family": 1}`: one centred), `fill_fraction` (0.5; moved from `PsxGondola`). `PsxGondola` keeps only the exact overrides `stock_depth` / `hook_depth`.
+- Each facing picks its own brand (`stock_seed`); no brand blocks.
+- Which layout: `PsxGondola.layout_at(run_centre())` when the gondola stocks (the run centre: middle of the bays, 0.8 m up): the first `PsxStoreArea` in the group with a `layout` that contains it, else the default; `PsxGondola.layout` keeps it. Areas are looked up by group at build, so add an area before its gondolas; an area added later restocks the stocked gondolas inside it at the end of that frame (`PsxStoreArea._claim` -> `PsxGondola.restock()`: frozen stock removed, woken items stay). Saving the layout file restocks its gondolas (the `changed` signal).
+- Pitfall: `restock()` frees the frozen items; code that holds references to `cans` must re-read them (a test waits a frame after adding a late area).
+
+### Later
+- Fill levels will come from a store's per-item inventory quantities; the inventory-driven filling will read `PsxStoreLayout` (`facings_by_item`, `fill_fraction` are the hooks; for now one layout per store area).
+- An asset editor / per-asset dimension parameters for kits (width, height, hook count, shelf count, spacing) in place of the numbers fixed at export.
+
 ## Prices on hover (pipeline 1.18)
 - No price labels on the shelving or inside the vending machine (the vending LED stays: the aimed button's price).
 - The player's price line under the hint: `PsxProp.price_text()` (stock, also after it is knocked off) and `PsxVending.price_text_at(shape)` (buttons, also with broken glass): `"Talkers  $1.20"`. No price for loose props, cans dispensed into the tray, or cans taken through broken glass (stolen).
@@ -55,10 +73,10 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 - `penetration_slop` default 0.02 m sinks small props visibly; the template sets 0.004.
 - A frozen body's velocity stays at its last value: zero it when you freeze.
 - `get_modified_time` has a 1 s resolution: a test that re-saves a file waits more than 1 s.
-- Gondola shelf collision boxes enclose the front lip (top 1.5 cm above the nominal shelf height); the end-cap back panel sits about 1.5 cm in front of its nominal back line.
+- Gondola shelf collision boxes enclose the front lip (top 1.5 cm above the nominal shelf height); the end-cap back panel sits about 1.5 cm in front of its nominal back line (stock rows keep 1.5 cm, leaning bags 2 cm, from that line).
 
 ## Tests
-- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `presets_test.gd`, `stock_test.gd`.
+- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `presets_test.gd`, `stock_test.gd` (incl. the store layout).
 - Player tests: a `PsxPlayer` walks headless with `Input.action_press("move_forward")`; aim it by setting its position, then `cam.look_at(target)` and `_update_aim()` in the same frame (it falls during a physics frame).
 - Measure against the agreed numbers (angles, distances, timings, counts), test away from the world origin, and check that no unwanted cost runs (idle props, no SoftBody3D).
 - Load each level headless (`res://<level>/<level>.tscn --quit-after 120`) and grep for script errors.

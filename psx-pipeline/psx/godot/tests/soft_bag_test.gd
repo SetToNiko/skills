@@ -2,6 +2,9 @@ extends SceneTree
 ## psx-pipeline 1.16, soft preset "bag": a solid middle with soft seals and corners (shader), held by the top seal.
 ## Checks: held tilt <= 15 deg, the top seal stays at the hand, the dent springs back, a held bag stops at a wall,
 ## shelf stock never overlaps the shelving (fit or lean), and no SoftBody3D runs anywhere.
+## 1.19 (0.60 m bays, fill): leaning family bags stand in rows like books (no stock item overlaps another, the
+## front row stays behind the shelf front), each peg row has the kit's 2 hooks, each hook holds
+## ceil(fit * layout.fill_fraction) bags (the spread and the row counts: stock_test.gd).
 ## Run: godot --headless --path <project> -s res://tests/soft_bag_test.gd
 
 var fails := 0
@@ -73,13 +76,26 @@ func _run() -> void:
 		for f in 3: await physics_frame
 	# shelving: fit or lean per level, nothing overlaps the shelves, the resting bags are idle
 	var gon := PsxKit.gondola(PsxKit.asset("gondola_kit"), {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1]), "stock_seed": 11})
+	gon.position = Vector3(12, 0, -8)          # away from the world origin; before add_child (kinematic stock)
 	root.add_child(gon)
 	if gon.cans.is_empty():
 		gon.build()
 	for f in 10: await physics_frame
 	var space := root.get_world_3d().direct_space_state
-	var bags := 0; var leaning := 0; var overlaps := 0; var busy := 0
+	var bags := 0; var leaning := 0; var overlaps := 0; var busy := 0; var stock_hits := 0
 	for c in gon.cans:
+		# stocked items against each other (shrunk by 4 mm, like the shelving check)
+		for sh in (c as Node).get_children():
+			if sh is CollisionShape3D:
+				var q2 := PhysicsShapeQueryParameters3D.new()
+				q2.shape = (sh as CollisionShape3D).shape
+				q2.transform = (sh as CollisionShape3D).global_transform
+				q2.margin = -0.004
+				for hit in space.intersect_shape(q2, 8):
+					if hit["collider"] is PsxProp and hit["collider"] != c:
+						stock_hits += 1
+						if stock_hits <= 4:
+							print("  stock overlap: %s at %s with %s at %s" % [(c as Node).name, (c as Node3D).global_position.snapped(Vector3.ONE * 0.001), (hit["collider"] as Node).name, (hit["collider"] as Node3D).global_position.snapped(Vector3.ONE * 0.001)])
 		if c is PsxSoftBag:
 			bags += 1
 			if (c as Node3D).global_basis.y.angle_to(Vector3.UP) > deg_to_rad(1.0):
@@ -119,6 +135,47 @@ func _run() -> void:
 	var a27 := PsxGondola._lean_angle(fam, 0.27); var a20 := PsxGondola._lean_angle(fam, 0.20)
 	_check(not fam.is_empty() and a27 > 0.0 and a27 <= PsxGondola.LEAN_MAX and a20 < 0.0, "lean rule: 27 cm gap -> %.0f deg, 20 cm gap -> no lean" % rad_to_deg(a27))
 	_check(overlaps == 0, "gondola: %d stocked items overlap the shelving" % overlaps)
+	_check(stock_hits == 0, "gondola: %d stocked item pairs overlap each other" % (stock_hits / 2))
+	# leaning rows (books): per column (side, x, level) the number of rows; the front row's mesh stays behind
+	# the shelf front (2 cm for the lip); bay shelves only (the end caps face along x)
+	var bay_w := float(gon._a("bay_width", 1.0))
+	var shelf_front := -(float(gon._a("shelf_back_y", -0.04)) - float(gon._a("shelf_depth", 0.40)))
+	var cols := {}; var past_front := 0
+	for c in gon.cans:
+		var n3 := c as Node3D
+		if not (c is PsxSoftBag) or n3.global_basis.y.angle_to(Vector3.UP) < deg_to_rad(1.0):
+			continue
+		var lp := gon.to_local(n3.global_position)
+		if lp.x < 0.0 or lp.x > gon.bays * bay_w:
+			continue
+		var key := "%d|%.2f|%.2f" % [signi(int(signf(lp.z))), lp.x, lp.y]
+		cols[key] = int(cols.get(key, 0)) + 1
+		var mi := (c as PsxSoftBag)._mi
+		for v in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			if absf(gon.to_local(mi.global_transform * v).z) > shelf_front - 0.02:
+				past_front += 1
+				break
+	var max_rows := 0
+	for k in cols:
+		max_rows = maxi(max_rows, int(cols[k]))
+	_check(cols.is_empty() or (max_rows >= 1 and past_front == 0), "leaning rows: %d columns, up to %d rows deep, %d bags past the shelf front" % [cols.size(), max_rows, past_front])
+	# peg hooks: 2 hooks per peg row (the kit's psx_pegbar_hooks_x), each with ceil(fit * layout.fill_fraction) bags
+	var hooks := {}
+	for c in gon.cans:
+		if (c as Node).has_meta("psx_on_hook"):
+			var lp := gon.to_local((c as Node3D).global_position)
+			var key := "%d|%.2f" % [signi(int(signf(lp.z))), lp.x]
+			hooks[key] = int(hooks.get(key, 0)) + 1
+	var small := gon._size_of(PsxKit.asset(gon.hook_stock))
+	var t := maxf(small.y, PsxGondola._thickness(gon._verts[gon.hook_stock]))
+	var fit := int(floor((gon.hook_length() - 0.01 - (t / 2.0 + 0.005)) / (t + PsxGondola.HOOK_GAP))) + 1
+	var want := gon.rows_of(fit, 0)
+	var full := hooks.values().all(func(n): return int(n) == want)
+	var sides := {}
+	for k in hooks:
+		sides[String(k).split("|")[0]] = int(sides.get(String(k).split("|")[0], 0)) + 1
+	_check(hooks.size() == 4 and sides.values().all(func(n): return int(n) == 2) and full and want >= 2,
+		"peg hooks: %d hooks (2 sides x %s), %s bags each (want %d of %d that fit: %.3f m hook, %.3f m bags)" % [hooks.size(), str(sides.values()), str(hooks.values()), want, fit, gon.hook_length(), t])
 	_check(busy == 0, "gondola: %d resting bags run physics_process" % busy)
 	_check(root.find_children("*", "SoftBody3D", true, false).is_empty(), "no SoftBody3D in the scene")
 	print("SOFT BAG TEST: %s" % ("PASS" if fails == 0 else "FAIL (%d)" % fails))

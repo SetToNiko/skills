@@ -9,6 +9,23 @@ extends Node3D
 ## _price_of(brand) and its brand title) and stays frozen at no cost until a hit wakes it (PsxStockPreset,
 ## PsxStoreArea). There are no price labels on the strips: the player sees "<brand>  <price>" when aiming at an
 ## item (PsxProp.price_text).
+## Sizes come from the kit (psx-pipeline 1.19): bay_width (psx_gondola.assembly; the kit of 1.19 has 0.60 m bays)
+## sets the run, the usable shelf width (bay - 2 * upright_half - 1 cm) and the end cap places; the peg hooks
+## stand at psx_pegbar_hooks_x (Gondola_PegBar extras, metres from the bay centre; old kits without it: 4 hooks).
+## Layout and fill (psx-pipeline 1.19): a PsxStoreLayout says how many facings stand side by side and how full
+## each is: the `layout` of the PsxStoreArea that contains the run centre (run_centre) when the gondola stocks,
+## else res://psx/presets/store_layout.tres (live: saving it restocks the gondolas that use it). Facings: at
+## most layout.facings_of(item) (default 5; chip_bag_family 1), fewer if the item is too wide, each in the
+## middle of an equal share of the usable width (5 cans: 11 cm apart; 1 item: centred); each facing picks its
+## own brand (stock_seed). Rows: ceil(fit * layout.fill_fraction), at least 1 (default 0.5: a 5-row can shelf
+## holds 3 rows). Upright rows are spread evenly over the full depth (the front row at the front gap, the last
+## row where a full fill ends at the back panel), so a grabbed item does not set the whole shelf colliding.
+## Leaning family bags stay packed in rows like books (the back row against the back panel, each row in front
+## leaning on the one behind). Peg hooks: ceil(fit * fill_fraction) bags spread along the hook (the first near
+## the bar, the last near the tip). stock_depth / hook_depth n > 0 force n (at most fit).
+## Later (agreed, not built yet): the layout is the hook for a store's per-item inventory quantities; kits will
+## get an asset editor / per-asset dimension parameters (width, height, hook count, shelf count, spacing) in
+## place of the fixed numbers of the export.
 ##   var island := PsxKit.gondola(PsxKit.asset("gondola_kit"), {"bays": 2, "double_sided": true, "end_caps": 2})
 
 @export var kit_scene: PackedScene
@@ -24,16 +41,18 @@ extends Node3D
 @export var peg_above: float = 1.0
 @export_group("Stock")
 @export var stock: bool = true
-## Cans deep behind each front facing (1 = only the front row).
-@export_range(1, 6) var stock_depth: int = 1
+## Rows deep behind each front facing: 0 = the layout's fill_fraction of the rows that fit (default), n = exactly n rows (at
+## most the rows that fit), spread front to back. Leaning bags: rows of leaning bags (packed).
+@export_range(0, 12) var stock_depth: int = 0
 @export var stock_seed: int = 1
 ## What the shelves and decks hold: manifest asset names; each shelf level picks one of them (empty: the kit's
 ## stock family, plus chip_bag_family when the pack has it).
 @export var shelf_stock: PackedStringArray = PackedStringArray()
 ## What hangs on the peg hooks (a soft bag with a hang hole); empty = none.
 @export var hook_stock: String = "chip_bag_small"
-## Bags on each peg hook, one behind the other.
-@export_range(1, 6) var hook_depth: int = 3
+## Bags on each peg hook, one behind the other: 0 = the layout's fill_fraction of the bags that fit (default), n = exactly n
+## (at most the bags that fit), spread along the hook.
+@export_range(0, 12) var hook_depth: int = 0
 ## The player can take the cans (E). False for zoo exhibits.
 @export var interactive: bool = true
 @export_group("Prices")
@@ -48,6 +67,18 @@ var body: StaticBody3D
 var cans: Array[PsxProp] = []
 var can_asset: Dictionary = {}
 var _src: Node3D
+## The PsxStoreLayout this gondola stocked with (layout_at(run_centre()) at stock time).
+var layout: PsxStoreLayout
+## True once the shelves are stocked (restock() rebuilds the stock).
+var stocked := false
+
+const GROUP := "psx_gondolas"
+const DEFAULT_LAYOUT := "res://psx/presets/store_layout.tres"
+static var _fallback_layout: PsxStoreLayout
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
 
 
 func _ready() -> void:
@@ -78,6 +109,73 @@ func build() -> void:
 	_assemble()
 	if stock:
 		_stock()
+		stocked = true
+
+
+## The layout at a world position: the first PsxStoreArea with a layout that contains it, else the default
+## store_layout.tres (shared, live).
+static func layout_at(world_pos: Vector3) -> PsxStoreLayout:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		for n in tree.get_nodes_in_group(PsxStoreArea.GROUP):
+			var a := n as PsxStoreArea
+			if a != null and a.layout != null and a.is_inside_tree() and a.contains(world_pos):
+				return a.layout
+	var p := PsxTuning.live(DEFAULT_LAYOUT) as PsxStoreLayout
+	if p != null:
+		return p
+	if _fallback_layout == null:
+		_fallback_layout = PsxStoreLayout.new()
+	return _fallback_layout
+
+
+## The point that decides the store area of this run: the middle of the bays, 0.8 m up (world).
+func run_centre() -> Vector3:
+	var local := PsxGondola.b2g(bays * float(_a("bay_width", 1.0)) / 2.0, 0, 0.8)
+	return global_transform * local if is_inside_tree() else transform * local
+
+
+## Take the stock still on the shelves away (woken items stay where they are) and stock again with the layout
+## at the run centre now. Called when a store area arrives later or the layout file is saved.
+func restock() -> void:
+	if not stocked:
+		return
+	for c in cans:
+		if is_instance_valid(c) and PsxStock.is_frozen_stock(c):
+			remove_child(c)
+			c.queue_free()
+	cans.clear()
+	_stock()
+
+
+func _on_layout_changed() -> void:
+	if is_inside_tree():
+		restock()
+
+
+## The assembly numbers (psx_gondola.assembly) of a kit asset, read without building: layouts use them to place
+## a run before add_child (the frozen stock is kinematic).
+static func assembly_of(a: Dictionary) -> Dictionary:
+	var ps := load(String(a.get("glb", ""))) as PackedScene
+	if ps == null:
+		return {}
+	var src := ps.instantiate()
+	var k = PsxVending.extras_key(src, "psx_gondola")
+	src.free()
+	if not k is Dictionary:
+		return {}
+	var asm = (k as Dictionary).get("assembly", k)
+	return asm if asm is Dictionary else {}
+
+
+## The x range (Godot, the run's local frame) of a run of bays: the outer uprights, and the end caps' bases.
+static func run_span(asm: Dictionary, n_bays: int, n_end_caps: int) -> Vector2:
+	var half := float(asm.get("upright_half", 0.02))
+	var ec = asm.get("endcap", {})
+	var ec_depth := float(ec.get("base_depth", 0.34)) if ec is Dictionary else 0.34
+	var lo := -half - (ec_depth if n_end_caps >= 1 else 0.0)
+	var hi := n_bays * float(asm.get("bay_width", 1.0)) + half + (ec_depth if n_end_caps >= 2 else 0.0)
+	return Vector2(lo, hi)
 
 
 func _a(key: String, default):
@@ -152,12 +250,18 @@ func _assemble() -> void:
 		_place("Gondola_EndCap", bays * bay + half, 0, 0, 90.0)
 
 
+## The shelf width that stock may use in one bay: between the uprights, 5 mm clear of each.
+func usable_width() -> float:
+	return float(_a("bay_width", 1.0)) - 2.0 * float(_a("upright_half", 0.02)) - 0.01
+
+
 ## The places where cans stand: [Transform3D of the row origin (Blender terms turned into Godot), width, depth, front gap].
 func _surfaces() -> Array:
 	var out: Array = []
 	var bay := float(_a("bay_width", 1.0))
 	var back_y := float(_a("shelf_back_y", -0.04)); var depth := float(_a("shelf_depth", 0.40))
 	var base_top := float(_a("base_top", 0.15)); var base_depth := float(_a("base_depth", 0.48))
+	var usable := usable_width()
 	var sides: Array = [0.0, 180.0] if double_sided else [0.0]
 	for b in bays:
 		var x := (b + 0.5) * bay
@@ -167,11 +271,18 @@ func _surfaces() -> Array:
 			# back panel (Blender y)
 			var levels: Array = [base_top]
 			levels.append_array(Array(heights()))
-			out.append([x, t, base_top, -base_depth, bay - 0.08, false, _clear(base_top, levels), back_y])
+			if b in peg_bays:
+				# the level under the peg bar ends where the hanging bags end (the lowest bag of a hook)
+				levels = levels.filter(func(h): return float(h) <= peg_above)
+				for h in heights():
+					if h > peg_above:
+						levels.append(h - _hook_drop() + float(_a("shelf_thickness", 0.03)))
+						break
+			out.append([x, t, base_top, -base_depth, usable, false, _clear(base_top, levels), back_y])
 			for h in heights():
 				if b in peg_bays and h > peg_above:
 					continue
-				out.append([x, t, h, back_y - depth, bay - 0.08, false, _clear(h, levels), back_y])
+				out.append([x, t, h, back_y - depth, usable, false, _clear(h, levels), back_y])
 	var ec = _a("endcap", {})
 	if ec is Dictionary and not ec.is_empty():
 		var half := float(_a("upright_half", 0.02))
@@ -220,6 +331,10 @@ func _stock() -> void:
 		push_warning("PsxGondola: no stock asset in the manifest")
 		return
 	can_asset = pool[0]
+	if layout != null and layout.changed.is_connected(_on_layout_changed):
+		layout.changed.disconnect(_on_layout_changed)
+	layout = PsxGondola.layout_at(run_centre())
+	layout.changed.connect(_on_layout_changed, CONNECT_DEFERRED)
 	var gap := float(st.get("can_front_gap", 0.03))
 	var rng := RandomNumberGenerator.new(); rng.seed = stock_seed
 	for s in _surfaces():
@@ -252,36 +367,77 @@ func _stock() -> void:
 			a = fit[rng.randi() % fit.size()]
 			sz = _size_of(a)
 		var names := PsxKit.variant_names(a)
+		# the facings: at most the layout's facings of this item, at most as many as fit side by side (a can's
+		# size.x already holds its 9 mm gap, other items keep 12 mm), each in the middle of an equal share of
+		# the width (5 cans in 0.55 m: 11 cm apart; one item: centred)
 		var pitch := sz.x + (0.0 if sz.x < 0.1 else 0.012)
-		var group := 3 if sz.x < 0.1 else 1
-		var count := int(floor(width / pitch))
-		var start := -(count - 1) * pitch / 2.0
-		var brand := ""
+		var count := mini(layout.facings_of(String(a.get("name", ""))), int(floor((width + 0.009) / pitch)))
+		if count <= 0:
+			continue
+		var cell := width / float(count)
+		var start := -width / 2.0 + cell / 2.0
 		for f in count:
-			if f % group == 0:
-				brand = String(names[rng.randi() % names.size()]) if not names.is_empty() else ""
+			# each facing its own brand (seeded)
+			var brand := String(names[rng.randi() % names.size()]) if not names.is_empty() else ""
 			if tilt > 0.0:
-				# leaning back: the top rests against the back panel; lifted so the lowest point sits on the shelf
-				var span := _tilted_span(_verts[String(a.get("name", ""))], tilt)
-				var it := _item(a, brand)
+				# leaning back: the back row's top rests against the back panel; lifted so the lowest point
+				# sits on the shelf. The rows in front lean on the row behind (like books): same tilt, moved
+				# forward by the bag's thickness across its face, until the front row reaches the front gap.
+				var vs: PackedVector3Array = _verts[String(a.get("name", ""))]
+				var span := _tilted_span(vs, tilt)
+				var reach := _tilted_front(vs, tilt)
+				var step := (maxf(_thickness(vs), sz.y) + LEAN_GAP) / cos(tilt)
 				# the end cap's back panel collision sits ~1.5 cm in front of its nominal back line
 				var oy := back - (0.02 if bool(s[5]) else 0.005) - span.z
-				it.transform = xf * Transform3D(Basis(Vector3.RIGHT, -tilt), PsxGondola.b2g(start + f * pitch, oy, top + 0.002 - span.y))
-				cans.append(it)
+				var fit := 0
+				while fit < MAX_ROWS and oy - fit * step - reach >= front + gap:
+					fit += 1
+				for r in rows_of(fit, stock_depth):
+					var it := _item(a, brand)
+					it.transform = xf * Transform3D(Basis(Vector3.RIGHT, -tilt), PsxGondola.b2g(start + f * cell, oy - r * step, top + 0.002 - span.y))
+					cans.append(it)
 				continue
-			for d in stock_depth:
+			# upright rows from the front gap to the back panel (stock_depth 0) or at most stock_depth rows; the
+			# end cap's back panel collision sits ~1.5 cm in front of its nominal back line
+			var back_in := back - (0.015 if bool(s[5]) else 0.0)
+			# the rows that fit packed at ROW_GAP; the stocked rows are spread from the first to the last of them
+			var y0 := front + gap + sz.y / 2.0
+			var fit := 0
+			while fit < MAX_ROWS and y0 + fit * (sz.y + ROW_GAP) + sz.y / 2.0 <= back_in:
+				fit += 1
+			var n := rows_of(fit, stock_depth)
+			for d in n:
+				var y := y0 + spread(d, n, fit) * (sz.y + ROW_GAP)
 				var it := _item(a, brand)
-				var y := front + gap + sz.y / 2.0 + d * (sz.y + 0.01)
-				if y + sz.y / 2.0 > back:
-					it.queue_free()
-					break
-				it.transform = xf * Transform3D(Basis(), PsxGondola.b2g(start + f * pitch, y, top + 0.001))
+				it.transform = xf * Transform3D(Basis(), PsxGondola.b2g(start + f * cell, y, top + 0.001))
 				cans.append(it)
 	_stock_hooks()
 
 
+## How many of `fit` rows (or hook places) are stocked: override n > 0 = n, else ceil(fit * layout.fill_fraction);
+## at least 1 and at most fit (0 when nothing fits).
+func rows_of(fit: int, override: int) -> int:
+	if fit <= 0:
+		return 0
+	var ff := (layout if layout != null else PsxGondola.layout_at(run_centre())).f("fill_fraction")
+	var n := override if override > 0 else int(ceil(fit * ff - 0.0001))
+	return clampi(n, 1, fit)
+
+
+## Place (in packed-row units, 0 = front) of stocked row i of n spread evenly over fit packed places: the first
+## at 0, the last at fit - 1.
+static func spread(i: int, n: int, fit: int) -> float:
+	return 0.0 if n <= 1 else float(i) * float(fit - 1) / float(n - 1)
+
+
 ## Gap kept between a stocked item and the level above.
 const CLEARANCE := 0.02
+## Gap between upright rows, between leaning rows (across the bag's face) and between bags on a hook.
+const ROW_GAP := 0.01
+const LEAN_GAP := 0.004
+const HOOK_GAP := 0.006
+## Safety limit for the fill loops.
+const MAX_ROWS := 32
 ## The most a tall bag leans back to fit under the level above (user choice: 45 deg, so family bags fit the
 ## 27 cm gaps of the gondola kit at about 41 deg).
 const LEAN_MAX := deg_to_rad(45.0)
@@ -307,8 +463,26 @@ static func _tilted_span(verts: PackedVector3Array, t: float) -> Vector3:
 	return Vector3(hi - lo, lo, back)
 
 
+## Tilted by t (top toward -z): the furthest forward (+z) extent of the mesh.
+static func _tilted_front(verts: PackedVector3Array, t: float) -> float:
+	var b := Basis(Vector3.RIGHT, -t)
+	var fwd := -INF
+	for v in verts:
+		fwd = maxf(fwd, (b * v).z)
+	return fwd
+
+
+## The mesh thickness front to back (z extent, untilted).
+static func _thickness(verts: PackedVector3Array) -> float:
+	var lo := INF; var hi := -INF
+	for v in verts:
+		lo = minf(lo, v.z); hi = maxf(hi, v.z)
+	return hi - lo if hi >= lo else 0.0
+
+
 var _sizes: Dictionary = {}
 var _verts: Dictionary = {}
+var _hang: Dictionary = {}
 func _size_of(a: Dictionary) -> Vector3:
 	var key := String(a.get("name", ""))
 	if not _sizes.has(key):
@@ -322,6 +496,8 @@ func _size_of(a: Dictionary) -> Vector3:
 			for v in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 				vs.append(xf * v)
 		_verts[key] = vs
+		var sp = PsxVending.extras_key(probe.visual, "psx_soft")
+		_hang[key] = sp.get("hang_point", [0, 0, 0.18]) if sp is Dictionary else [0, 0, 0.18]
 		remove_child(probe)
 		probe.free()
 	return _sizes[key]
@@ -345,7 +521,44 @@ static func _item_size(p: PsxProp) -> Vector3:
 	return Vector3(float(size[0]), float(size[1]), float(size[2])) if (size as Array).size() > 2 else Vector3(0.075, 0.066, 0.114)
 
 
-## Small bags on the peg hooks: hook_depth bags along each rising hook, hung by their hang point.
+## The peg hook places (Blender x, metres from the bay centre): psx_pegbar_hooks_x of the Gondola_PegBar
+## extras; a kit without it: the 4 hooks of the 1.0 m kit.
+func hooks_x() -> Array:
+	var hx = PsxVending.extras_key(parts.get("Gondola_PegBar"), "psx_pegbar_hooks_x")
+	if hx is Array and not (hx as Array).is_empty():
+		return (hx as Array).map(func(v): return float(v))
+	return [-0.36, -0.12, 0.12, 0.36]
+
+
+## The usable hook length (metres out along the hook from the first bag place): the peg bar's collision depth
+## (the hooks' tips) less the bar offset.
+func hook_length() -> float:
+	var info := PsxProp.collision_meta(parts.get("Gondola_PegBar")) if parts.get("Gondola_PegBar") != null else {}
+	return (float(info["size"][1]) if not info.is_empty() else 0.26) - 0.02
+
+
+## How far the hook bags hang below the peg bar's height (metres; 0 without hook stock): the lowest point of
+## the first bag on a hook (closest to the bar, so lowest on the rising hook). Shelf stock under the bar stays
+## below it.
+func _hook_drop() -> float:
+	var a := PsxKit.asset(hook_stock) if hook_stock != "" else {}
+	if a.is_empty() or peg_bays.is_empty():
+		return 0.0
+	var key := String(a.get("name", ""))
+	var thick := _size_of(a).y
+	var lo := INF
+	for v in _verts.get(key, PackedVector3Array()):
+		lo = minf(lo, v.y)
+	if lo == INF:
+		return 0.0
+	thick = maxf(thick, _thickness(_verts[key]))
+	var first := thick / 2.0 + 0.005
+	var hang: Array = _hang.get(key, [0, 0, 0.18])
+	return float(hang[2]) - 0.03 - first * tan(deg_to_rad(15.0)) - lo
+
+
+## Small bags on the peg hooks: along each rising hook, hung by their hang point; of the places at thickness +
+## HOOK_GAP from the bar to 1 cm inside the tip, rows_of(places, hook_depth) bags spread from the first to the last.
 func _stock_hooks() -> void:
 	var a := PsxKit.asset(hook_stock) if hook_stock != "" else {}
 	if a.is_empty() or peg_bays.is_empty():
@@ -362,18 +575,28 @@ func _stock_hooks() -> void:
 		return
 	var sides: Array = [0.0, 180.0] if double_sided else [0.0]
 	var rise := tan(deg_to_rad(15.0))
+	var thick := _size_of(a).y
+	if _verts.has(String(a.get("name", ""))):
+		thick = maxf(thick, _thickness(_verts[String(a.get("name", ""))]))
+	var first := thick / 2.0 + 0.005     # the first bag's back just clear of the bar
+	var step := thick + HOOK_GAP
+	var tip := hook_length() - 0.01      # the last bag's hang hole stays 1 cm inside the tip
 	for b in peg_bays:
 		if b < 0 or b >= bays:
 			continue
 		for t in sides:
 			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(t))), PsxGondola.b2g((b + 0.5) * bay, 0, 0))
-			for hx in [-0.36, -0.12, 0.12, 0.36]:
+			for hx in hooks_x():
 				var brand := String(names[rng.randi() % names.size()]) if not names.is_empty() else ""
-				for k in hook_depth:
+				var fit := 0
+				while fit < MAX_ROWS and first + fit * step <= tip:
+					fit += 1
+				var n := rows_of(fit, hook_depth)
+				for k in n:
+					var along := first + spread(k, n, fit) * step     # metres out along the hook
 					var bag := _item(a, brand)
 					var hp = PsxVending.extras_key(bag.visual, "psx_soft")
 					var hang = hp.get("hang_point", [0, 0, 0.18]) if hp is Dictionary else [0, 0, 0.18]
-					var along := 0.06 + k * 0.055                     # metres out along the hook
 					var hook := Vector3(hx, -0.03 - along, peg_h + 0.03 + along * rise)
 					bag.transform = xf * Transform3D(Basis(), PsxGondola.b2g(hook.x - float(hang[0]), hook.y - float(hang[1]), hook.z - float(hang[2])))
 					bag.set_meta("psx_on_hook", true)     # hangs through the hook (inside the hooks' collision box)
