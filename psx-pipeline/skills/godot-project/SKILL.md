@@ -64,3 +64,9 @@ An asset can ship extra base-colour textures for the same model in `<asset dir>/
 - **PsxFlicker** (reusable, `PsxFlickerPreset`, default `vending_light.tres`): a child of any Light3D; waver (speed, intensity, tone) plus fluorescent bursts (how often, length, rate, depth, tone), a tint (per light: `tint_override`), optional `glow_meshes` / `glow_materials` flickering in sync, a seed per light. PsxVending adds one (light + display glow; the LED stays steady; `flicker_on`, `flicker`, `flicker_seed`).
 - Tests: `tests/presets_test.gd` (load, blend, live reload, flicker limits, bursts, palette, vending wiring).
 
+## Shelf stock and prices (pipeline 1.18)
+- Shelf and hook stock stays frozen until a prop, a woken item or the player hits it faster than its `PsxStockPreset` (default `stock_physics.tres`, 0.5 m/s each; a `PsxStoreArea` box sets its own preset for the stock inside). Woken items stay ordinary rigid bodies. Vending lane cans never wake.
+- Prices show when the player aims at an item, under the key hint: "Talkers  $1.20" (shelf stock, vending buttons). The currency is the project setting `psx/store/currency_symbol` (default "$").
+- Gym station 8 (SHELVING) stands in a `PsxStoreArea` (blue floor outline, default preset).
+- Tests: `tests/stock_test.gd` (wake speeds, cascade, player bump, store area override, vending cans, hover prices, no price labels).
+

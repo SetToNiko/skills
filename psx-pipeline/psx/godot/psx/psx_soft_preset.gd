@@ -54,6 +54,7 @@ extends PsxPreset
 ## How much a resting bag wobbles when you brush past (1 = default).
 @export_range(0.0, 5.0, 0.05) var brush_strength: float = 1.0
 @export_range(0.0, 5.0, 0.05) var brush_strength_decrepit: float = 1.3
-## A prop hitting a resting (frozen) bag faster than this (m/s) knocks it loose.
+## A prop hitting a resting (frozen) bag faster than this (m/s) knocks it loose. Only bags that are not shelf or
+## hook stock: stock wakes by PsxStockPreset (stock_physics.tres or its PsxStoreArea).
 @export_range(0.1, 10.0, 0.1) var knock_speed: float = 2.0
 @export_range(0.1, 10.0, 0.1) var knock_speed_decrepit: float = 1.5

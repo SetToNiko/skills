@@ -16,7 +16,7 @@ A soft prop is **not** a physics soft body. Jolt `SoftBody3D` was tried and drop
 - **Impact dent:** up to 15 % along the hit direction, scaled by the impact speed (full at 6 m/s), springing back in about 0.25 s. Picking up does not dent.
 - **Held:** by the top seal (`hang_point`), hanging below the hand, almost stiff: it tilts at most 15° behind the hand's movement and faces the camera.
 - **Pushed into a prop:** it pushes light props and stops at heavy or fixed ones. The player drops any held prop that is stuck more than 0.5 m from the hand after it reached the hand.
-- **Resting** (frozen on a shelf or hook): no cost (the physics process is off). The player brushing past makes the seals wobble; a prop hitting it faster than 2 m/s knocks it loose.
+- **Resting** (frozen on a shelf or hook): no cost (the physics process is off). The player brushing past makes the seals wobble. Shelf and hook stock wakes by the stock rules (`PsxStockPreset`, 0.5 m/s by default; psx-pipeline:godot-behaviours); another frozen bag is knocked loose by a prop faster than `knock_speed` (2 m/s).
 - **Shelving:** each gondola level is randomly "fit" (only items that stand upright with 2 cm of clearance) or "lean" (a tall bag tilted back, at most 45°, its top against the back panel, using the mesh to find the angle). A level where nothing leans enough falls back to "fit". Small bags hang on the peg hooks by their hang hole.
 
 ## Other soft types: NOT decided

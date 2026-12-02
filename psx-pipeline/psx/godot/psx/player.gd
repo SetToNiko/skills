@@ -9,7 +9,10 @@ extends CharacterBody3D
 ## Props heavier than CARRY_MAX cannot be picked up: walk into them to push them.
 ## Vending machines (PsxVending): aim at a button and press Q to buy, B breaks the glass.
 ## A dot marks the centre of the screen. It turns yellow, and the aimed object gets a yellow border,
-## when you can use the object. A hint under the dot shows the keys.
+## when you can use the object. A hint under the dot shows the keys, and a price line under it shows
+## "<brand>  <price>" for priced items: shelf stock (PsxProp.price_text) and vending buttons (price_text_at).
+## Stock (psx-pipeline 1.18, PsxStock): walking into frozen shelf stock (bump) or pushing a held prop into it
+## (touching) wakes it when fast enough (PsxStockPreset).
 
 const HEIGHT := 1.75
 const EYE := 1.6
@@ -41,6 +44,7 @@ var fly := false
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var dot: ColorRect
 var hint: Label
+var price_label: Label          ## the price of the aimed item ("Talkers  $1.20"), under the hint
 
 
 func _ready() -> void:
@@ -98,6 +102,10 @@ func _cursor() -> void:
 	hint.size = Vector2(900, 34)
 	hint.position = Vector2(-450, 18)
 	root.add_child(hint)
+	price_label = hint.duplicate() as Label
+	price_label.add_theme_color_override("font_color", Color(0.95, 0.93, 0.85))
+	price_label.position = Vector2(-450, 18 + 34)
+	root.add_child(price_label)
 	add_child(cl)
 
 
@@ -141,6 +149,12 @@ func _update_aim() -> void:
 			keys.append("shift+wheel turn")
 	dot.color = DOT_ACTIVE if subject != null else DOT_IDLE
 	hint.text = "  ·  ".join(keys)
+	var price := ""
+	if held == null and hovered is PsxVending:
+		price = (hovered as PsxVending).price_text_at(ray.get_collider_shape())
+	elif held == null and hovered is PsxProp:
+		price = (hovered as PsxProp).price_text()
+	price_label.text = price
 
 
 ## Yellow border: an overlay copy of each mesh, scaled from its centre (psx/outline.gdshader).
@@ -289,7 +303,13 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= gravity * delta
 		elif Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP
+	var want := velocity
 	move_and_slide()
+	# walking into the shelving or its frozen stock fast enough wakes the stock (PsxStock, wake_speed_player)
+	var normals: Array[Vector3] = []
+	for i in get_slide_collision_count():
+		normals.append(get_slide_collision(i).get_normal())
+	PsxStock.bump(get_world_3d().direct_space_state, global_position, 0.3, HEIGHT, want, normals, [get_rid()])
 	_push(delta)
 	if held != null:
 		if not is_instance_valid(held):
@@ -309,6 +329,8 @@ func _physics_process(delta: float) -> void:
 				_drop()
 			else:
 				held.linear_velocity = ((target - held.global_position) * 15.0).limit_length(6.0)
+				# pushing the held prop into frozen shelf stock fast enough wakes it (wake_speed_prop)
+				PsxStock.touching(held, held.linear_velocity)
 	_brush_soft()
 	_update_aim()
 

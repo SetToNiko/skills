@@ -8,6 +8,9 @@ extends PsxProp
 ## Every lane holds real PsxProp instances of the can family (frozen, not interactive behind the glass).
 ## dispense(row, col) drops the front can of a lane into the tray; the lane is not refilled.
 ## break_glass() shatters the panes: the cans in the lanes can then be taken by hand.
+## Prices (psx-pipeline 1.18): no labels inside the machine; the LED shows the aimed button's price, and the
+## player sees "<brand>  <price>" under the hint (price_text_at). Lane cans are not stock (PsxStock): they never
+## wake when hit and have no price of their own (a can taken through broken glass is stolen).
 
 signal dispensed(can: PsxProp, row: int, col: int, price: int)
 signal sold_out(row: int, col: int)
@@ -66,19 +69,17 @@ var skins: Dictionary = {}
 @export var prices: Dictionary = {}:
 	set(v):
 		prices = v
-		_update_price_labels()
+		_led_lane = [-2, -2]          # the LED shows the new price next time
 ## Price of one lane ("row,col" -> price); it wins over the brand price.
 @export var lane_prices: Dictionary = {}:
 	set(v):
 		lane_prices = v
-		_update_price_labels()
+		_led_lane = [-2, -2]
 ## -1: the default from the glTF (psx_vending.price_default, else 120).
 @export var price_default: int = -1:
 	set(v):
 		price_default = v
-		_update_price_labels()
-## Colour of the pixel digits on the price cards.
-@export var price_color: Color = Color(0.12, 0.13, 0.16)
+		_led_lane = [-2, -2]
 ## Colour of the LED digits on the control column (they show the price of the aimed button).
 ## Alpha 0: the colour from the glTF (psx_vending.led.color).
 @export var led_color: Color = Color(0, 0, 0, 0)
@@ -95,7 +96,6 @@ var _button_hl: Dictionary = {}    # button CollisionShape3D -> highlight mesh (
 var _light: OmniLight3D
 var _flicker: PsxFlicker
 var _glow_mats: Array[BaseMaterial3D] = []   # this machine's own copies of the emissive materials
-var _price_labels: Dictionary = {}           # "row,col" -> Sprite3D
 var _shard_nodes: Array[RigidBody3D] = []     # shards on the floor (they stay until restore_glass)
 var _body_mats: Array[BaseMaterial3D] = []    # this machine's own copies of the cabinet material (skins)
 var _plain_tex: Texture2D
@@ -125,7 +125,6 @@ func build() -> void:
 	_own_body_materials()
 	_apply_skin()
 	_stock()
-	_add_price_labels()
 	_add_led()
 
 
@@ -335,30 +334,6 @@ func price_of(row: int, col: int) -> int:
 	if price_default >= 0:
 		return price_default
 	return int(vend.get("price_default", 120))
-
-
-## Pixel digits on the blank price cards of the back wall (psx_vending.price_cards from the glTF).
-func _add_price_labels() -> void:
-	var cards = vend.get("price_cards", [])
-	if not cards is Array:
-		return
-	var px := float(vend.get("pixel_m", 1.0 / 128.0))
-	for card in cards:
-		var r := int(card["row"]); var c := int(card["col"])
-		var s := PsxPixelText.sprite(str(price_of(r, c)), px, price_color)
-		s.name = "Price_%d_%d" % [r, c]
-		s.position = PsxVending.b2g(card["center"]) + Vector3(0, 0, 0.002)   # a hair in front of the back wall
-		add_child(s)
-		_price_labels["%d,%d" % [r, c]] = s
-
-
-func _update_price_labels() -> void:
-	for key in _price_labels:
-		var rc := String(key).split(",")
-		var s: Sprite3D = _price_labels[key]
-		var t := str(price_of(int(rc[0]), int(rc[1])))
-		if String(s.get_meta("psx_text", "")) != t:
-			PsxPixelText.set_text(s, t, price_color)
 
 
 ## The cans still in a lane (a can taken by hand after the glass broke is no longer in it).
@@ -575,12 +550,22 @@ func hint_at(shape_index: int) -> String:
 		var r := int(lane[0]); var c := int(lane[1])
 		var n := count(r, c)
 		var title := title_of(String(lane_brand[r][c]))
-		parts.append("Q buy %s  %d  (%d left)" % [title, price_of(r, c), n] if n > 0 else "%s: sold out" % title)
+		parts.append("Q buy %s  (%d left)" % [title, n] if n > 0 else "%s: sold out" % title)
 	else:
 		parts.append("aim at a button to buy")
 	if glass_intact:
 		parts.append("B break glass")
 	return "  ·  ".join(parts)
+
+
+## The hover price line for the shape the player aims at: "<brand>  <price>" for a button (sold out too: the
+## price stays on the button), "" for any other part of the machine.
+func price_text_at(shape_index: int) -> String:
+	var lane := button_at(shape_index)
+	if lane.is_empty():
+		return ""
+	var r := int(lane[0]); var c := int(lane[1])
+	return PsxStock.price_line(title_of(String(lane_brand[r][c])), price_of(r, c))
 
 
 ## Put the glass back: remove the shards from the floor, show the panes and their collision again, and return

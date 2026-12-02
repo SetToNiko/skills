@@ -3,7 +3,7 @@ name: godot-behaviours
 description: Conventions for the Godot side of PSX assets and environments (psx-pipeline) — behaviour scripts on PsxProp, reusable component nodes (PsxFlicker), live presets with pristine/decrepit values (PsxPreset, PsxTuning), the scene deterioration state (PsxSceneState), pack-palette colours, Jolt pitfalls and headless test patterns. Use when writing or changing asset or environment behaviour in the pack's Godot project (psx-pipeline:engine-dev).
 ---
 
-# Godot behaviours (pipeline 1.17)
+# Godot behaviours (pipeline 1.18)
 
 ## Where code lives
 - Template: `$PSX_HOME/godot/` (`psx/` scripts and shaders, `psx/presets/*.tres`, `hub/ zoo/ gym/ museum/ tests/`). `psx-godot.sh sync <pack> --code` copies it into the project; existing preset files are never overwritten (the user tunes them).
@@ -20,7 +20,10 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxTuning` | `live(path)`: one shared, live-reloaded preset instance (polls file times every 0.5 s); `deterioration`; `snap(colour)` to the pack palette |
 | `PsxSceneState` (Node) | a level's deterioration 0..1 (no node = 0) |
 | `PsxFlicker` (Node) | reusable light flicker; child of any Light3D; `glow_meshes` / `glow_materials` in sync |
-| `PsxPixelText` | pixel-font labels (prices, LED) |
+| `PsxStock` | shelf stock: `tag(item, price, title)`, waking (`wake`, `bump`, `touching`), `preset_for(pos)`, `money(cents)` |
+| `PsxStockPreset` | how easily stock wakes (single values, no `_decrepit`, not blended); default `stock_physics.tres` |
+| `PsxStoreArea` (Node3D) | a box (`size`) whose `stock_preset` rules the stock inside it |
+| `PsxPixelText` | pixel-font labels (the vending LED) |
 
 ## Rules
 1. **Tunable numbers are presets.** A new behaviour gets a `PsxPreset` subclass (`@export_group` per topic, `@export_range` with a `##` doc line, a `_decrepit` twin per setting) and a default `.tres` in `psx/presets/` (only the script reference; defaults live in the script). Nodes take `@export var preset` and fall back to `PsxTuning.live("res://psx/presets/<name>.tres")`. Read values each frame with `preset.f()` so edits and deterioration apply live.
@@ -31,7 +34,23 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 6. Player hooks: `on_pickup()`, `on_drop(impulse)`, `hold_target(hand)` (props held off-centre), `brush(velocity)` (soft props near the player). The player drops a held prop stuck more than 0.5 m away after it reached the hand.
 7. Shader effects per instance use `instance uniform`s (atlas `cell_offset`, soft `soft_*`); shared code goes in a `.gdshaderinc` included by both atlas shaders.
 
+## Shelf stock (pipeline 1.18)
+- `PsxGondola` tags every stocked item (shelves, base deck, end caps, peg hooks) with `PsxStock.tag`: `PsxProp.stock = true`, `price` (cents, `_price_of(brand)` at stock time), `price_title` (the manifest variant title, `PsxKit.variant_title`). Only tagged stock wakes; vending lane cans and loose props never do.
+- Frozen stock is `FREEZE_MODE_KINEMATIC` with `contact_monitor`: no contacts with the static shelf or other frozen stock, no physics process, so a full shop costs nothing at rest.
+- It wakes for good (`freeze = false`, an ordinary rigid body; Jolt sleeps it) when hit faster than its `PsxStockPreset`: `wake_speed_prop` (a thrown, falling or held prop; `body_entered`, plus `PsxStock.touching()` for the held prop each frame), `wake_speed_cascade` (a woken stock item), `wake_speed_player` (`PsxStock.bump()`: the player's walking speed into the surface that blocked it, i.e. the shelving or the stock; items within 0.1 m of the capsule on that side). Walking along a shelf wakes nothing; gentle brushing only wobbles bags (`PsxSoftBag.brush`). A woken item gets the hitter's velocity times its mass share (player: 0.3 × walking speed).
+- Defaults 0.5 m/s each (`res://psx/presets/stock_physics.tres`, live). `PsxStoreArea` overrides it for the stock inside its box; membership is decided at wake time (areas can be added or moved after stocking; first containing area wins). **A box for now:** real store areas may need complex shapes (L-shaped aisles, several boxes, polygons), and this node will change then.
+- Non-stock frozen soft bags (zoo exhibits) keep `PsxSoftPreset.knock_speed`.
+
+## Prices on hover (pipeline 1.18)
+- No price labels on the shelving or inside the vending machine (the vending LED stays: the aimed button's price).
+- The player's price line under the hint: `PsxProp.price_text()` (stock, also after it is knocked off) and `PsxVending.price_text_at(shape)` (buttons, also with broken glass): `"Talkers  $1.20"`. No price for loose props, cans dispensed into the tray, or cans taken through broken glass (stolen).
+- Format: `PsxStock.money(cents)` = the project setting `psx/store/currency_symbol` (default `"$"`, registered by code if missing; in `project.godot` `[psx] store/currency_symbol`) + cents / 100 with two decimals.
+
 ## Jolt / Godot 4.7 pitfalls (measured)
+- A frozen body in `FREEZE_MODE_STATIC` (the default) reports no contacts at all (`body_entered` never fires), even when a dynamic prop hits it. Use `FREEZE_MODE_KINEMATIC` for frozen bodies that must notice hits (stock, frozen soft bags); kinematic bodies still make no contacts with static or other kinematic bodies.
+- `body_entered` can come before or after the solver changed the hitter's velocity: read the hit speed from the frozen body's direct state, `get_contact_collider_velocity_at_position(i)` (recorded when the contact began; `PsxStock.hit_velocity`).
+- Set a gondola's (any node with frozen kinematic stock) transform before `add_child`: moving it after the build sweeps the kinematic bodies across the world for one step.
+- `PsxProp` turns its physics process off unless it has casters (subclasses such as `PsxSoftBag` turn theirs on when needed).
 - `SoftBody3D`: set its transform BEFORE `add_child` (else its points start at the origin); pinned points ignore `spatial_attachment` (move them with `PhysicsServer3D.soft_body_move_point`); pressure is extremely sensitive. The soft-prop design avoids SoftBody3D entirely (rigid body + shader).
 - `penetration_slop` default 0.02 m sinks small props visibly; the template sets 0.004.
 - A frozen body's velocity stays at its last value: zero it when you freeze.
@@ -39,6 +58,7 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 - Gondola shelf collision boxes enclose the front lip (top 1.5 cm above the nominal shelf height); the end-cap back panel sits about 1.5 cm in front of its nominal back line.
 
 ## Tests
-- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `presets_test.gd`.
+- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `presets_test.gd`, `stock_test.gd`.
+- Player tests: a `PsxPlayer` walks headless with `Input.action_press("move_forward")`; aim it by setting its position, then `cam.look_at(target)` and `_update_aim()` in the same frame (it falls during a physics frame).
 - Measure against the agreed numbers (angles, distances, timings, counts), test away from the world origin, and check that no unwanted cost runs (idle props, no SoftBody3D).
 - Load each level headless (`res://<level>/<level>.tscn --quit-after 120`) and grep for script errors.

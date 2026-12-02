@@ -73,6 +73,16 @@ static func variant_names(a: Dictionary) -> Array:
 	return out
 
 
+## The display title of a variant ("nineup" -> "9UP") from the manifest variants; the name if it has none.
+static func variant_title(a: Dictionary, vname: String) -> String:
+	var raw = a.get("variants")
+	if raw is Array:
+		for v in raw:
+			if v is Dictionary and String(v.get("name", "")) == vname:
+				return String(v.get("title", vname))
+	return vname
+
+
 ## Variant number i of an asset, cycling through its variants ("" if it has none). The gym uses it for variety.
 static func variant_at(a: Dictionary, i: int) -> String:
 	var vs := PsxKit.variant_names(a)

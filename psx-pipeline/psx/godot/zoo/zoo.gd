@@ -41,8 +41,8 @@ func _ready() -> void:
 		for a in rows[key]:
 			if str(a.get("kit")) == "gondola":   # a kit: show one small assembled island, stocked, look only
 				var g := PsxKit.gondola(a, {"bays": 1, "double_sided": true, "end_caps": 1, "interactive": false, "stock_seed": 3})
+				g.position = Vector3(i * SPACING + 0.4, 0, z)     # before add_child: the frozen stock is kinematic
 				add_child(g)
-				g.position = Vector3(i * SPACING + 0.4, 0, z)
 				PsxKit.label(self, "%s (kit)\nGym station 8: the full set" % a["name"], Vector3(i * SPACING, 2.1, z + 0.6), 14, PsxKit.SIGN, true, 0.0, 1.2)
 				i += 2
 				continue

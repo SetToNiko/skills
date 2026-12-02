@@ -6,8 +6,11 @@ extends PsxProp
 ## vertex group "soft"): the seals flap, the corners pull in, and the middle dents on impact and springs back.
 ## - Held: by the top seal, hanging below the hand, swaying behind the movement (preset: Held).
 ## Every number is in the preset (PsxSoftPreset, res://psx/presets/soft_bag.tres): tune it in the Inspector.
-## - Resting (frozen on a shelf or hook): no cost. The player brushing past makes it wobble (brush()); a thrown
-##   prop that hits it knocks it loose.
+## - Resting (frozen on a shelf or hook): no cost. The player brushing past makes it wobble (brush()).
+##   Shelf and hook stock (PsxProp.stock, PsxGondola) wakes by the stock rules (PsxStock, PsxStockPreset); a
+##   frozen bag that is not stock (a zoo exhibit, a bag frozen by game code) is knocked loose by a prop hitting
+##   it faster than the preset's knock_speed. Frozen bags use FREEZE_MODE_KINEMATIC: Jolt reports no contacts
+##   of a static frozen body.
 ## Idle bags turn their physics process off, so a shop full of bags costs nothing.
 ## Other soft types (plush toys, pillows) are not designed yet: see the psx-pipeline:soft-body skill.
 
@@ -81,6 +84,7 @@ func build() -> void:
 	_apply()
 	contact_monitor = true
 	max_contacts_reported = 4
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC    # a frozen bag reports hits (knock_speed, stock)
 	body_entered.connect(_on_body_entered)
 	sleeping_state_changed.connect(func() -> void:
 		if not sleeping:
@@ -146,9 +150,12 @@ func impact(dv: Vector3) -> void:
 	_wake()
 
 
+## A frozen bag that is not stock: knocked loose by a prop faster than knock_speed (stock: PsxStock decides).
 func _on_body_entered(other: Node) -> void:
-	if freeze and other is RigidBody3D and (other as RigidBody3D).linear_velocity.length() > preset.f("knock_speed"):
-		var v := (other as RigidBody3D).linear_velocity
+	if stock or not freeze or not (other is RigidBody3D) or (other as RigidBody3D).freeze:
+		return
+	var v := PsxStock.hit_velocity(self, other as RigidBody3D)
+	if v.length() > preset.f("knock_speed"):
 		set_deferred("freeze", false)
 		impact(v * 0.5)
 		set_deferred("linear_velocity", v * 0.3)

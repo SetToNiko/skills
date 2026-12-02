@@ -5,6 +5,10 @@ extends Node3D
 ## extras psx_gondola: the assembly numbers (Blender coordinates: x, y, z with Z up and the front at -Y) and
 ## the stock settings. This node builds one run: `bays` bays in a row, single- or double-sided, with end caps
 ## and peg bays, a static body with one box for each part, and the shelves stocked with can props.
+## Stock (psx-pipeline 1.18): every stocked item is tagged (PsxStock.tag: PsxProp.stock, its price from
+## _price_of(brand) and its brand title) and stays frozen at no cost until a hit wakes it (PsxStockPreset,
+## PsxStoreArea). There are no price labels on the strips: the player sees "<brand>  <price>" when aiming at an
+## item (PsxProp.price_text).
 ##   var island := PsxKit.gondola(PsxKit.asset("gondola_kit"), {"bays": 2, "double_sided": true, "end_caps": 2})
 
 @export var kit_scene: PackedScene
@@ -35,7 +39,6 @@ extends Node3D
 @export_group("Prices")
 @export var prices: Dictionary = {}
 @export var price_default: int = -1
-@export var price_color: Color = Color(0.12, 0.1, 0.08)
 @export_group("")
 @export_enum("hybrid", "painted", "engine") var lighting: String = "hybrid"
 
@@ -219,7 +222,6 @@ func _stock() -> void:
 	can_asset = pool[0]
 	var gap := float(st.get("can_front_gap", 0.03))
 	var rng := RandomNumberGenerator.new(); rng.seed = stock_seed
-	var px := 1.0 / 128.0
 	for s in _surfaces():
 		var x0 := float(s[0]); var turn := float(s[1]); var top := float(s[2]); var front := float(s[3]); var width := float(s[4])
 		var clear := float(s[6]) - CLEARANCE; var back := float(s[7])
@@ -258,12 +260,6 @@ func _stock() -> void:
 		for f in count:
 			if f % group == 0:
 				brand = String(names[rng.randi() % names.size()]) if not names.is_empty() else ""
-				var mid := start + (f + (mini(group, count - f) - 1) / 2.0) * pitch
-				# the price on the strip: in front of the tilted orange channel face (base deck: its front edge)
-				var lab := PsxPixelText.sprite(str(_price_of(brand)), px, price_color)
-				var lip_y := front - float(_a("shelf_lip_front", 0.026))
-				lab.transform = xf * Transform3D(Basis(), PsxGondola.b2g(mid, lip_y, top - 0.008))
-				add_child(lab)
 			if tilt > 0.0:
 				# leaning back: the top rests against the back panel; lifted so the lowest point sits on the shelf
 				var span := _tilted_span(_verts[String(a.get("name", ""))], tilt)
@@ -331,10 +327,12 @@ func _size_of(a: Dictionary) -> Vector3:
 	return _sizes[key]
 
 
+## One stocked item: frozen, tagged as stock with its price and brand title (PsxStock.tag).
 func _item(a: Dictionary, brand: String) -> PsxProp:
 	var it := PsxKit.prop(a, true, brand)
 	it.interactive = interactive
 	add_child(it)
+	PsxStock.tag(it, _price_of(brand), PsxKit.variant_title(a, brand))
 	return it
 
 
@@ -380,6 +378,3 @@ func _stock_hooks() -> void:
 					bag.transform = xf * Transform3D(Basis(), PsxGondola.b2g(hook.x - float(hang[0]), hook.y - float(hang[1]), hook.z - float(hang[2])))
 					bag.set_meta("psx_on_hook", true)     # hangs through the hook (inside the hooks' collision box)
 					cans.append(bag)
-				var lab := PsxPixelText.sprite(str(_price_of(brand)), 1.0 / 128.0, price_color)
-				lab.transform = xf * Transform3D(Basis(), PsxGondola.b2g(hx, -0.03 - 0.06 - hook_depth * 0.055 - 0.02, peg_h + 0.02))
-				add_child(lab)

@@ -1,4 +1,18 @@
 # Changelog
+## 1.18.0 - 2026-12-01
+### Added
+- Waking shelf stock: items that `PsxGondola` stocks frozen (shelves, base deck, end caps, peg hooks) are tagged (`PsxStock.tag`: `PsxProp.stock`, `price`, `price_title`) and wake for good (ordinary rigid bodies) when a thrown, falling or held prop, a woken stock item (cascade) or the player hits them faster than a minimum speed. Slower brushing only wobbles bags. Vending lane cans and loose props are not affected. Idle cost stays zero (kinematic freeze, no physics process).
+- `PsxStockPreset` (`stock_physics.tres`): `wake_speed_prop`, `wake_speed_cascade`, `wake_speed_player` (0.5 m/s each; single values, not blended by deterioration; live reload).
+- `PsxStoreArea`: a box with its own `stock_preset` for the stock inside it (decided at wake time). A box for now; complex shapes may follow. Gym station 8 stands in one (default preset).
+- Prices on hover: the player's price line under the key hint shows "<brand>  <price>" (e.g. "Talkers  $1.20") for shelf stock (also when knocked off) and vending buttons (also with broken glass). No price for loose props, dispensed cans or cans taken through broken glass.
+- Project setting `psx/store/currency_symbol` (default "$").
+- `tests/stock_test.gd`.
+### Changed
+- The price labels on the gondola strips and peg hooks and inside the vending machine are gone (the vending LED stays). The vending key hint no longer shows the price (the price line does).
+- Frozen soft bags use `FREEZE_MODE_KINEMATIC` (Jolt reports no contacts of static frozen bodies, so the knock-loose never fired); `knock_speed` now applies only to frozen bags that are not stock.
+- `PsxProp` turns its physics process off unless it has casters.
+- The Gym, Zoo and smoke test place gondolas before `add_child`.
+
 ## 1.17.0 - 2026-12-01
 ### Added
 - Lead skill: each request to adjust a model or its behaviour starts with an interview (one question at a time, a recommended answer each) before anything changes.

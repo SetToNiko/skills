@@ -20,6 +20,10 @@ window/stretch/aspect="keep"
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/simulation/penetration_slop=0.004
 
+[psx]
+
+store/currency_symbol="$"
+
 [rendering]
 
 shading/overrides/force_vertex_shading=true

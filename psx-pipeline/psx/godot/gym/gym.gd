@@ -5,6 +5,7 @@ extends Node3D
 ## 5 open the bottle (PsxProp.open_part), 6 push and adjust (heavy props: push, lifts, swivels, casters).
 ## Stations 1 to 5 use the props that the player can carry (mass <= PsxPlayer.CARRY_MAX); station 6 the heavier ones.
 ## Station 7: vending machines (PsxVending): buy with the buttons (Q), break the glass (B), take cans (E).
+## Station 8: shelving (PsxGondola) inside a PsxStoreArea: frozen stock wakes when hit; aim at an item to see its price.
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 1.5 m (PsxPlayer).
 
 const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE", "4  STACKING TABLE",
@@ -237,20 +238,34 @@ func _vending(o: Vector3) -> void:
 
 
 # 8: shelving from the gondola kit: a 2-bay island with end caps (one peg bay) and a 2-bay wall unit,
-# stocked with cans (E takes one). The prices are on the orange strips.
+# stocked with cans and bags (E takes one; aim at one to see its price). A PsxStoreArea around the station
+# (default preset, res://psx/presets/stock_physics.tres) shows how a store area sets how easily the frozen stock
+# wakes: throw a can at the shelves, push a held can into them or walk into them.
 func _shelving(o: Vector3) -> void:
 	if kits.is_empty():
 		PsxKit.label(self, "No shelving kit in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
 		return
 	var a: Dictionary = kits[0]
+	# placed before add_child: the frozen stock is kinematic, and moving it after the build would sweep it
 	var island := PsxKit.gondola(a, {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1]), "stock_seed": 11})
-	add_child(island)
 	island.position = o + Vector3(-1.0, 0, -2.6)
+	add_child(island)
 	var wall := PsxKit.gondola(a, {"bays": 2, "double_sided": false, "stock_seed": 12})
-	add_child(wall)
 	wall.position = o + Vector3(-1.0, 0, -5.6)
 	wall.rotation_degrees = Vector3(0, 180, 0)
-	PsxKit.label(self, "Shelving kit: island (2 bays, end caps, a peg bay) and a wall unit.\nTake a can with E. PsxKit.gondola(asset, {bays, double_sided, end_caps, peg_bays, ...}).",
+	add_child(wall)
+	# the store area: a box around both units (its preset empty = the default stock_physics.tres); a thin
+	# outline on the floor shows it
+	var area := PsxStoreArea.new()
+	area.name = "StoreArea"
+	area.size = Vector3(5.4, 3.0, 5.4)
+	area.position = o + Vector3(0, 1.5, -4.0)
+	add_child(area)
+	var outline := Color(0.3, 0.75, 0.95)
+	for e in [[Vector3(area.size.x, 0.004, 0.03), Vector3(0, 0, -area.size.z / 2.0)], [Vector3(area.size.x, 0.004, 0.03), Vector3(0, 0, area.size.z / 2.0)],
+			[Vector3(0.03, 0.004, area.size.z), Vector3(-area.size.x / 2.0, 0, 0)], [Vector3(0.03, 0.004, area.size.z), Vector3(area.size.x / 2.0, 0, 0)]]:
+		PsxKit.box(self, e[0], o + Vector3(0, 0.003, -4.0) + e[1], outline, false)
+	PsxKit.label(self, "Shelving kit: island (2 bays, end caps, a peg bay) and a wall unit.\nTake a can with E; aim at one to see its price. PsxKit.gondola(asset, {bays, double_sided, end_caps, peg_bays, ...}).\nStore area (blue outline, PsxStoreArea): the stock stays frozen until a prop, a woken item or you hit it\nfaster than its preset (stock_physics.tres: 0.5 m/s). Throw a can at the shelves or walk into them.",
 		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
 
 
@@ -279,8 +294,8 @@ func _soft_bags(o: Vector3) -> void:
 			x += 1
 	if not kits.is_empty():
 		var bay := PsxKit.gondola(kits[0], {"bays": 1, "double_sided": false, "peg_bays": PackedInt32Array([0]), "stock_seed": 21})
-		add_child(bay)
 		bay.position = o + Vector3(1.4, 0, -4.2)
+		add_child(bay)
 	PsxKit.label(self, "Soft bags: E picks one up (it dangles from your hand), left mouse throws it.\nKnock the bags off the ledge. Resting bags cost no physics; only moved ones simulate.",
 		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
 

@@ -17,6 +17,14 @@ extends RigidBody3D
 ## Family variant (soda can brand). Empty: the first variant in the glTF. Change it at run time with set_variant().
 @export var variant: String = ""
 
+## Stock (psx-pipeline 1.18, PsxStock.tag): an item stocked frozen on a shelf or peg hook. It wakes when hit
+## (PsxStockPreset speeds) and keeps its price after it is knocked off. Vending lane cans and loose props: false.
+var stock := false
+## The price of a stock item in cents (-1 = not priced). The player sees price_text() when aiming at it.
+var price := -1
+## The brand title shown with the price ("Talkers").
+var price_title := ""
+
 ## A part opened (open_part). loose_body is the new physics body of a detached part, else null.
 signal part_opened(part: Node3D, loose_body: RigidBody3D)
 
@@ -57,11 +65,19 @@ func build() -> void:
 		if show_collision:
 			add_child(PsxProp.make_shape_preview(collision_info))
 	_casters = parts_with_role("caster")
+	set_physics_process(not _casters.is_empty())     # only casters need it: a shop full of props costs nothing
 	if not _casters.is_empty():
 		var pm := PhysicsMaterial.new()
 		pm.friction = CASTER_FRICTION
 		physics_material_override = pm
 		angular_damp = 3.0
+
+
+## The hover price line ("Talkers  $1.20"), or "" for an item without a price (loose props, vending cans).
+func price_text() -> String:
+	if not stock or price < 0:
+		return ""
+	return PsxStock.price_line(price_title if price_title != "" else variant, price)
 
 
 ## Collision values from the glTF extras. Godot imports glTF extras as node metadata:

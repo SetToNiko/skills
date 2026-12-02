@@ -33,8 +33,8 @@ func _run() -> void:
 			continue
 		if str(a.get("kit")) == "gondola":
 			var g := PsxKit.gondola(a, {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1])})
-			root.add_child(g)
 			g.position = Vector3(i * 1.0 + 20.0, 0, 0)
+			root.add_child(g)
 			var shapes := g.body.get_child_count()
 			var gbad: Array = []
 			if g.parts.size() != 6:
