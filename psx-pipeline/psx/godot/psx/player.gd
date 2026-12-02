@@ -32,6 +32,10 @@ var cam: Camera3D
 var ray: RayCast3D
 var hold_point: Node3D
 var held: RigidBody3D
+## A held prop further than this from where it should be (stuck behind something) is dropped.
+const HOLD_DROP_DIST := 0.5
+var _held_time := 0.0
+var _held_reached := false      # the held prop has been at the hand (the auto-drop is for props stuck after that)
 var hovered: RigidBody3D
 var fly := false
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -214,8 +218,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			(subject as PsxProp).open_part()
 	if event.is_action_pressed("throw") and held != null:
 		var b := held
-		_drop()
-		b.apply_central_impulse(-cam.global_basis.z * THROW * b.mass)
+		var imp := -cam.global_basis.z * THROW * b.mass
+		_drop(imp)
+		b.apply_central_impulse(imp)
 	if event.is_action_pressed("ps1"):
 		PsxKit.toggle_ps1_resolution(self)
 	if event.is_action_pressed("hub"):
@@ -245,15 +250,21 @@ func _pickup_or_drop() -> void:
 		hovered = null
 		held.freeze = false
 		held.gravity_scale = 0.0
+		if held.has_method("on_pickup"):
+			held.on_pickup()          # a soft bag: pin its top seal to the hand
 		held.angular_damp = 8.0
+		_held_time = 0.0
+		_held_reached = false
 		# The held prop and the player do not collide: else the physics engine pushes them apart.
 		add_collision_exception_with(held)
 		held.add_collision_exception_with(self)
 
 
-func _drop() -> void:
+func _drop(impulse: Vector3 = Vector3.ZERO) -> void:
 	if held != null:
 		var b := held
+		if b.has_method("on_drop"):
+			b.on_drop(impulse)        # a soft bag: let go of the top seal (and throw it)
 		b.gravity_scale = 1.0
 		b.angular_damp = 0.0
 		held = null
@@ -284,9 +295,36 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(held):
 			held = null
 		else:
-			# Move the prop to the hold point. The speed limit stops a stuck prop from shooting away.
-			held.linear_velocity = ((hold_point.global_position - held.global_position) * 15.0).limit_length(6.0)
+			# Move the prop to the hold point (a soft bag: its top seal to the hand). The speed limit stops a
+			# stuck prop from shooting away; one stuck too far behind something is dropped.
+			var target := hold_point.global_position
+			if held.has_method("hold_target"):
+				target = held.hold_target(target)
+			_held_time += delta
+			var dist := held.global_position.distance_to(target)
+			if dist < 0.15:
+				_held_reached = true
+			# dropped when stuck behind something after it reached the hand, or never arriving within 1.5 s
+			if (_held_reached and dist > HOLD_DROP_DIST) or (not _held_reached and _held_time > 1.5):
+				_drop()
+			else:
+				held.linear_velocity = ((target - held.global_position) * 15.0).limit_length(6.0)
+	_brush_soft()
 	_update_aim()
+
+
+## Walking past resting soft bags makes them wobble (PsxSoftBag.brush), without moving them.
+func _brush_soft() -> void:
+	var v := Vector3(velocity.x, 0, velocity.z)
+	if v.length() < 0.5:
+		return
+	for b in get_tree().get_nodes_in_group(PsxSoftBag.GROUP):
+		var bag := b as PsxSoftBag
+		if bag == held:
+			continue
+		var d := bag.global_position - global_position
+		if absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < 0.55:
+			bag.brush(v)
 
 
 ## Push the props that the player walks into: horizontal only, with a force that grows with the mass of

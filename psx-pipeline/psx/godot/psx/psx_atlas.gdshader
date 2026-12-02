@@ -8,8 +8,10 @@ render_mode vertex_lighting, cull_back, specular_disabled;
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_disable;
 uniform bool use_custom = false;
 instance uniform vec2 cell_offset = vec2(0.0);
+#include "res://psx/psx_soft.gdshaderinc"
 
 void vertex() {
+	VERTEX = psx_soft(VERTEX, UV2);
 	UV += use_custom ? INSTANCE_CUSTOM.xy : cell_offset;
 }
 

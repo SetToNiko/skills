@@ -1,11 +1,18 @@
 ---
 name: psx-pipeline
-description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny pixel texture) 3D assets or rooms in Blender via Blender MCP. Runs setup/intake with the user (asset class, references, moving parts, glass, reuse, export), plans, then delegates to the psx-pipeline:modeler, psx-pipeline:surface-artist, psx-pipeline:lighter and psx-pipeline:exporter sub-agents in order, reviews and loops fixes. Use when the user asks for a PSX/PS1/retro asset, prop, room or scene. Run from the main session.
+description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny pixel texture) 3D assets or rooms in Blender via Blender MCP. Runs setup/intake with the user (asset class, references, moving parts, glass, reuse, export), plans, then delegates to the psx-pipeline:modeler, psx-pipeline:surface-artist, psx-pipeline:lighter and psx-pipeline:exporter sub-agents in order (psx-pipeline:engine-dev for Godot behaviours), reviews and loops fixes. Use when the user asks for a PSX/PS1/retro asset, prop, room or scene. Run from the main session.
 ---
 
 # PSX pipeline (lead)
 
-You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist`, `psx-pipeline:lighter` and `psx-pipeline:exporter`.
+You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist`, `psx-pipeline:lighter`, `psx-pipeline:exporter` and `psx-pipeline:engine-dev`.
+
+## Adjustment requests: grill first (user directive)
+Each time the user asks to adjust a model or its behaviour (shape, texture, physics feel, interaction, lighting, Godot behaviour), interview the user **before** you change anything:
+- Ask **one question per message**, with your recommended answer, worded so that "yes" accepts it. Wait for the answer.
+- Start with the decisions the others depend on. Look up facts yourself (files, tests, measurements); ask only for decisions.
+- Stop when nothing is left to assume. Summarize the agreed design, get the user's confirmation, then build.
+- Record the decisions in the asset's `plan.json` log (and in the skill when they set a rule for a type).
 
 ## 0. Preconditions (onboarding and dependency check)
 The helper folder is `$PSX_HOME` if set, else `~/.claude/skills/psx-pipeline/psx/`.
@@ -72,6 +79,7 @@ Extra stages switched on by `plan.setup`:
 | container (opaque, with an opening) | modeler (interior disc, 6–8 tris over budget is allowed) → surface artist (disc UVs on one dark pixel, `uv.exempt`) | psx-pipeline:setup section 5b | during detailing / UV |
 | container (transparent) | modeler (fluid mesh) → surface artist (fluid colour) → lighter (fluid and glass materials, draw order) | psx-pipeline:transparency (Fluid containers) | during detailing / texture / materials |
 | export target | exporter | psx-pipeline:export (+ psx-pipeline:godot-project for godot) | last, after the lead's review passes |
+| Godot behaviour (new or changed: soft props, machines, lights, presets, levels) | engine-dev | psx-pipeline:godot-behaviours (+ psx-pipeline:godot-project) | after the user agrees the design (interview first); for a new asset, after the exporter |
 | logos or text in `paint.details` | surface artist | psx-pipeline:hand-layer | after painted-shadows, before the texture review stop |
 
 **Texture review stop (you, with the user).** After the surface artist finishes and before the lighter starts:
@@ -100,6 +108,7 @@ The frontmatter of each agent file sets its default model. The `model` parameter
 | psx-pipeline:modeler | inherit (session model) | Pass `model: "sonnet"` for simple props that a detailed plan describes (boxes, cans, bottles, furniture from primitives). Keep the default for new or organic shapes, shells, vehicles and assemblies with several pivots. |
 | psx-pipeline:lighter | sonnet | Materials from the plan, a render preset and a checklist. The lead examines the render. |
 | psx-pipeline:exporter | sonnet | Scripted export, file checks and the smoke test, which pass or fail. |
+| psx-pipeline:engine-dev | opus | Game code and physics feel: subtle bugs (transforms, Jolt quirks) cost more than the tokens. |
 For the second fix round of an issue, run the owning specialist with `model: "opus"`.
 
 ## 3b. Token savings (no loss of quality)
@@ -125,5 +134,6 @@ After the lighter's render and review, read the render image yourself and run th
 - **psx-pipeline:surface-artist**: psx-pipeline:uv-layout, psx-pipeline:texture-base, psx-pipeline:pixel-details, psx-pipeline:painted-shadows, psx-pipeline:hand-layer (+ variant/glass/interior painting)
 - **psx-pipeline:lighter**: psx-pipeline:materials-assembly, psx-pipeline:lighting-render (+ glass materials, culling and pose checks)
 - **psx-pipeline:exporter**: psx-pipeline:export, psx-pipeline:godot-project (file checks, smoke test, pack registration)
+- **psx-pipeline:engine-dev**: psx-pipeline:godot-behaviours, psx-pipeline:godot-project (behaviour scripts, reusable components, presets with pristine/decrepit values, Zoo/Gym stations, headless tests)
 
 For a **new family variant** (e.g. another soda brand), skip modeling: setup → surface artist (label only) → lighter (material) → exporter.

@@ -1,4 +1,49 @@
 # Changelog
+## 1.17.0 - 2026-12-01
+### Added
+- Lead skill: each request to adjust a model or its behaviour starts with an interview (one question at a time, a recommended answer each) before anything changes.
+- Live presets: `PsxPreset` Resources in `res://psx/presets/`, edited in the Godot Inspector and reloaded by a running game on save (`PsxTuning`). Every setting has a pristine and a decrepit value.
+- Deterioration: a `PsxSceneState` node (0 to 1) blends every preset. The Gym has one (`[` / `]`, shown on the HUD).
+- `PsxSoftPreset` (`soft_bag.tres`): every soft-bag number (seals, corners, dent, held sway with overshoot, resting). Floppier defaults: seals 35°, sway 30°, dents 25 %, corners 2 cm; decrepit (half-deflated) 45°, 40°, 35 %, 3 cm.
+- `PsxFlicker` (reusable on any Light3D) + `PsxFlickerPreset` (`vending_light.tres`): waver and fluorescent bursts, a tint, glow materials in sync, per-light seed; tones snap to the pack palette. The vending machine's display light and glow flicker; the LED stays steady.
+- `tests/presets_test.gd`.
+- Agent `psx-pipeline:engine-dev` (opus) and skill `psx-pipeline:godot-behaviours`: the Godot side (behaviours, reusable components, presets, deterioration, Jolt pitfalls, headless tests) moves out of the lead.
+### Changed
+- `psx-godot.sh sync`: the manifest carries the pack palette; template subfolders are copied, and existing preset files are never overwritten.
+- test-room pack palette: `tube_white`, `tube_green`.
+
+## 1.16.0 - 2026-12-01
+### Added
+- Soft props, preset "bag" (designed with the user): a solid rigid middle with a convex-hull collision; only the seals and corners move, in the shader (`psx_soft.gdshaderinc`, weights in UV2 from a Blender `soft` UV map and vertex group):
+  - seals flap up to 20°, corners pull in up to 1 cm
+  - an impact dent of up to 15 % that springs back in about 0.25 s
+  - held by the top seal, almost stiff (tilt at most 15°)
+  - resting bags wobble when the player brushes past, and a fast prop knocks them loose
+  - idle bags turn their physics process off
+- The skill `psx-pipeline:soft-body` documents the bag preset. Other soft types (plush toys, pillows) are marked as undecided.
+- `PsxGondola` stocking:
+  - `shelf_stock`
+  - `hook_stock` and `hook_depth` (small bags 3 deep on peg hooks, with prices)
+  - each level randomly "fit" (upright with 2 cm of clearance) or "lean" (tall bags tilted back up to 45° against the back panel, measured on the mesh)
+  - nothing stocked overlaps the shelving
+- `PsxPlayer`: `hold_target()` for props held off-centre; a held prop stuck more than 0.5 m away after reaching the hand is dropped (1.5 s grace while it is still on its way); `brush()` for nearby soft bags.
+- Gym station 9 (SOFT BAGS); `tests/soft_bag_test.gd`.
+- First assets: the `chip_bag` family (consumable/s), 4 parody brands × 2 sizes (small 13 × 19 × 5.5 cm, family 25 × 35 × 11 cm), atlas_offset.
+### Changed
+- The project template sets Jolt `penetration_slop` to 0.004 (was 0.02: small props sank 1–2 cm into floors and shelves).
+- `psx-godot.sh` manifest: `soft`, and a per-asset `mass` from pack.json.
+### Removed (before release)
+- The Jolt `SoftBody3D` hybrid. It flopped like a towel, folded through itself and clipped through props; Jolt ignores pin attachments, and a soft body added before its transform is set builds its points at the origin.
+
+## 1.15.0
+- **Modular gondola shelving (`PsxGondola`, psx/godot/psx/psx_gondola.gd):** a kit GLB with one node per part (upright, back panel, base deck, shelf, peg bar, end cap) and the extras `psx_gondola` (assembly numbers + stock settings). `PsxKit.gondola(asset, {bays, double_sided, end_caps, shelf_heights, peg_bays, stock, stock_depth, stock_seed, interactive, prices, price_default})` builds islands, wall units, end caps and peg bays as one static body with a box per part, stocks the shelves and decks with can props in brand groups, and draws the prices on the orange price strips (PsxPixelText). Gym station 8 "shelving"; the Zoo shows a small island; the smoke test assembles an island.
+- Manifest field `kit`. Fix: kit checks use `str()` (`String(null)` fails in GDScript).
+- Vending machine: plain front on every skin (no DRINKS or brand plate, no brand band); the side art stays.
+
+## 1.14.0
+- **Skins:** extra base-colour textures for the same model (vending machine brand cabinets: plain, Kooka Kola, Pepzi). pack.json asset entry `skins: {name: png path}` (the PNGs ship in `<asset dir>/export/skins/`); `psx-godot.sh sync` copies them to `assets/<name>/skins/` and the manifest. `PsxVending.skin` swaps the cabinet texture of one machine (its own material copy), also at run time; `PsxKit.prop(asset, frozen, "pepzi")`. The Zoo shows one exhibit for each look; Gym station 7 puts the looks side by side; the smoke test sets each skin.
+- Shared side UV areas show side art mirrored on the opposite side: flip that side's island (the vending machine keeps `uv.side_flip`) and keep edge-tied decorations front/back symmetric.
+
 ## 1.13.0
 - **Asset folders:** every asset of a pack lives in `<pack>/<class>/<size class>/<asset>/` with `<asset>.blend`, `textures/`, `export/<asset>.glb`, `renders/<asset>.png`, `reference/` and `job/` (plan.json, paint.py, uv.py, scripts/, previews). A family or a kit core is an asset folder too (family.json / kit.json at its top). No shared `textures/`, `export/`, `renders/`, `reference/` or `psx_jobs/` at the pack root any more.
 - New `psx_job.asset_dir()` and `psx_job.asset_paths()` (every standard path of an asset). `import_references(..., asset_dir=)`. `new_pack` makes only the pack folder and records `layout` in pack.json; pack.json asset entries get `dir`.

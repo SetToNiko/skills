@@ -53,3 +53,14 @@ A family with `variant_strategy: "atlas_offset"` is one GLB: one mesh, one atlas
 - Game code: `var can := PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta")`, then `add_child(can)`. Change it at run time with `can.set_variant("pepzi")`. `can.variants()` lists the names. The prop stays a normal RigidBody3D: the player picks it up and throws it.
 - The manifest has `variants` (from the `pack.json` entry). The Zoo shows one exhibit for each variant in the family row; the Gym cycles the variants; the Museum shelf mixes them in one MultiMesh (`INSTANCE_CUSTOM.xy`, `use_custom = true`).
 - The smoke test sets every variant and checks the offset on each mesh.
+
+## Skins (pipeline 1.14)
+An asset can ship extra base-colour textures for the same model in `<asset dir>/export/skins/<skin>.png`, listed in its pack.json entry as `skins`. `sync` copies them; game code: `PsxKit.prop(PsxKit.asset("vending_machine"), false, "kooka_kola")` or `machine.skin = "pepzi"` at run time.
+
+## Presets, deterioration and reusable behaviours (pipeline 1.17)
+- **Presets** (`PsxPreset` Resources in `res://psx/presets/`): every tunable behaviour keeps its numbers there, each setting with a pristine value `x` and a decrepit value `x_decrepit`; `preset.v("x")` blends them by `PsxTuning.deterioration`. The user edits a preset in the Inspector and saves; a running game reloads it within 0.5 s (`PsxTuning.live(path)` returns one shared, live instance). `psx-godot.sh sync --code` never overwrites an existing preset file.
+- **Deterioration:** a `PsxSceneState` node in a level (0 = pristine, 1 = decrepit). No node = pristine. The Gym has one; `[` and `]` step it by 0.1.
+- **Palette:** colour shifts snap to the pack palette (`PsxTuning.snap`, from `pack.json` `style.palette` via the manifest). Add a colour to the pack palette when a light or tint needs one (for example `tube_white`, `tube_green`).
+- **PsxFlicker** (reusable, `PsxFlickerPreset`, default `vending_light.tres`): a child of any Light3D; waver (speed, intensity, tone) plus fluorescent bursts (how often, length, rate, depth, tone), a tint (per light: `tint_override`), optional `glow_meshes` / `glow_materials` flickering in sync, a seed per light. PsxVending adds one (light + display glow; the LED stays steady; `flicker_on`, `flicker`, `flicker_seed`).
+- Tests: `tests/presets_test.gd` (load, blend, live reload, flicker limits, bursts, palette, vending wiring).
+

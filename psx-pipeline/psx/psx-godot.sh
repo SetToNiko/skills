@@ -46,8 +46,10 @@ place_godot() {
 
 copy_code() {
   for d in psx hub zoo gym museum tests; do
-    mkdir -p "$PROJ/$d" && cp "$TEMPLATE/$d"/* "$PROJ/$d/"
+    mkdir -p "$PROJ/$d" && find "$TEMPLATE/$d" -maxdepth 1 -type f -exec cp {} "$PROJ/$d/" \;
   done
+  # Presets (pipeline 1.17): the user tunes these in the editor, so an existing file is never overwritten.
+  mkdir -p "$PROJ/psx/presets" && cp -n "$TEMPLATE/psx/presets"/*.tres "$PROJ/psx/presets/" 2>/dev/null || true
   cp "$TEMPLATE/README.md" "$PROJ/README.md"
 }
 
@@ -96,21 +98,34 @@ do_sync() {
     mkdir -p "$PROJ/assets/$name"
     cp "$PACK_DIR/$exp" "$PROJ/assets/$name/$name.glb"
     glb="res://assets/$name/$name.glb"
-    jq -n --argjson a "$row" --slurpfile p "$PACK_DIR/$plan" --slurpfile k "$PACK_JSON" --arg glb "$glb" '
+    # Skins (pipeline 1.14): extra base-colour textures of the same model, pack.json "skins": {skin: png path}.
+    local skins="{}"
+    while IFS=$'\t' read -r sk src; do
+      [ -n "$sk" ] || continue
+      [ -f "$PACK_DIR/$src" ] || { echo "sync: $name: no skin file $src"; continue; }
+      mkdir -p "$PROJ/assets/$name/skins"
+      cp "$PACK_DIR/$src" "$PROJ/assets/$name/skins/$sk.png"
+      skins="$(jq -c --arg k "$sk" --arg v "res://assets/$name/skins/$sk.png" '. + {($k): $v}' <<<"$skins")"
+    done < <(jq -r '(.skins // {}) | to_entries[] | [.key, .value] | @tsv' <<<"$row")
+    jq -n --argjson a "$row" --argjson skins "$skins" --slurpfile p "$PACK_DIR/$plan" --slurpfile k "$PACK_JSON" --arg glb "$glb" '
       ($p[0]) as $plan | ($k[0].style) as $st |
       {name: $a.name, class: ($a.class // $plan.setup.class), size_class: ($a.size_class // $plan.setup.size_class),
        family: ($plan.setup.family // null), glb: $glb,
        lighting: ($plan.paint.lighting // $st.lighting // "hybrid"),
        tris: ($a.tris // $plan.tri_budget), density: ($plan.texture.density // $st.texel_density),
-       mass: ($plan.setup.export.mass // ({"xs": 0.3, "s": 1.0, "m": 10.0, "l": 30.0, "xl": 500.0}[($a.size_class // $plan.setup.size_class // "s")] // 1.0)),
+       mass: ($a.mass // $plan.setup.export.mass // ({"xs": 0.3, "s": 1.0, "m": 10.0, "l": 30.0, "xl": 500.0}[($a.size_class // $plan.setup.size_class // "s")] // 1.0)),
        container: ($plan.setup.container // null),
        variants: ($a.variants // null),
-       vending: ($plan.setup.vending != null)}' >> "$tmp"
+       vending: ($plan.setup.vending != null),
+       kit: ($plan.setup.kit.kit // null),
+       soft: ($plan.setup.soft_body != null),
+       skins: (if ($skins | length) > 0 then $skins else null end)}' >> "$tmp"
     n=$((n + 1))
   done < <(jq -c '.assets[] | select(.export != null)' "$PACK_JSON")
   jq -s --slurpfile k "$PACK_JSON" --arg pj "$PACK_JSON" --arg rd "$HERE/../README.md" '
     {pack: {name: $k[0].pack, description: $k[0].description, lighting: $k[0].style.lighting,
             texel_density: $k[0].style.texel_density, colors: $k[0].style.colors, notes: $k[0].style.notes,
+            palette: ($k[0].style.palette // {}),
             pack_json: $pj, plugin_readme: $rd},
      assets: .}' "$tmp" > "$PROJ/psx_manifest.json"
   rm -f "$tmp"

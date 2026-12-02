@@ -18,6 +18,7 @@ window/stretch/aspect="keep"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/penetration_slop=0.004
 
 [rendering]
 

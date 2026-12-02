@@ -25,6 +25,15 @@ const SHARD_LAYER := 4
 ## Cans per lane at the start (-1: the full depth of the lane).
 @export var cans_per_lane: int = -1
 
+## Cabinet skin: "" or "plain" = the texture in the glTF; another name = a skin texture of the pack
+## (manifest "skins", for example "kooka_kola" or "pepzi"). Only this machine changes; works at run time.
+@export var skin: String = "":
+	set(v):
+		skin = v
+		_apply_skin()
+## Skin name -> texture path (res://...), filled from the manifest by PsxKit.prop.
+var skins: Dictionary = {}
+
 @export_group("Display light")
 ## The light inside the display (an OmniLight3D). Change it at run time too.
 @export var light_color: Color = Color(0.85, 0.95, 1.0):
@@ -44,6 +53,13 @@ const SHARD_LAYER := 4
 	set(v):
 		glow_energy = v
 		_apply_glow()
+
+## The display light flickers (PsxFlicker: waver + fluorescent bursts). The LED price panel stays steady.
+@export var flicker_on: bool = true
+## Flicker settings. Empty: res://psx/presets/vending_light.tres (shared, live, blended by deterioration).
+@export var flicker: PsxFlickerPreset
+## 0 = random (machines side by side do not flicker in sync).
+@export var flicker_seed: int = 0
 
 @export_group("Prices")
 ## Price of each brand (variant name -> price), for example {"funta": 150}. Others use price_default.
@@ -77,9 +93,12 @@ var _glass_shapes: Array[CollisionShape3D] = []
 var _drop_i := 0                   # spot in the tray for the next dispensed can
 var _button_hl: Dictionary = {}    # button CollisionShape3D -> highlight mesh (only the aimed button lights up)
 var _light: OmniLight3D
+var _flicker: PsxFlicker
 var _glow_mats: Array[BaseMaterial3D] = []   # this machine's own copies of the emissive materials
 var _price_labels: Dictionary = {}           # "row,col" -> Sprite3D
 var _shard_nodes: Array[RigidBody3D] = []     # shards on the floor (they stay until restore_glass)
+var _body_mats: Array[BaseMaterial3D] = []    # this machine's own copies of the cabinet material (skins)
+var _plain_tex: Texture2D
 var _led: Sprite3D                            # LED panel: the price of the aimed button
 var _led_lane: Array = [-2, -2]
 static var _hl_mat: StandardMaterial3D
@@ -102,6 +121,9 @@ func build() -> void:
 	_add_light()
 	_own_glow_materials()
 	_apply_glow()
+	_add_flicker()
+	_own_body_materials()
+	_apply_skin()
 	_stock()
 	_add_price_labels()
 	_add_led()
@@ -191,6 +213,20 @@ func _apply_light() -> void:
 	if _light != null:
 		_light.light_color = light_color
 		_light.light_energy = light_energy
+	if _flicker != null:
+		_flicker.capture()
+
+
+## The display light and the lit display (back wall, price cards) flicker together; the LED stays steady.
+func _add_flicker() -> void:
+	if not flicker_on or _light == null:
+		return
+	_flicker = PsxFlicker.new()
+	_flicker.name = "Flicker"
+	_flicker.preset = flicker
+	_flicker.seed = flicker_seed
+	_flicker.glow_materials = _glow_mats
+	_light.add_child(_flicker)
 
 
 ## Give this machine its own copy of each emissive material, so glow_color / glow_energy change only this machine.
@@ -206,10 +242,49 @@ func _own_glow_materials() -> void:
 				_glow_mats.append(own)
 
 
+## Own copies of the cabinet material (the glTF material "Vending_Body"), so a skin changes only this machine.
+func _own_body_materials() -> void:
+	_body_mats.clear()
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		for i in m3.mesh.get_surface_count():
+			var m := m3.get_active_material(i) as BaseMaterial3D
+			if m != null and not m.emission_enabled and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+					and String(m.resource_name).begins_with("Vending_Body"):
+				var own := m.duplicate() as BaseMaterial3D
+				m3.set_surface_override_material(i, own)
+				_body_mats.append(own)
+				if _plain_tex == null:
+					_plain_tex = own.albedo_texture
+
+
+## The skin names of this machine ("plain" first).
+func skin_names() -> PackedStringArray:
+	var out := PackedStringArray(["plain"])
+	for k in skins:
+		out.append(String(k))
+	return out
+
+
+func _apply_skin() -> void:
+	if _body_mats.is_empty():
+		return
+	var tex: Texture2D = _plain_tex
+	if skin != "" and skin != "plain":
+		if skins.has(skin):
+			tex = load(String(skins[skin])) as Texture2D
+		else:
+			push_warning("PsxVending %s: no skin '%s' (skins: %s)" % [name, skin, ", ".join(skin_names())])
+	for m in _body_mats:
+		m.albedo_texture = tex
+
+
 func _apply_glow() -> void:
 	for m in _glow_mats:
 		m.emission = glow_color
 		m.emission_energy_multiplier = glow_energy
+	if _flicker != null:
+		_flicker.capture()
 
 
 ## The local position of can k (0 = front) in a lane.

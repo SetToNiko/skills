@@ -31,6 +31,26 @@ func _run() -> void:
 		if ps == null:
 			lines.append("FAIL %s: cannot load %s" % [a["name"], a["glb"]]); fails += 1
 			continue
+		if str(a.get("kit")) == "gondola":
+			var g := PsxKit.gondola(a, {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1])})
+			root.add_child(g)
+			g.position = Vector3(i * 1.0 + 20.0, 0, 0)
+			var shapes := g.body.get_child_count()
+			var gbad: Array = []
+			if g.parts.size() != 6:
+				gbad.append("kit parts %d/6 (%s)" % [g.parts.size(), ", ".join(g.parts.keys())])
+			if g.kit.is_empty():
+				gbad.append("no psx_gondola extras")
+			if g.cans.is_empty():
+				gbad.append("no stock")
+			if shapes == 0:
+				gbad.append("no collision")
+			if gbad.is_empty():
+				lines.append("PASS %s: kit assembled (island 2 bays, 2 end caps, 1 peg bay): %d collision boxes, %d cans" % [a["name"], shapes, g.cans.size()])
+			else:
+				lines.append("FAIL %s: kit %s" % [a["name"], gbad]); fails += 1
+			i += 1
+			continue
 		var p := PsxKit.prop(a)
 		root.add_child(p)
 		p.position = Vector3(i * 1.0, 1.0, 0)
@@ -110,7 +130,16 @@ func _run() -> void:
 							free += 1
 			if free != full - depth:
 				vbad.append("after break: %d cans free, expected %d" % [free, full - depth])
+			for sk in vm.skins:
+				vm.skin = String(sk)
+				var got_tex := false
+				for m in vm._body_mats:
+					got_tex = got_tex or (m.albedo_texture != null and m.albedo_texture.resource_path == String(vm.skins[sk]))
+				if not got_tex:
+					vbad.append("skin %s not applied" % sk)
+			vm.skin = ""
 			if vbad.is_empty():
+				lines.append("PASS %s: %d skins %s" % [a["name"], vm.skins.size(), ", ".join(vm.skin_names())])
 				lines.append("PASS %s: %d cans in %dx%d lanes, %d buttons, lane 0,0 sold out after %d, glass breaks" % [a["name"], full, rows, cols, rows * cols, depth])
 			else:
 				lines.append("FAIL %s: vending %s" % [a["name"], vbad]); fails += 1

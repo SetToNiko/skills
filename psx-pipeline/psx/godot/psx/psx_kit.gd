@@ -26,14 +26,32 @@ static func assets() -> Array:
 ## A prop of a manifest asset. For a family atlas (soda cans), variant picks the brand: the same base mesh
 ## with the texture offset to that cell. Empty: the first variant.
 static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> PsxProp:
-	var p: PsxProp = PsxVending.new() if a.get("vending", false) else PsxProp.new()
-	p.variant = variant
+	var p: PsxProp = PsxVending.new() if a.get("vending", false) else (PsxSoftBag.new() if a.get("soft") else PsxProp.new())
+	if p is PsxVending:
+		# For a machine, `variant` is its skin (PsxKit.prop(asset, false, "pepzi")).
+		var sk = a.get("skins")
+		(p as PsxVending).skins = sk if sk is Dictionary else {}
+		(p as PsxVending).skin = variant
+	else:
+		p.variant = variant
 	p.asset_scene = load(String(a["glb"])) as PackedScene
 	p.lighting = String(a.get("lighting", "hybrid"))
 	p.prop_mass = float(a.get("mass", 0.3))
 	p.freeze = frozen
 	p.name = String(a["name"]) if variant == "" else "%s_%s" % [a["name"], variant]
 	return p
+
+
+## Shelving from a gondola kit asset: config keys are PsxGondola properties (bays, double_sided, end_caps,
+## shelf_heights, peg_bays, stock, stock_depth, stock_seed, interactive, prices, price_default).
+static func gondola(a: Dictionary, config: Dictionary = {}) -> PsxGondola:
+	var g := PsxGondola.new()
+	g.kit_scene = load(String(a["glb"])) as PackedScene
+	g.lighting = String(a.get("lighting", "hybrid"))
+	for k in config:
+		g.set(k, config[k])
+	g.name = String(a["name"])
+	return g
 
 
 ## The manifest asset with this name ({} if none). Game code: PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta").

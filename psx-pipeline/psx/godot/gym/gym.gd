@@ -8,7 +8,7 @@ extends Node3D
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 1.5 m (PsxPlayer).
 
 const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE", "4  STACKING TABLE",
-	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING"]
+	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING", "8  SHELVING", "9  SOFT BAGS"]
 ## Stations in a grid: GRID_COLS per row, each in a CELL (x, z) metres. The throw lane needs ~11 m of depth.
 const GRID_COLS := 3
 const CELL := Vector2(10.0, 14.0)
@@ -22,10 +22,17 @@ var player: PsxPlayer
 var assets: Array = []          # props the player can carry (stations 1 to 5)
 var heavy: Array = []           # props the player pushes (station 6)
 var machines: Array = []        # vending machines (station 7)
+var kits: Array = []            # shelving kits (station 8)
+var softs: Array = []           # soft bags (station 9)
+var state: PsxSceneState        # deterioration of the Gym ([ and ] change it)
+var state_label: Label
 
 
 func _ready() -> void:
 	PsxKit.environment(self)
+	state = PsxSceneState.new()
+	state.name = "SceneState"
+	add_child(state)
 	for i in STATION_NAMES.size():
 		STATIONS.append([STATION_NAMES[i], Vector3((i % GRID_COLS) * CELL.x, 0, -(i / GRID_COLS) * CELL.y)])
 	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
@@ -39,8 +46,12 @@ func _ready() -> void:
 	for a in PsxKit.assets():
 		if a.get("vending", false):
 			machines.append(a)
+		elif str(a.get("kit")) == "gondola":
+			kits.append(a)
 		elif float(a.get("mass", 0.3)) <= PsxPlayer.CARRY_MAX:
 			assets.append(a)
+			if a.get("soft", false):
+				softs.append(a)
 		else:
 			heavy.append(a)
 	_reach(STATIONS[0][1])
@@ -50,6 +61,8 @@ func _ready() -> void:
 	_open(STATIONS[4][1])
 	_push_adjust(STATIONS[5][1])
 	_vending(STATIONS[6][1])
+	_shelving(STATIONS[7][1])
+	_soft_bags(STATIONS[8][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
 	player = PsxPlayer.new()
@@ -57,7 +70,10 @@ func _ready() -> void:
 	_go(0)
 	if "--psx-demo-open" in OS.get_cmdline_user_args():
 		_demo_open.call_deferred()
-	PsxKit.hud(self, "GYM  |  1-7 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
+	state_label = PsxKit.hud(self, "")
+	state_label.position = Vector2(8, 1040)
+	_show_state()
+	PsxKit.hud(self, "GYM  |  1-9 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
 
 
 func _asset(i: int) -> Dictionary:
@@ -79,9 +95,17 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
+		elif event.physical_keycode == KEY_BRACKETLEFT or event.physical_keycode == KEY_BRACKETRIGHT:
+			var step := 0.1 if event.physical_keycode == KEY_BRACKETRIGHT else -0.1
+			state.deterioration = snappedf(state.deterioration + step, 0.1)
+			_show_state()
+
+
+func _show_state() -> void:
+	state_label.text = "Deterioration %.1f  ([ / ] to change)   presets: res://psx/presets/ (edit and save in the editor, live)" % state.deterioration
 
 
 # 1: shelf boards at real heights, colour-coded for reach from the standing eye height (1.6 m).
@@ -184,17 +208,22 @@ func _vending(o: Vector3) -> void:
 	if machines.is_empty():
 		PsxKit.label(self, "No vending machine in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
 		return
+	# One machine for each look (the plain cabinet and each skin), side by side, up to 3.
 	var n := 0
 	var placed: Array[PsxVending] = []
 	for a in machines:
-		var p := PsxKit.prop(a, true)
-		(p as PsxVending).stock_seed = 7 + n
-		add_child(p)
-		p.position = o + Vector3(-0.7 + n * 1.5, 0.0, -1.6)
-		placed.append(p as PsxVending)
-		n += 1
-		if n >= 2:
-			break
+		var looks: Array = ["plain"]
+		if a.get("skins") is Dictionary:
+			looks += (a["skins"] as Dictionary).keys()
+		for look in looks:
+			if n >= 3:
+				break
+			var p := PsxKit.prop(a, true, "" if look == "plain" else String(look))
+			(p as PsxVending).stock_seed = 7 + n
+			add_child(p)
+			p.position = o + Vector3(-1.5 + n * 1.5, 0.0, -1.6)
+			placed.append(p as PsxVending)
+			n += 1
 	# Restore glass: the shards leave the floor and the panes come back (the stock stays as it is).
 	var restore_all := func() -> void:
 		for m in placed:
@@ -202,9 +231,58 @@ func _vending(o: Vector3) -> void:
 				m.restore_glass()
 	var restore := PsxButton.make("Restore glass", restore_all, Color(0.2, 0.55, 0.85))
 	add_child(restore)
-	restore.position = o + Vector3(2.4, 0.0, -0.4)
+	restore.position = o + Vector3(2.9, 0.0, -0.4)
 	PsxKit.label(self, "Aim at a button under a shelf: Q buys that can (the lane runs out).\nPick it up from the tray with E. B breaks the glass: take the cans by hand.\nThe shards stay on the floor; the blue button restores the glass.",
 		o + Vector3(-1.6, 2.3, -0.4), 18, PsxKit.SIGN, false, 0.0, 3.0)
+
+
+# 8: shelving from the gondola kit: a 2-bay island with end caps (one peg bay) and a 2-bay wall unit,
+# stocked with cans (E takes one). The prices are on the orange strips.
+func _shelving(o: Vector3) -> void:
+	if kits.is_empty():
+		PsxKit.label(self, "No shelving kit in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var a: Dictionary = kits[0]
+	var island := PsxKit.gondola(a, {"bays": 2, "double_sided": true, "end_caps": 2, "peg_bays": PackedInt32Array([1]), "stock_seed": 11})
+	add_child(island)
+	island.position = o + Vector3(-1.0, 0, -2.6)
+	var wall := PsxKit.gondola(a, {"bays": 2, "double_sided": false, "stock_seed": 12})
+	add_child(wall)
+	wall.position = o + Vector3(-1.0, 0, -5.6)
+	wall.rotation_degrees = Vector3(0, 180, 0)
+	PsxKit.label(self, "Shelving kit: island (2 bays, end caps, a peg bay) and a wall unit.\nTake a can with E. PsxKit.gondola(asset, {bays, double_sided, end_caps, peg_bays, ...}).",
+		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
+
+
+# 9: soft bags (psx-pipeline 1.16). Bags rest as cheap rigid props; picked up (E) they turn into soft bodies
+# that dangle from the hand, flop when thrown (left mouse) and settle where they land. A 1 m ledge to knock
+# them off, every brand and size on the floor, and a peg-hook bay of small bags.
+func _soft_bags(o: Vector3) -> void:
+	if softs.is_empty():
+		PsxKit.label(self, "No soft bags in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var ledge := StaticBody3D.new()
+	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(2.4, 1.0, 0.6); cs.shape = bx
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; mi.mesh = bm
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.35, 0.33, 0.30); mi.material_override = mat
+	ledge.add_child(cs); ledge.add_child(mi); add_child(ledge)
+	ledge.position = o + Vector3(-1.5, 0.5, -3.0)
+	var x := 0
+	for a in softs:
+		for v in PsxKit.variant_names(a):
+			var on_ledge := PsxKit.prop(a, false, String(v))
+			add_child(on_ledge)
+			on_ledge.position = o + Vector3(-2.5 + x * 0.27, 1.0, -3.0)
+			var floor_bag := PsxKit.prop(a, false, String(v))
+			add_child(floor_bag)
+			floor_bag.position = o + Vector3(-2.5 + x * 0.32, 0.0, -1.2)
+			x += 1
+	if not kits.is_empty():
+		var bay := PsxKit.gondola(kits[0], {"bays": 1, "double_sided": false, "peg_bays": PackedInt32Array([0]), "stock_seed": 21})
+		add_child(bay)
+		bay.position = o + Vector3(1.4, 0, -4.2)
+	PsxKit.label(self, "Soft bags: E picks one up (it dangles from your hand), left mouse throws it.\nKnock the bags off the ledge. Resting bags cost no physics; only moved ones simulate.",
+		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
 
 
 ## Demo for screenshots: godot --path <project> res://gym/gym.tscn -- --psx-demo-open
