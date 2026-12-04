@@ -37,6 +37,8 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 **Work folder.** The work folder is the folder of the plan field "Worktree". It is a separate worktree ("Location: worktree") or the checkout of the user ("Location: checkout"). You write the code of the plan only in the work folder.
 
+**Reuse components.** Before you write a new UI component, look for a shared one in the project (for example `components/base/`) and in the design source. Use it if it fits. If it almost fits, propose a small extension of it (a parameter or a size), not a new component. Write a new component only if none fits, and say why. Do not draw the look of a shared component again with low-level parts (a `Box`, a border, a background).
+
 **Code comments.** Do not add a comment to code that explains itself. Write a comment only when the reason for the code is not clear from the code. Keep each comment short: 0 to 5 lines. If the user wants more detail, the user asks for it or writes it. This rule is for comments and doc comments in the code, not for the notes.
 
 **Session state.** Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <next action>, <date>`. Update it at the end of each phase. From Plan to Close, the plan file holds the state. A new session in another tool reads this line or the active plan, and continues from there.
