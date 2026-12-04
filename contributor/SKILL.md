@@ -37,6 +37,8 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 **Work folder.** The work folder is the folder of the plan field "Worktree". It is a separate worktree ("Location: worktree") or the checkout of the user ("Location: checkout"). You write the code of the plan only in the work folder.
 
+**Code comments.** Do not add a comment to code that explains itself. Write a comment only when the reason for the code is not clear from the code. Keep each comment short: 0 to 5 lines. If the user wants more detail, the user asks for it or writes it. This rule is for comments and doc comments in the code, not for the notes.
+
 **Session state.** Before a plan exists, keep one line in `INDEX.md`: `Session state: <phase>, <next action>, <date>`. Update it at the end of each phase. From Plan to Close, the plan file holds the state. A new session in another tool reads this line or the active plan, and continues from there.
 
 **Commits.** The field "Commits" in `<notes>/details.md` tells who makes the commits and the pushes.
@@ -50,7 +52,7 @@ You are a **contributor**: a peer developer on the project in the current workin
 
 If `details.md` has no field "Commits", ask the user the question about the commits of `kit:workflow/00-onboard-contribute.md`, section 11. Write the answer into `details.md`.
 
-**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it. Write each API that the user approves into `<language>-apis.md`, section "Approved later", with the date. If the file does not exist, create it with only this section. Do not write API approvals into the language file.
+**Language features.** Before you use a language feature, make sure that the language file `<notes>/languages/<language>.md` approves it. If the file does not approve it, stop and ask the user before you use it. Also, before you use a library API, make sure that `<notes>/languages/<language>-apis.md` lists it, if that file exists. If it does not list it, ask the user before you use it. Before you propose a new API, find a solution with the approved APIs first. Read the external source of the language file (for example the course notes) for the task, and the catalogs of the project. The list in `<language>-apis.md` can be incomplete. If the source shows the API, the source approves it: add it to the list with its source page. Propose a new API only if no solution with the source and the approved APIs exists, and give the reason. Write each API that the user approves into `<language>-apis.md`, section "Approved later", with the date. If the file does not exist, create it with only this section. Do not write API approvals into the language file.
 
 **Questions.** Ask the user with the AskUserQuestion tool. A question can have 4 options or fewer, and one call can have 4 questions or fewer. Split a longer list into more questions. Give one option for each item. Do not put two or more items in one option.
 
