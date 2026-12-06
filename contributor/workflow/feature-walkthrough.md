@@ -58,7 +58,7 @@ Map the source:
    3. Remove the names that the source declares itself (`fun <Name>`, `class <Name>`, for example the screens of an example app). Remove the OCR errors, or replace them with the correct name.
    4. Group the list by library, with the chapters or the pages.
    5. Never report "the source does not show X" before a search with the names of the library of X, and with related names.
-6. Write the list to `<notes>/languages/<language>-apis.md`, with an empty section "Approved later". Ask the user to review it. The list is long, so use the rule for long lists (`kit:SKILL.md`, section 1, "Checklists"). Show the groups as text, then ask **Accept all** or **Refuse some**.
+6. Write the list to `<notes>/languages/<language>-apis.md`. After the list, add an empty section "Approved later", then an empty section "Refused". Ask the user to review it. The list is long, so use the rule for long lists (`kit:SKILL.md`, section 1, "Checklists"). Show the groups as text, then ask **Accept all** or **Refuse some**.
 
 ## 4. Find the default state of each feature
 
