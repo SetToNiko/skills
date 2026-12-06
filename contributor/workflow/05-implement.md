@@ -46,9 +46,10 @@ For each step that is not done, in order:
 3. Run the check of the step.
 4. Run `kit:scripts/boundary-check.sh --plan <plan> --step <id>`. If it does not give "OK", stop and do `kit:workflow/boundary-crossing.md`.
 5. Run the formatter and the linter of `details.md` on the changed files.
-6. Make one commit, in the format of `commits.md`, with STE text.
-7. Mark the step as done in the plan (`- [x]`). Add "step <id> done" to the log.
-8. Tell the user in one line: "S2 done: <subject>. Next: S3."
+6. **Code review before the commit.** Stage the files of the step. Run the `code-review` skill on the staged diff, with the inputs of `kit:workflow/06-review.md`, section 1, step 5. Correct each finding, stage the correction, and run items 3 to 5 again. Record in the plan log each finding that you do not correct, with the reason. A finding outside the plan goes to "New issues" with the status `proposed`. Do not give a commit message before this item is done: the user must review code that is already reviewed.
+7. Make one commit, in the format of `commits.md`, with STE text.
+8. Mark the step as done in the plan (`- [x]`). Add "step <id> done" to the log.
+9. Tell the user in one line: "S2 done: <subject>. Next: S3."
 
 When the first step of an issue starts, move the issue to In Progress, as the field "Status changes" of `tools.md` allows. When a step changes a value that the issue text names, update the issue text, or propose the update.
 
@@ -57,7 +58,7 @@ When a step makes a screen look different from the design source of `tools.md`, 
 If the user asks for a change to a step that is staged and not committed:
 1. Change the code, and stage it with the step.
 2. If the change replaces a decision, record it in `decisions.md`. Update the step text in the plan.
-3. Run items 3 to 5 again.
+3. Run items 3 to 6 again.
 
 If the user puts a change into the commit of another step, add its files to the Owns of that step. Record it in the plan log.
 

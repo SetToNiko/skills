@@ -46,6 +46,7 @@ Do this section at the last step of the onboarding, and at a handoff when "Remot
 2. If a remote exists and "Push" is `not set`, ask the user:
    - **Push without asking:** the skill pushes after each save point (section 3).
    - **Ask before each push:** the skill asks before each push.
+   - **The user pushes** (`user`): the skill commits the notes and never pushes them. At a save point and at a handoff, tell the user to push the notes repo.
 3. Write the answers and the date into `sync.md`. Push the notes as "Push" permits.
 
 ## 2. Start of a session
