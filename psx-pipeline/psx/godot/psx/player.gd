@@ -335,14 +335,20 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 
 
-## Walking past resting soft bags makes them wobble (PsxSoftBag.brush), without moving them.
+## Walking past resting soft props makes them wobble (PsxSoftBag.brush, PsxSoftCap.brush), without moving them.
+## Standing on one tells it (stood_on: a PsxSoftCap squashes under the player).
 func _brush_soft() -> void:
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var o := col.get_collider()
+		if o != null and o != held and col.get_normal().y > 0.7 and o.has_method("stood_on"):
+			o.stood_on(self)
 	var v := Vector3(velocity.x, 0, velocity.z)
 	if v.length() < 0.5:
 		return
 	for b in get_tree().get_nodes_in_group(PsxSoftBag.GROUP):
-		var bag := b as PsxSoftBag
-		if bag == held:
+		var bag := b as Node3D
+		if bag == null or bag == held or not bag.has_method("brush"):
 			continue
 		var d := bag.global_position - global_position
 		if absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < 0.55:

@@ -1,8 +1,9 @@
 extends SceneTree
 ## Smoke test of the asset pack (psx-pipeline). Headless:
 ##   godot --headless --path <project> -s res://tests/smoke.gd
-## For each asset in the manifest: it loads, it has a collision shape from the glTF extras,
-## its materials have the pack settings, and it settles on the floor after a drop from 1 m.
+## For each asset in the manifest, and each body of a multi-body asset (psx_body = "separate", named "asset/Node"):
+## it loads, it has a collision shape from the glTF extras (a separate body also its psx_mass), its materials
+## have the pack settings, and it settles on the floor after a drop from 1 m.
 ## Exit code 0 = all pass, 1 = a failure. One line for each check: PASS or FAIL.
 
 const SETTLE_FRAMES := 360        # 6 s at 60 physics frames per second
@@ -55,18 +56,27 @@ func _run() -> void:
 		root.add_child(p)
 		p.position = Vector3(i * 1.0, 1.0, 0)
 		p.rotation = Vector3(0.7, 0.3, 0.5)
-		props.append([a, p])
 		i += 1
-		if p.collision_info.is_empty():
-			lines.append("FAIL %s: no psx_collision in the glTF extras" % a["name"]); fails += 1
-		else:
-			lines.append("PASS %s: collision %s" % [a["name"], p.collision_info])
+		# every body of the asset (multi-body assets, psx_body = "separate": one line each, "asset/Node")
 		var want := BaseMaterial3D.SHADING_MODE_UNSHADED if String(a.get("lighting", "hybrid")) == "painted" else BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		var bad := _bad_materials(p.visual, want)
-		if bad.is_empty():
-			lines.append("PASS %s: materials (shading %d, Nearest Mipmap, cull back)" % [a["name"], want])
-		else:
-			lines.append("FAIL %s: materials %s" % [a["name"], bad]); fails += 1
+		for b in p.bodies():
+			var bn := _body_label(a, b)
+			props.append([bn, b])
+			if b.collision_info.is_empty():
+				lines.append("FAIL %s: no psx_collision in the glTF extras" % bn); fails += 1
+			else:
+				lines.append("PASS %s: collision %s" % [bn, _collision_text(b.collision_info)])
+			if b.body_name != "":
+				var src := b._split_node if b != p else b.visual.find_child(b.body_name, false, false)
+				if src == null or PsxProp.extra(src, "psx_mass", null) == null:
+					lines.append("FAIL %s: no psx_mass in the glTF extras of a separate body" % bn); fails += 1
+				else:
+					lines.append("PASS %s: mass %.3f kg (psx_mass)" % [bn, b.mass])
+			var bad := _bad_materials(b.visual, want)
+			if bad.is_empty():
+				lines.append("PASS %s: materials (shading %d, Nearest Mipmap, cull back)" % [bn, want])
+			else:
+				lines.append("FAIL %s: materials %s" % [bn, bad]); fails += 1
 		var vnames := PsxKit.variant_names(a)
 		if not vnames.is_empty():
 			var fm := PsxProp.family_meta(p.visual)
@@ -88,14 +98,17 @@ func _run() -> void:
 	for f in SETTLE_FRAMES:
 		await physics_frame
 	for pair in props:
-		var a: Dictionary = pair[0]; var p: PsxProp = pair[1]
+		var bn: String = pair[0]; var p: PsxProp = pair[1]
+		if not p.is_inside_tree():
+			lines.append("FAIL %s: the body was not added to the scene" % bn); fails += 1
+			continue
 		var y := p.global_position.y
 		if y < -0.05:
-			lines.append("FAIL %s: fell through the floor (y %.3f)" % [a["name"], y]); fails += 1
+			lines.append("FAIL %s: fell through the floor (y %.3f)" % [bn, y]); fails += 1
 		elif not p.sleeping and p.linear_velocity.length() > 0.05:
-			lines.append("FAIL %s: did not settle in %d frames (speed %.3f m/s)" % [a["name"], SETTLE_FRAMES, p.linear_velocity.length()]); fails += 1
+			lines.append("FAIL %s: did not settle in %d frames (speed %.3f m/s)" % [bn, SETTLE_FRAMES, p.linear_velocity.length()]); fails += 1
 		else:
-			lines.append("PASS %s: settled at y %.3f" % [a["name"], y])
+			lines.append("PASS %s: settled at y %.3f" % [bn, y])
 	# Moving parts: open each asset that has one (PsxProp.open_part). A detached part must land and settle.
 	var x := -3.0
 	for a in assets:
@@ -202,6 +215,18 @@ func _run() -> void:
 		print(l)
 	print("SMOKE TEST: %s (%d failures, %d assets)" % ["PASS" if fails == 0 else "FAIL", fails, assets.size()])
 	quit(1 if fails > 0 else 0)
+
+
+## "kubleys" for a one-body asset, "shoe_pair/Shoe_R" for each body of a multi-body asset.
+func _body_label(a: Dictionary, b: PsxProp) -> String:
+	return String(a["name"]) if b.body_name == "" else "%s/%s" % [a["name"], b.body_name]
+
+
+## The collision extras without the node transform (a multi-body body adds "origin").
+func _collision_text(info: Dictionary) -> String:
+	var d := info.duplicate()
+	d.erase("origin")
+	return str(d)
 
 
 func _bad_materials(n: Node, shading: int) -> Array:

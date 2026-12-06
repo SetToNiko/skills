@@ -76,7 +76,7 @@ The loss multiplies the pixel size, and only when the texture does not fit 256 p
 The defaults are for a scene with many small physics props:
 - **Family atlas:** all variants of a family (for example all bottle-cans) share one 256 px atlas texture and one material. At 256 px/m, a 64 px xs prop is one of 16 cells.
 - **Power-of-two textures** for xs and s props, so they fit atlas cells.
-- **Primitive collision:** a box, cylinder, capsule or sphere, recorded as custom properties (`psx_collision`, `psx_collision_size`, `psx_collision_offset`). Build the `CollisionShape3D` in Godot from these values. Godot is Y up: the Blender offset (x, y, z) becomes (x, z, -y).
+- **Primitive collision:** a box, cylinder, capsule or sphere, recorded as custom properties (`psx_collision`, `psx_collision_size`, `psx_collision_offset`). Build the `CollisionShape3D` in Godot from these values. Godot is Y up: the Blender offset (x, y, z) becomes (x, z, -y). A top-level object with the extra `psx_body: "separate"` (and its own `psx_collision*`, `psx_mass`) becomes its own physics body in Godot (a pair of shoes).
 - **Godot import:** Lossless compression, mipmaps on, and the material filter Nearest Mipmap. Use `MultiMeshInstance3D` for static clutter, and `RigidBody3D` only for props that the player can touch.
 
 ## Dependency check

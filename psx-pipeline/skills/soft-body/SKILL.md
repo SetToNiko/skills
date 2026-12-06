@@ -1,6 +1,6 @@
 ---
 name: soft-body
-description: Make soft PS1/PSX props (preset "bag": crisp bags, sweet bags, sacks) in Blender via Blender MCP for the Godot PsxSoftBag — a solid rigid middle with soft seals and corners animated in the shader, a "soft" weight map exported as UV2, the hold-by-the-seal behaviour, and shelf leaning. Use when plan.setup.soft_body is set.
+description: Make soft PS1/PSX props (preset "bag": crisp bags, sweet bags, sacks; preset "cap": unstructured caps, PsxSoftCap) in Blender via Blender MCP for the Godot PsxSoftBag — a solid rigid middle with soft seals and corners animated in the shader, a "soft" weight map exported as UV2, the hold-by-the-seal behaviour, and shelf leaning. Use when plan.setup.soft_body is set.
 ---
 
 # PSX soft props (pipeline 1.16)
@@ -19,6 +19,18 @@ A soft prop is **not** a physics soft body. Jolt `SoftBody3D` was tried and drop
 - **Resting** (frozen on a shelf or hook): no cost (the physics process is off). The player brushing past makes the seals wobble. Shelf and hook stock wakes by the stock rules (`PsxStockPreset`, 0.5 m/s by default; psx-pipeline:godot-behaviours); another frozen bag is knocked loose by a prop faster than `knock_speed` (2 m/s).
 - **Shelving:** each gondola level is randomly "fit" (only items that stand upright with 2 cm of clearance) or "lean" (a tall bag tilted back, at most 45°, its top against the back panel, using the mesh to find the angle). A level where nothing leans enough falls back to "fit". Small bags hang on the peg hooks by their hang hole.
 
+## The "cap" preset (decided with the user, 2026-12-04, first asset: cap_dad)
+Unstructured caps and soft hats. The same method as the bag: a rigid body, and only the crown deforms in the vertex shader. No SoftBody3D.
+- **Zones:** the crown only. UV2 `soft`: `u` = crown height weight (0 at the band ring, 1 at the apex or button), `v` = crown mask (1 crown and button, 0 brim, strap and buckle). The brim, strap and buckle never bend.
+- **Mesh:** at least 3 vertex rings above the band plus the apex vertex, and 12 segments around. The inner shell is a closure (it may be coarser, and it stays inside the outer shell).
+- **Impact dent:** up to 15 % (decrepit 20 %) along the hit direction, full at 6 m/s. It springs back in 0.25 s. Picking up does not dent.
+- **Wobble:** the crown top sways at most 1 cm behind movement, turning, landing, holding and the player brushing past. It settles in 0.5 s (decrepit ×1.5).
+- **Squash under weight:** the mass resting on the crown flattens it: none at 0.1 kg, full at 2 kg and above. Full = 40 % of the crown height (decrepit 30 %). It springs back in 0.5 s after the prop is removed. The player standing on the cap counts as full weight.
+- **Collision:** a fixed thin box for the brim, plus a crown convex hull whose height scales with the current squash, so a prop on top sinks with the crown.
+- **Lasting crush:** only a hit faster than 6.5 m/s causes it (a drop from hand height lands at about 5.4 m/s, so drops never crush). The dent goes up to 25 % (decrepit 35 %) along the hit direction and adds up over several hits. It pops out over 0.3 s on pickup.
+- **Held:** the standard prop hold, upright, logo towards the player. The wobble stays active.
+- **Godot:** `PsxSoftCap` (manifest `soft_preset: "cap"`), preset `PsxSoftCapPreset` in `res://psx/presets/soft_cap.tres` (Dent, Wobble, Squash, Crush, Held, Resting; pristine + `_decrepit`). Blender export: the crown `psx_collision` box (used for sizes only; Godot replaces it with a hull of the crown vertices) and `psx_collision_brim` + `_size` + `_offset` (the fixed brim box). The UV2 `v` arrives flipped in Godot (glTF V flip): the shader reads the mask as `1 - UV2.y`. The crown band (weight 0) never moves; the squash compresses the part above the band so the top drops by squash x the crown height (opening to apex). Gym station 10 (key 0) demonstrates squash and crush; `tests/soft_cap_test.gd`.
+
 ## Other soft types: NOT decided
 Plush toys, pillows and other complex soft shapes need their own design session with the user before building (the user: "plush toys have more complex shapes"). Do not assume the bag preset fits them. Ask first, and add a new preset section here.
 
@@ -31,7 +43,7 @@ Plush toys, pillows and other complex soft shapes need their own design session 
 
 ## Godot
 - **Tuning:** every number lives in `res://psx/presets/soft_bag.tres` (`PsxSoftPreset`: Seals, Corners, Dent, Held, Resting), each with a pristine and a `_decrepit` value. Edit it in the Inspector and save; a running game reloads it (PsxTuning). A bag can also get its own preset (`PsxSoftBag.preset`). Defaults (user, 2026-12-01): seals 35°/45°, sway 30°/40° with overshoot 0.3, dents 25 %/35 %, corners 2/3 cm.
-- `PsxKit.prop` builds a `PsxSoftBag` for manifest assets with `soft: true` (from `plan.setup.soft_body`).
+- `PsxKit.prop` builds the class of the manifest `soft_preset` (`psx-godot.sh sync` writes it from `plan.setup.soft_body.preset`, default "bag"): `PsxSoftBag` for "bag", `PsxSoftCap` for "cap". `soft: true` only for "bag" (shelf leaning and Gym station 9 use it).
 - `PsxPlayer` calls `on_pickup()`, `on_drop(impulse)` and `hold_target(hand)`, and `brush(velocity)` on bags near the player.
 - Shader instance uniforms (set by PsxSoftBag): `soft_dent` (direction, amount), `soft_flap` (top, bottom, corner, mid height), `soft_dims` (zone length; 0 = not soft, so cans are unaffected).
 - Project setting: Jolt `penetration_slop` 0.004 (the default 2 cm sinks small props visibly into floors and shelves).

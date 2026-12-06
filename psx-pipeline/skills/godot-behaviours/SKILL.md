@@ -13,8 +13,9 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 ## Building blocks
 | Class | Use |
 |---|---|
-| `PsxProp` (RigidBody3D) | every asset prop: collision from extras, family atlas variants, lifts/swivels/casters |
+| `PsxProp` (RigidBody3D) | every asset prop: collision from extras, family atlas variants, lifts/swivels/casters, multi-body split (`psx_body`) |
 | `PsxSoftBag` | soft props, preset "bag" (psx-pipeline:soft-body) |
+| `PsxSoftCap` + `PsxSoftCapPreset` | soft props, preset "cap": crown dent, wobble, squash under weight (crown hull flattens), lasting crush; default `soft_cap.tres` |
 | `PsxVending`, `PsxGondola`, `PsxButton` | machines, shelving kits, Gym buttons |
 | `PsxPreset` (Resource) | base of every preset: setting `x` + `x_decrepit`, `v("x")` / `f("x")` blend by deterioration |
 | `PsxTuning` | `live(path)`: one shared, live-reloaded preset instance (polls file times every 0.5 s); `deterioration`; `snap(colour)` to the pack palette |
@@ -32,8 +33,16 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 3. **Colours that change at run time snap to the pack palette** (`PsxTuning.snap`). If a needed colour is missing, add it to `pack.json` `style.palette` (lead) and say so.
 4. **Idle costs nothing:** resting props turn `set_physics_process(false)` and wake on events (pickup, hit, `sleeping_state_changed`). Frozen stock on shelves stays frozen.
 5. **Each instance its own randomness** (a seed export; 0 = random), so neighbours do not move or flicker in sync.
-6. Player hooks: `on_pickup()`, `on_drop(impulse)`, `hold_target(hand)` (props held off-centre), `brush(velocity)` (soft props near the player). The player drops a held prop stuck more than 0.5 m away after it reached the hand.
+6. Player hooks: `on_pickup()`, `on_drop(impulse)`, `hold_target(hand)` (props held off-centre), `brush(velocity)` (soft props in the group `PsxSoftBag.GROUP` near the player), `stood_on(player)` (the player's floor collider, each frame it stands on it). The player drops a held prop stuck more than 0.5 m away after it reached the hand.
 7. Shader effects per instance use `instance uniform`s (atlas `cell_offset`, soft `soft_*`); shared code goes in a `.gdshaderinc` included by both atlas shaders.
+
+## Multi-body assets (unreleased)
+- Opt-in glTF extra on a **top-level** GLB node: `psx_body: "separate"` (exact key and string). That node becomes its own `PsxProp` with its own `psx_collision` / `psx_collision_size` / `psx_collision_offset` (offset relative to the node origin) and `psx_mass`; its mesh and children go with it. Example: shoe_pair (Shoe_L, Shoe_R, 0.35 kg each).
+- Unmarked nodes stay in the main body exactly as before (one body, the first `psx_collision` found, manifest mass): kubleys (bottle + cap), gondola_kit. If every top-level node is marked, the main body takes the first marked node.
+- API: `split_bodies` (built at once in `build()`), `bodies()` (main + split), `body_name` (the node name, "" for the whole asset), `main_body`. Split bodies are named `<asset>_<Node>` and copy lighting, filter, `interactive`, `freeze`, `freeze_mode`, `variant`.
+- Placement: every body keeps the asset origin (the node keeps its GLB transform under the body, the collider sits at node transform x offset). The main body adds its split bodies to its own parent at the end of the frame it entered the tree, with the main body's transform at that time (so `add_child(p); p.position = ...` works). Code that places bodies itself adds them first (they are skipped then).
+- Pitfall: two bodies of one asset have the same `global_position`; measure with the collider centre, and move one onto another by the centres. A split body is held at its collider centre (`hold_target`; one-body props return the hand unchanged).
+- Gym: `PsxKit.body_masses(a)`; carryable when the heaviest body is <= `CARRY_MAX`. Smoke test lines name each body (`shoe_pair/Shoe_R`) and FAIL a separate body without collider or `psx_mass`.
 
 ## Shelf stock (pipeline 1.18)
 - `PsxGondola` tags every stocked item (shelves, base deck, end caps, peg hooks) with `PsxStock.tag`: `PsxProp.stock = true`, `price` (cents, `_price_of(brand)` at stock time), `price_title` (the manifest variant title, `PsxKit.variant_title`). Only tagged stock wakes; vending lane cans and loose props never do.
@@ -70,13 +79,15 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 - Set a gondola's (any node with frozen kinematic stock) transform before `add_child`: moving it after the build sweeps the kinematic bodies across the world for one step.
 - `PsxProp` turns its physics process off unless it has casters (subclasses such as `PsxSoftBag` turn theirs on when needed).
 - `SoftBody3D`: set its transform BEFORE `add_child` (else its points start at the origin); pinned points ignore `spatial_attachment` (move them with `PhysicsServer3D.soft_body_move_point`); pressure is extremely sensitive. The soft-prop design avoids SoftBody3D entirely (rigid body + shader).
+- glTF flips V: a second UV map written in Blender as (u, v) arrives in Godot as (u, 1 - v). A 0/1 mask in v reads `1 - UV2.y` in the shader (cap preset). Measured on chip_bag_small: the bag's corner weight (UV2.y) is 1.0 in the middle of the bag and about 0.24 at the corners, so the bag corner pull probably acts on the wrong vertices (not fixed yet).
+- Weight on a body: Jolt contact impulses (`get_contact_impulse`) of a box resting on a domed shape are small and noisy while it settles; `PsxSoftCap` takes the larger of the masses of free bodies lying on it (contact normal down) and the impulses. A body asleep keeps stale contacts: when a weight on it wakes or leaves, wake the body (`sleeping = false`) before measuring again.
 - `penetration_slop` default 0.02 m sinks small props visibly; the template sets 0.004.
 - A frozen body's velocity stays at its last value: zero it when you freeze.
 - `get_modified_time` has a 1 s resolution: a test that re-saves a file waits more than 1 s.
 - Gondola shelf collision boxes enclose the front lip (top 1.5 cm above the nominal shelf height); the end-cap back panel sits about 1.5 cm in front of its nominal back line (stock rows keep 1.5 cm, leaning bags 2 cm, from that line).
 
 ## Tests
-- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `presets_test.gd`, `stock_test.gd` (incl. the store layout).
+- One headless script per feature in `tests/` (`extends SceneTree`, `_run.call_deferred()`, `PASS/FAIL` lines, a final `<NAME> TEST: PASS|FAIL (n)` line), plus `smoke.gd` (`psx-godot.sh check`). Existing: `smoke.gd`, `soft_bag_test.gd`, `soft_cap_test.gd`, `presets_test.gd`, `stock_test.gd` (incl. the store layout), `multi_body_test.gd` (marker injected into a fixture of the shoe_pair GLB).
 - Player tests: a `PsxPlayer` walks headless with `Input.action_press("move_forward")`; aim it by setting its position, then `cam.look_at(target)` and `_update_aim()` in the same frame (it falls during a physics frame).
 - Measure against the agreed numbers (angles, distances, timings, counts), test away from the world origin, and check that no unwanted cost runs (idle props, no SoftBody3D).
 - Load each level headless (`res://<level>/<level>.tscn --quit-after 120`) and grep for script errors.

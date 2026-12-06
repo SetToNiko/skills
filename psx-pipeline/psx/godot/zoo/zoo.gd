@@ -92,6 +92,11 @@ func _exhibit(a: Dictionary, pos: Vector3, variant: String = "") -> void:
 	PsxKit.label(self, "10 cm", cube.position + Vector3(-0.05, 0.1, 0), 12, PsxKit.SIGN, true, 0.0, 0.3)
 	var t := "%s\nclass %s   %s tris\n%s px/m   lighting %s" % [a["name"] if variant == "" else "%s: %s" % [a["name"], variant], a.get("size_class", "?"), str(int(a.get("tris", 0))),
 		str(int(a.get("density", 0))), a.get("lighting", "?")]
+	if not p.split_bodies.is_empty():        # a multi-body asset: one exhibit, its bodies at their GLB positions
+		var names: Array = []
+		for b in p.bodies():
+			names.append(b.body_name)
+		t += "\n%d bodies: %s" % [names.size(), ", ".join(names)]
 	PsxKit.label(self, t, pos + Vector3(-0.28, base_h + (2.05 if machine else 0.5), 0), 14, PsxKit.SIGN, true, 0.0, 0.9)
 
 

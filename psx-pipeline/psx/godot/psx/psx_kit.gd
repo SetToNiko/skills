@@ -26,7 +26,7 @@ static func assets() -> Array:
 ## A prop of a manifest asset. For a family atlas (soda cans), variant picks the brand: the same base mesh
 ## with the texture offset to that cell. Empty: the first variant.
 static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> PsxProp:
-	var p: PsxProp = PsxVending.new() if a.get("vending", false) else (PsxSoftBag.new() if a.get("soft") else PsxProp.new())
+	var p: PsxProp = PsxVending.new() if a.get("vending", false) else PsxKit.soft_prop(a)
 	if p is PsxVending:
 		# For a machine, `variant` is its skin (PsxKit.prop(asset, false, "pepzi")).
 		var sk = a.get("skins")
@@ -42,6 +42,30 @@ static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> P
 	return p
 
 
+## The soft preset of a manifest asset ("bag", "cap", or "" if it is not soft). The manifest has soft_preset
+## (plan.setup.soft_body.preset, psx-godot.sh sync); older manifests only soft: true (= "bag").
+static func soft_preset(a: Dictionary) -> String:
+	var sp = a.get("soft_preset")
+	if sp is String and sp != "":
+		return sp
+	return "bag" if a.get("soft", false) else ""
+
+
+## An empty prop of the right class for a non-vending asset: PsxSoftBag (soft preset "bag"), PsxSoftCap ("cap"),
+## else PsxProp. An unknown soft preset is built as a rigid PsxProp with a warning (psx-pipeline:soft-body).
+static func soft_prop(a: Dictionary) -> PsxProp:
+	match PsxKit.soft_preset(a):
+		"bag":
+			return PsxSoftBag.new()
+		"cap":
+			return PsxSoftCap.new()
+		"":
+			return PsxProp.new()
+		var other:
+			push_warning("PsxKit: %s has the unknown soft preset '%s': built as a rigid prop" % [a.get("name", "?"), other])
+			return PsxProp.new()
+
+
 ## Shelving from a gondola kit asset: config keys are PsxGondola properties (bays, double_sided, end_caps,
 ## shelf_heights, peg_bays, stock, stock_depth (0 = the store layout's fill), hook_depth (0 = the layout's fill), stock_seed,
 ## interactive, prices, price_default).
@@ -53,6 +77,28 @@ static func gondola(a: Dictionary, config: Dictionary = {}) -> PsxGondola:
 		g.set(k, config[k])
 	g.name = String(a["name"])
 	return g
+
+
+## The mass of each body of an asset (multi-body assets, psx_body = "separate": one entry per body, from psx_mass;
+## the unmarked rest weighs the manifest mass). One-body assets: [manifest mass]. The Gym sorts by the heaviest body.
+static func body_masses(a: Dictionary) -> Array[float]:
+	var base := float(a.get("mass", 0.3))
+	var out: Array[float] = []
+	var ps := load(String(a.get("glb", ""))) as PackedScene
+	if ps == null:
+		return [base]
+	var v := ps.instantiate()
+	var marked := PsxProp.separate_nodes(v)
+	var rest := 0
+	for c in v.get_children():
+		if c is Node3D and not marked.has(c):
+			rest += 1
+	if rest > 0 or marked.is_empty():
+		out.append(base)
+	for n in marked:
+		out.append(PsxProp.node_mass(n, base))
+	v.free()
+	return out
 
 
 ## The manifest asset with this name ({} if none). Game code: PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta").

@@ -4,12 +4,16 @@ extends Node3D
 ## Stations (keys 1 to 6 teleport): 1 reach heights, 2 pickup distance, 3 throw lane, 4 stacking table,
 ## 5 open the bottle (PsxProp.open_part), 6 push and adjust (heavy props: push, lifts, swivels, casters).
 ## Stations 1 to 5 use the props that the player can carry (mass <= PsxPlayer.CARRY_MAX); station 6 the heavier ones.
+## A multi-body asset (psx_body = "separate", a pair of shoes) spawns as one unit whose bodies are each picked up,
+## thrown and stacked on their own; it counts as carryable when its heaviest body is (PsxKit.body_masses).
 ## Station 7: vending machines (PsxVending): buy with the buttons (Q), break the glass (B), take cans (E).
 ## Station 8: shelving (PsxGondola) inside a PsxStoreArea: frozen stock wakes when hit; aim at an item to see its price.
+## Station 9: soft bags (PsxSoftBag). Station 10 (key 0): soft caps (PsxSoftCap): squash under a 2 kg box or the
+## player, crush against a wall (a launcher: the player's throw is too slow to crush).
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 1.5 m (PsxPlayer).
 
 const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE", "4  STACKING TABLE",
-	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING", "8  SHELVING", "9  SOFT BAGS"]
+	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING", "8  SHELVING", "9  SOFT BAGS", "10  SOFT CAP"]
 ## Stations in a grid: GRID_COLS per row, each in a CELL (x, z) metres. The throw lane needs ~11 m of depth.
 const GRID_COLS := 3
 const CELL := Vector2(10.0, 14.0)
@@ -25,6 +29,7 @@ var heavy: Array = []           # props the player pushes (station 6)
 var machines: Array = []        # vending machines (station 7)
 var kits: Array = []            # shelving kits (station 8)
 var softs: Array = []           # soft bags (station 9)
+var caps: Array = []            # soft caps (station 10, soft preset "cap")
 var state: PsxSceneState        # deterioration of the Gym ([ and ] change it)
 var state_label: Label
 
@@ -49,10 +54,13 @@ func _ready() -> void:
 			machines.append(a)
 		elif str(a.get("kit")) == "gondola":
 			kits.append(a)
-		elif float(a.get("mass", 0.3)) <= PsxPlayer.CARRY_MAX:
+		elif PsxKit.body_masses(a).max() <= PsxPlayer.CARRY_MAX:     # multi-body assets: each body carried on its own
 			assets.append(a)
-			if a.get("soft", false):
-				softs.append(a)
+			match PsxKit.soft_preset(a):
+				"bag":
+					softs.append(a)
+				"cap":
+					caps.append(a)
 		else:
 			heavy.append(a)
 	_reach(STATIONS[0][1])
@@ -64,6 +72,7 @@ func _ready() -> void:
 	_vending(STATIONS[6][1])
 	_shelving(STATIONS[7][1])
 	_soft_bags(STATIONS[8][1])
+	_soft_cap(STATIONS[9][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
 	player = PsxPlayer.new()
@@ -74,7 +83,7 @@ func _ready() -> void:
 	state_label = PsxKit.hud(self, "")
 	state_label.position = Vector2(8, 1040)
 	_show_state()
-	PsxKit.hud(self, "GYM  |  1-9 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
+	PsxKit.hud(self, "GYM  |  1-9, 0 stations  |  E pick up / drop, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
 
 
 func _asset(i: int) -> Dictionary:
@@ -96,7 +105,7 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
 		elif event.physical_keycode == KEY_BRACKETLEFT or event.physical_keycode == KEY_BRACKETRIGHT:
@@ -144,9 +153,10 @@ func _throw(o: Vector3) -> void:
 		var c: Color = PsxKit.GREEN if d <= 4 else (PsxKit.ORANGE if d <= 7 else PsxKit.RED)
 		PsxKit.box(self, Vector3(1.2, 0.005, 0.05), o + Vector3(0, 0.003, -float(d)), c, false)
 		PsxKit.label(self, "%d m" % d, o + Vector3(0.7, 0.2, -float(d)), 18, c, true, 0.0, 0.5)
-	PsxKit.box(self, Vector3(0.8, 0.9, 0.5), o + Vector3(-1.2, 0.45, 0.6), Color(0.42, 0.4, 0.38))
+	# 0.3 m apart (x and z): room for a multi-body asset (a shoe pair is about 0.25 x 0.29 m)
+	PsxKit.box(self, Vector3(1.0, 0.9, 0.7), o + Vector3(-1.2, 0.45, 0.6), Color(0.42, 0.4, 0.38))
 	for i in 6:
-		_spawn(i, o + Vector3(-1.45 + (i % 3) * 0.2, 0.92, 0.5 + (i / 3) * 0.2))
+		_spawn(i, o + Vector3(-1.5 + (i % 3) * 0.3, 0.92, 0.42 + (i / 3) * 0.36))
 	PsxKit.label(self, "Pick up (E), aim, throw (left mouse).\nThrow impulse %.1f x mass." % PsxPlayer.THROW, o + Vector3(-1.6, 1.6, 0.6), 18, PsxKit.SIGN, false, 0.0, 2.5)
 
 
@@ -304,6 +314,61 @@ func _soft_bags(o: Vector3) -> void:
 		add_child(bay)
 	PsxKit.label(self, "Soft bags: E picks one up (it dangles from your hand), left mouse throws it.\nKnock the bags off the ledge. Resting bags cost no physics; only moved ones simulate.",
 		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.2)
+
+
+# 10: soft caps (PsxSoftCap, soft preset "cap"). Left: a cap on the floor and a button that drops a 2 kg box on
+# it (the crown squashes and the box sinks with it; stand on the cap: full squash). Right: a cap and a wall; the
+# button launches the cap at the wall at 9 m/s (faster than crush_min_speed 6.5 m/s: a lasting crush that adds up
+# over hits). Pick the crushed cap up (E): it pops out. The player's own throw (about 4 m/s) only dents.
+func _soft_cap(o: Vector3) -> void:
+	if caps.is_empty():
+		PsxKit.label(self, "No soft caps in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var a: Dictionary = caps[0]
+	# squash demo
+	var spot := o + Vector3(-1.4, 0.0, -1.6)
+	var squash_cap := PsxKit.prop(a)
+	add_child(squash_cap)
+	squash_cap.position = spot
+	PsxKit.box(self, Vector3(0.5, 0.005, 0.5), spot + Vector3(0, 0.002, 0.05), PsxKit.GREEN.darkened(0.4), false)
+	var crate: Array = [null]
+	var drop_box := func() -> void:
+		if crate[0] != null and is_instance_valid(crate[0]) and crate[0] != player.held:
+			crate[0].queue_free()
+		var rb := RigidBody3D.new()
+		rb.name = "Box2kg"
+		rb.mass = 2.0
+		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(0.16, 0.12, 0.16); cs.shape = bs
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bs.size; mi.mesh = bm
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.55, 0.42, 0.25)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		mi.material_override = mat
+		rb.add_child(cs); rb.add_child(mi)
+		add_child(rb)
+		var at: Vector3 = squash_cap.global_position if is_instance_valid(squash_cap) else spot
+		rb.global_position = at + Vector3(0, 0.45, 0.0)
+		crate[0] = rb
+	var b1 := PsxButton.make("Drop a 2 kg box", drop_box, Color(0.2, 0.55, 0.85))
+	add_child(b1)
+	b1.position = o + Vector3(-2.6, 0.0, -0.9)
+	# crush demo
+	var wall_x := 2.9
+	PsxKit.box(self, Vector3(0.2, 1.2, 2.0), o + Vector3(wall_x + 0.1, 0.6, -1.6), Color(0.42, 0.4, 0.38))
+	var crush_cap := PsxKit.prop(a) as PsxSoftCap
+	add_child(crush_cap)
+	crush_cap.position = o + Vector3(1.2, 0.0, -1.6)
+	var launch := func() -> void:
+		if not is_instance_valid(crush_cap) or crush_cap == player.held:
+			return
+		crush_cap.freeze = false
+		crush_cap.global_transform = Transform3D(Basis(Vector3.UP, PI / 2.0), o + Vector3(wall_x - 1.0, 0.45, -1.6))
+		crush_cap.angular_velocity = Vector3.ZERO
+		crush_cap.launch(Vector3(9.0, 0.0, 0.0))
+	var b2 := PsxButton.make("Launch the cap at the wall (9 m/s)", launch)
+	add_child(b2)
+	b2.position = o + Vector3(0.6, 0.0, -0.6)
+	PsxKit.label(self, "Soft cap (PsxSoftCap, soft_cap.tres): only the crown deforms.\nLeft: Q on the blue button drops a 2 kg box: the crown squashes (40 %) and the box sinks with it.\nStand on the cap: full squash. Right: Q launches the cap at the wall at 9 m/s: a lasting crush\n(only above 6.5 m/s, adds up). Pick it up (E): it pops out. Your throw (4 m/s) only dents.",
+		o + Vector3(-1.8, 2.3, -0.6), 18, PsxKit.SIGN, false, 0.0, 3.4)
 
 
 ## Demo for screenshots: godot --path <project> res://gym/gym.tscn -- --psx-demo-open

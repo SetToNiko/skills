@@ -10,7 +10,7 @@ Each asset pack has one Godot project: `pack.json` `godot_project` (default `~/g
 | Level | Article definition | What the template shows |
 |---|---|---|
 | Zoo | "This is for 3D art assets, items, and NPCs, for VFX, audio, materials, for vignettes, and art directors." | Every asset, generated from `psx_manifest.json`. One row for each family or class. Scale references: 1 m floor grid, a 1.75 m person, a 10 cm cube. Three lighting setups (L). A label with the data of each asset. |
-| Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts (props up to `PsxPlayer.CARRY_MAX`, 8 kg), and station 6 push and adjust for heavier props. Green easy, orange possible, red not possible. Teleport keys 1 to 6. |
+| Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts (props up to `PsxPlayer.CARRY_MAX`, 8 kg), and station 6 push and adjust for heavier props; 7 vending, 8 shelving, 9 soft bags, 10 soft caps. Green easy, orange possible, red not possible. Teleport keys 1 to 9 and 0 (station 10). |
 | Museum | "This is for technology & systems, for shaders & rendering, and for physics & prefabs." | The systems, working: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas and MultiMesh, pixel size. Each room has text and links to the docs. |
 
 The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, else `~/.claude/skills/psx-pipeline/psx/`). It needs `godot` (4.4 or later) and `jq`.
@@ -22,7 +22,7 @@ The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, el
    3. It writes `psx_manifest.json` from `pack.json` and the plans. The Zoo, the Gym and the Museum read this file at each start, so no level needs manual changes.
    4. It sets the texture imports (Lossless, mipmaps on, no VRAM compression in 3D), and imports headless.
 2. `bash psx-godot.sh check <pack folder>`: the headless smoke test. It tests each asset:
-   - it loads, and it has a collision shape from the glTF extras
+   - it loads, and it has a collision shape from the glTF extras (multi-body assets: every body, named `asset/Node`, and the `psx_mass` of each separate body)
    - its materials have the pack settings
    - it settles after a drop from 1 m Exit code 0 = pass.
 3. If the smoke test fails, report each FAIL line to the lead with the owning stage (export, detailing, materials-assembly). Do not change the project scripts to make a test pass.
@@ -37,6 +37,7 @@ The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, el
 - Do not edit `assets/` or `psx_manifest.json` by hand. `sync` writes them.
 - `psx/psx_prop.gd` (class `PsxProp`) is for the game too. It builds the collision from the glTF extras. It also sets the materials for the lighting mode: per-vertex for hybrid and engine, unshaded for painted, Nearest Mipmap, back faces culled.
 - `PsxProp.open_part()` opens a moving part from its `psx_interact` data (detach, hinge, slide). A detached part (a cap) becomes its own physics body. Use it with `await`.
+- Multi-body assets: a top-level GLB node with the glTF extra `psx_body: "separate"` (plus its own `psx_collision*` and `psx_mass`) becomes its own physics prop (a pair of shoes: two bodies). Unmarked nodes stay one body as before. The Zoo shows one exhibit with the bodies at their GLB positions; the Gym puts the asset on stations 1-5 when each body is <= 8 kg, and each body is picked up, thrown and stacked on its own (psx-pipeline:godot-behaviours).
 - `PsxProp.interactive = false` for showcase props: the player cannot aim at them, pick them up or open them.
 - Godot 4.3 and later import glTF extras as node metadata. If the smoke test reports "no psx_collision in the glTF extras", examine the export (`export_extras`) first.
 
@@ -72,3 +73,7 @@ An asset can ship extra base-colour textures for the same model in `<asset dir>/
 - Fill (1.19): the gondola kit has 0.60 m bays; shelves hold 7 cans per row; `fill_fraction` 0.5 (default) stocks half the rows that fit (rounded up), spread front to back; leaning family bags packed at the back; each peg row has 2 hooks with 2 bags each, spread along the hook. Station 8 and the Zoo exhibit are placed from the kit's sizes.
 - Store layout (1.19): facings and fill come from `PsxStoreLayout` (`psx/presets/store_layout.tres`: 5 facings per bay level spread evenly, 1 family bag centred, fill 0.5; edit it while the game runs and the shelves restock). A `PsxStoreArea` can set its own `layout` for the gondolas inside it; station 8's area leaves it empty (= the default). Gym island: 205 items (wall unit 54); Zoo exhibit: 104.
 
+## Soft caps (unreleased)
+- Manifest `soft_preset` ("bag" or "cap", from `plan.setup.soft_body.preset`); `PsxKit.prop` builds `PsxSoftCap` for "cap" (`soft` stays false for caps: no shelf leaning).
+- Gym station 10 SOFT CAP (key 0): the blue button drops a 2 kg box on a cap (the crown squashes 40 % and the box sinks with it; stand on the cap for full squash); the red button launches a cap at the wall at 9 m/s (lasting crush, only above 6.5 m/s); pick the crushed cap up (E) and it pops out. Preset `res://psx/presets/soft_cap.tres` (live).
+- Tests: `tests/soft_cap_test.gd`.

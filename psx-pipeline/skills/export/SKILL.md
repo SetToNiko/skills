@@ -29,6 +29,7 @@ Same as psx-pipeline:variants-kits (`psx_game`).
 - **Families:** one file per variant, or one file with every variant as a separate object. Atlas families share the texture file. A family with `variant_strategy: "atlas_offset"` (psx-pipeline:variants-kits A.4) exports **one** GLB: only its export object, with the `psx_variants` offsets as extras. Godot applies the offset per instance (`psx_atlas.gdshader`).
 - **Kits:** one file per component, sockets included as empties, plus the core.
 - Custom props (`psx_interact`, `psx_min`/`psx_max`, `psx_kit`/`psx_slot`) go as glTF extras or FBX user properties.
+- `psx_body` = `"separate"` (string) on each root object of an asset that holds several independent physics props in one GLB (a pair of shoes). Each such root becomes its own RigidBody3D with its own collider from its `psx_collision*` extras and its mass from `psx_mass`. Do not join the objects. Without it, the engine makes one body for the whole file.
 
 ## Filtering in engine (tell the user)
 - glTF: Blender writes **NEAREST** samplers for Closest images.

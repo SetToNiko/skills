@@ -5,6 +5,11 @@ extends RigidBody3D
 ## psx_collision_offset) and sets its materials for the lighting mode of the pack:
 ## per-vertex shading (hybrid, engine) or unshaded (painted), Nearest Mipmap filter,
 ## back faces culled. Use it in the game too, not only in the zoo, gym and museum.
+## Multi-body assets (pipeline 1.20): a top-level GLB node with the extra psx_body = "separate" becomes its own
+## PsxProp (a sibling RigidBody3D) with that node's own psx_collision and psx_mass; its mesh and children go with it.
+## Unmarked nodes stay in this body exactly as before. If every top-level node is marked, this body takes the
+## first one. All bodies of an asset share the asset origin (the GLB positions are kept); the split bodies join
+## this body's parent at the end of the frame it entered the tree (split_bodies, bodies(); built at once).
 
 @export var asset_scene: PackedScene
 @export_enum("hybrid", "painted", "engine") var lighting: String = "hybrid"
@@ -32,6 +37,18 @@ var collision_info: Dictionary = {}
 var visual: Node3D
 var _casters: Array[Node3D] = []
 
+## Multi-body assets (psx_body = "separate"): the GLB node this body was built from ("" = the whole asset).
+var body_name := ""
+## The other bodies split off this asset (built with it, added to this body's parent). Empty for one-body assets.
+var split_bodies: Array[PsxProp] = []
+## The body that built the asset (null on the main body itself).
+var main_body: PsxProp
+var _split_node: Node3D          # set on a split body before build: its content (instead of asset_scene)
+var _hold_offset := Vector3.ZERO # the collision centre of a split body: the player holds it there, not at the asset origin
+## The glTF extra that marks a top-level node as its own body, and its value.
+const BODY_KEY := "psx_body"
+const BODY_SEPARATE := "separate"
+
 ## A free hinge (psx_max - psx_min >= FREE_TURN degrees) with its pivot lower than CASTER_HEIGHT
 ## above the prop origin is a caster. Higher, it is a swivel (a chair seat).
 const FREE_TURN := 359.0
@@ -46,11 +63,30 @@ const ATLAS_SHADER_UNSHADED := preload("res://psx/psx_atlas_unshaded.gdshader")
 
 
 func _ready() -> void:
-	if asset_scene != null and visual == null:
+	if (asset_scene != null or _split_node != null) and visual == null:
 		build()
+	if not split_bodies.is_empty():
+		_place_split.call_deferred()      # after the caller set this body's position (add_child, then position)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for p in split_bodies:            # split bodies never placed in the tree would leak
+			if is_instance_valid(p) and not p.is_inside_tree():
+				p.free()
 
 
 func build() -> void:
+	if _split_node != null:
+		visual = Node3D.new()
+		visual.name = "Visual"
+		add_child(visual)
+		visual.add_child(_split_node)     # keeps its GLB transform: the body origin is the asset origin
+		body_name = String(_split_node.name)
+		mass = maxf(prop_mass, 0.01)
+		collision_info = PsxProp.node_collision(_split_node)
+		_finish_build()
+		return
 	visual = asset_scene.instantiate() as Node3D
 	add_child(visual)
 	mass = maxf(prop_mass, 0.01)      # kits (gondola) have mass 0 in the pack: a body needs > 0
@@ -58,12 +94,28 @@ func build() -> void:
 	if not PsxProp.family_meta(visual).is_empty():
 		PsxProp.use_atlas_materials(visual, lighting)
 		set_variant(variant)
-	collision_info = PsxProp.collision_meta(visual)
+	var marked := PsxProp.separate_nodes(visual)
+	if marked.is_empty():
+		collision_info = PsxProp.collision_meta(visual)
+	else:
+		_split(marked)
+	_finish_build()
+
+
+func _finish_build() -> void:
 	var cs := PsxProp.make_shape(collision_info)
 	if cs != null:
 		add_child(cs)
 		if show_collision:
 			add_child(PsxProp.make_shape_preview(collision_info))
+		if body_name != "":
+			_hold_offset = cs.position
+		for ex in collision_info.get("extra", []):
+			var xs := PsxProp.make_shape(ex)
+			xs.name = "Collision_%s" % ex["name"]
+			add_child(xs)
+			if show_collision:
+				add_child(PsxProp.make_shape_preview(ex))
 	_casters = parts_with_role("caster")
 	set_physics_process(not _casters.is_empty())     # only casters need it: a shop full of props costs nothing
 	if not _casters.is_empty():
@@ -71,6 +123,97 @@ func build() -> void:
 		pm.friction = CASTER_FRICTION
 		physics_material_override = pm
 		angular_damp = 3.0
+
+
+# ------------------------------------------------------------------ multi-body assets (psx_body, pipeline 1.20)
+## The top-level nodes of an instantiated asset marked with the extra psx_body = "separate".
+static func separate_nodes(v: Node) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for c in v.get_children():
+		if c is Node3D and String(PsxProp.extra(c, BODY_KEY, "")) == BODY_SEPARATE:
+			out.append(c)
+	return out
+
+
+## One glTF extra of a node (the "extras" dictionary or one metadata entry per key), else fallback.
+static func extra(n: Node, key: String, fallback = null):
+	if n.has_meta("extras"):
+		var e = n.get_meta("extras")
+		if e is Dictionary and e.has(key):
+			return e[key]
+	return n.get_meta(key, fallback)
+
+
+## The mass of a marked node (its psx_mass extra), else fallback.
+static func node_mass(n: Node, fallback: float) -> float:
+	var m = PsxProp.extra(n, "psx_mass", null)
+	return float(m) if m != null else fallback
+
+
+## The collision of one body node (its own psx_collision or the first one below it), placed by the node's
+## transform inside the asset ("origin"). {} if it has none.
+static func node_collision(n: Node3D) -> Dictionary:
+	var info := PsxProp.collision_meta(n)
+	if not info.is_empty():
+		info["origin"] = n.transform
+		for ex in info.get("extra", []):
+			ex["origin"] = n.transform
+	return info
+
+
+## Split the marked nodes off into their own bodies. This body keeps the unmarked nodes, or the first marked
+## node when every node is marked.
+func _split(marked: Array[Node3D]) -> void:
+	var own: Node3D = null
+	var rest := visual.get_children().filter(func(c: Node) -> bool: return c is Node3D and not marked.has(c))
+	if rest.is_empty():
+		own = marked.pop_front()
+	for n in marked:
+		var p := PsxProp.new()
+		p.name = "%s_%s" % [name, n.name]
+		p.lighting = lighting
+		p.filter_override = filter_override
+		p.interactive = interactive
+		p.show_collision = show_collision
+		p.variant = variant
+		p.freeze = freeze
+		p.freeze_mode = freeze_mode
+		p.prop_mass = PsxProp.node_mass(n, prop_mass)
+		p.main_body = self
+		visual.remove_child(n)
+		p._split_node = n
+		p.build()                          # built now (collider, mass, body_name): usable before it enters the tree
+		split_bodies.append(p)
+	if own != null:
+		body_name = String(own.name)
+		mass = maxf(PsxProp.node_mass(own, prop_mass), 0.01)
+		collision_info = PsxProp.node_collision(own)
+	else:
+		collision_info = PsxProp.collision_meta(visual)
+
+
+func _place_split() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	for p in split_bodies:
+		if is_instance_valid(p) and not p.is_inside_tree():
+			p.transform = transform        # before add_child: same parent, so the GLB positions are kept
+			parent.add_child(p)
+
+
+## Every body of this asset: this one and the split bodies.
+func bodies() -> Array[PsxProp]:
+	var out: Array[PsxProp] = [self]
+	for p in split_bodies:
+		if is_instance_valid(p):
+			out.append(p)
+	return out
+
+
+## Player hook: where the body origin goes so the hand holds it at its collision centre. One-body props: the hand.
+func hold_target(hand: Vector3) -> Vector3:
+	return hand - global_basis * _hold_offset
 
 
 ## The hover price line ("Talkers  $1.20"), or "" for an item without a price (loose props, vending cans).
@@ -86,7 +229,11 @@ static func collision_meta(n: Node) -> Dictionary:
 	if n.has_meta("extras"):
 		var e = n.get_meta("extras")
 		if e is Dictionary and e.has("psx_collision"):
-			return {"shape": str(e["psx_collision"]), "size": e["psx_collision_size"], "offset": e["psx_collision_offset"]}
+			var info := {"shape": str(e["psx_collision"]), "size": e["psx_collision_size"], "offset": e["psx_collision_offset"]}
+			var more := PsxProp._extra_shapes(e)
+			if not more.is_empty():
+				info["extra"] = more          # only assets with named extra shapes (a cap's brim) get the key
+			return info
 	if n.has_meta("psx_collision"):
 		return {"shape": str(n.get_meta("psx_collision")), "size": n.get_meta("psx_collision_size"), "offset": n.get_meta("psx_collision_offset")}
 	for c in n.get_children():
@@ -94,6 +241,22 @@ static func collision_meta(n: Node) -> Dictionary:
 		if not r.is_empty():
 			return r
 	return {}
+
+
+## Further named shapes of the same node: psx_collision_<part> (shape), psx_collision_<part>_size and
+## psx_collision_<part>_offset (a cap's brim box: psx_collision_brim). Each becomes one more CollisionShape3D
+## named "Collision_<part>" on the same body.
+static func _extra_shapes(e: Dictionary) -> Array:
+	var out: Array = []
+	for k in e:
+		var key := String(k)
+		if not key.begins_with("psx_collision_") or key.ends_with("_size") or key.ends_with("_offset"):
+			continue
+		var part := key.trim_prefix("psx_collision_")
+		if not e.has(key + "_size"):
+			continue
+		out.append({"name": part, "shape": str(e[key]), "size": e[key + "_size"], "offset": e.get(key + "_offset", [0.0, 0.0, 0.0])})
+	return out
 
 
 ## Blender is Z up, Godot is Y up: the offset (x, y, z) becomes (x, z, -y).
@@ -121,6 +284,8 @@ static func make_shape(info: Dictionary) -> CollisionShape3D:
 			var s := BoxShape3D.new()
 			s.size = Vector3(float(size[0]), float(size[2]), float(size[1])); cs.shape = s
 	cs.position = PsxProp._offset(info)
+	if info.has("origin"):                 # a body node of a multi-body asset: its transform inside the asset
+		cs.transform = (info["origin"] as Transform3D) * cs.transform
 	return cs
 
 
@@ -146,6 +311,8 @@ static func make_shape_preview(info: Dictionary) -> MeshInstance3D:
 	mat.no_depth_test = false
 	mi.material_override = mat
 	mi.position = PsxProp._offset(info)
+	if info.has("origin"):
+		mi.transform = (info["origin"] as Transform3D) * mi.transform
 	return mi
 
 

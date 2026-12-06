@@ -118,7 +118,8 @@ do_sync() {
        variants: ($a.variants // null),
        vending: ($plan.setup.vending != null),
        kit: ($plan.setup.kit.kit // null),
-       soft: ($plan.setup.soft_body != null),
+       soft: ($plan.setup.soft_body != null and (($plan.setup.soft_body.preset // "bag") == "bag")),
+       soft_preset: (if $plan.setup.soft_body != null then ($plan.setup.soft_body.preset // "bag") else null end),
        skins: (if ($skins | length) > 0 then $skins else null end)}' >> "$tmp"
     n=$((n + 1))
   done < <(jq -c '.assets[] | select(.export != null)' "$PACK_JSON")
