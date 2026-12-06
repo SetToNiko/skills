@@ -309,3 +309,9 @@ Notes from the user during `/contributor test` on `a26-420-5gm-bb-tp2-group-8`. 
 - **Request:** before the skill writes a function, it compares it with an API of a family that the project already uses (osmdroid, for example). Lines of code are the proxy for simplicity. The skill shows the options and asks the user.
 - **Applied:** `SKILL.md`, section 1, rule "Function or API" (after "Language features").
 - **Test:** `timeAgo` (own function with plurals, 43 lines) against `DateUtils.getRelativeTimeSpanString` (7 lines). The user selected `DateUtils`.
+
+## Skill update at start (the user, 2026-12-05)
+
+- **Request:** each time the skill starts, it pulls its own repo, so that each machine has the newest skill. It skips the pull when the skill repo is not on `main`.
+- **Applied:** `SKILL.md`, section 2, paragraph "Skill update" before step 1. The pull is `--ff-only`. A failed pull does not stop the session.
+- **Context:** the user moves sessions between machines. Notes already pull at the start (`workflow/notes-sync.md`, section 2) and push at each save point.

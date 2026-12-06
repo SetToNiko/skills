@@ -108,6 +108,12 @@ If the user closes a question without an answer, do not ask the same question ag
 
 ## 2. Find the project and its notes
 
+**Skill update.** Do this before step 1. `<kit>` is the folder of this skill.
+- Run `git -C <kit> branch --show-current`. If the folder is not in a git repo, skip the skill update.
+- If the branch is not `main`, do not pull. Tell the user in one line: the branch, and that the skill did not update.
+- Else, run `git -C <kit> pull --ff-only`. If the pull fails, tell the user the error in one line, and continue with the local skill. Do not merge, rebase, or stash.
+- If the pull got new commits, tell the user each one in one line (`git -C <kit> log --oneline <old HEAD>..HEAD`). If `SKILL.md` changed, read it again before step 1.
+
 Do these steps in this order at the start of each session:
 1. **Dependencies.** Run `kit:scripts/check-deps.sh`.
    - `STOP`: tell the user each missing required tool, its reason, and how to install it on this system. Wait until the user tells you that the tools are installed. Then run the script again.
