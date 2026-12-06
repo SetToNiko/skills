@@ -297,3 +297,15 @@ Notes from the user during `/contributor test` on `a26-420-5gm-bb-tp2-group-8`. 
 - **Checkout state (report problem 3):** the explorer reads only committed files at `HEAD`. If the checkout is not on the default branch, the session asks the user to continue or stop. `details.md` records the branch.
 - **Parent folder (report problem 1):** `project-key.sh` gives `status=multi` when the folder is not a git repository and two or more child folders are.
 - **Detection (report problem 4):** catalogs have an optional section "Exclude" with globs of file names. The Kotlin catalog excludes `*.gradle.kts` and `Example*Test.kt`.
+
+## Simplicity first (the user, 2026-12-05)
+
+- **Request:** simplicity is always the first and most important priority. When the user wants to add complexity (contribute or co-create mode), the skill does a grilling session to clarify the requirements, and plans to reduce the added complexity as much as possible.
+- **Applied:** `SKILL.md`, section 1, rules "Simplicity first" and "Added complexity" (top of the section). `workflow/04-plan.md`, section 2, one line that links to them.
+- **Context:** project `BdeB-Org-a26-420-5gm-bb-tp2-group-8`, plan 016. Two Firestore collections (`users`, `Player`) held the same person.
+
+## Function or API (the user, 2026-12-05)
+
+- **Request:** before the skill writes a function, it compares it with an API of a family that the project already uses (osmdroid, for example). Lines of code are the proxy for simplicity. The skill shows the options and asks the user.
+- **Applied:** `SKILL.md`, section 1, rule "Function or API" (after "Language features").
+- **Test:** `timeAgo` (own function with plurals, 43 lines) against `DateUtils.getRelativeTimeSpanString` (7 lines). The user selected `DateUtils`.

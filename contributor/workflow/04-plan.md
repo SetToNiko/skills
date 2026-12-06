@@ -30,6 +30,7 @@ During the grilling:
 - Write the goal and the out-of-scope items into the plan as soon as the user decides them.
 - When the grilling finds work that is outside the task, add it to "New issues" in the plan. Do not create the issue yet.
 - Use the push-back rule of `kit:SKILL.md`, section 1.
+- Use the rules "Simplicity first" and "Added complexity" of `kit:SKILL.md`, section 1. For each part that the task adds, ask if a part that exists can do the work. Give the simplest version first. Ask about each addition above it.
 
 ## 3. Architecture pass
 
