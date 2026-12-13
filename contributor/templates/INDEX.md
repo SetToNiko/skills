@@ -8,6 +8,10 @@ Active on: none
 
 <!-- The machine of the active session: `Active on: <hostname>, <date>`, or `none` after a handoff (`kit:workflow/notes-sync.md`, section 2). -->
 
+Status page: none
+
+<!-- The URL of the status page of this project, or `none`. Its source is `status.html` in this folder (`kit:SKILL.md`, section 1, "Status summary"). -->
+
 | File | Contents | Read it when |
 |---|---|---|
 | `details.md` | Root, remote, mode, languages, commands, artifact location, drift-check commit | Always |

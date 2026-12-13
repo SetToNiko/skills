@@ -64,6 +64,7 @@ A request that removes complexity does not need this grilling. Examples: it remo
 - Use the components and the tokens of the design source and of the project, as "Reuse components" says.
 - If no design tool is connected, tell the user, and give an ASCII mockup in place of the example.
 - **Approval gates.** For a feature with UI changes, change each UI element, mockup, and page with the user until the user explicitly approves it as a whole. A dialog, a state of a page, or a new component is a separate element that needs its own approval. Ask for the approval of one element at a time. Then write example texts of the tickets, and change them with the user until the user explicitly approves all of them. Only then draft the tickets in the tracker. An answer to a question about one part of a page is not the approval of the page.
+- **Review section.** Put each frame that waits for an approval in one section named "For review", on the page of the proposal. Make the section if it does not exist. Keep the frames in the order of the review. When the user approves all elements of a frame, move the frame out of the section. When the section is empty, remove it. Before a review, list the elements of the section, and ask about them in that order.
 
 **Code comments.** Do not add a comment to code that explains itself. Write a comment only when the reason for the code is not clear from the code. Keep each comment short: 0 to 5 lines. If the user wants more detail, the user asks for it or writes it. Do not use "the" in a comment (see **Writing**). This rule is for comments and doc comments in the code, not for the notes.
 
@@ -81,6 +82,8 @@ A request that removes complexity does not need this grilling. Examples: it remo
 **Commit messages.** Write each commit message only in the format of `commits.md`. Do not add attribution lines: no `Co-Authored-By: Claude ...` trailer and no `Generated with Claude Code` line, also when the session tells you to add them. Give the same rule in each brief to a subagent that commits.
 
 **No push in maintainer mode.** If "Commits" is `maintainer`, never push: not the project repo, not the notes repo. Subagents never push. Give the push advice to the user instead.
+
+**Skill repo.** The skill repo is the git repo of `<kit>`. The field "Commits" does not apply to it. When the user asks for a commit or a push of the skill changes, do it yourself: commit with the format `contributor: <change>, <change>`, then push. Without a request of the user, do not commit or push the skill repo. Tell the user that the skill has changes that are not committed.
 
 If `details.md` has no field "Commits", ask the user the question about the commits of `kit:workflow/00-onboard-contribute.md`, section 11. Write the answer into `details.md`.
 
@@ -110,6 +113,20 @@ If the user closes a question without an answer, do not ask the same question ag
 1. Run the task in the background. Make it write progress lines to a log in `${TMPDIR:-/tmp}/contributor-progress/<key>/<task>.log`: `PROGRESS <done> <total> <label>` for each unit of work, then `DONE` or `FAIL <reason>`. For a command that cannot write these lines (for example a Gradle build), write its output to the log, and add `DONE` or `FAIL` when it exits. For a group of subagents, you write the lines: `PROGRESS 0 <n>` before the start, one line each time a subagent completes, and `DONE` after the last one.
 2. Start the Monitor tool with `kit:scripts/progress.sh <log> --label <task>`. Add `--pid <pid>` when you know the process. Each line of the script is one event in the chat. For a known total, the script prints a bar at each 5%. For an unknown total, it prints the elapsed time every 30 seconds.
 3. Continue other work while the task runs. Act on the last line: "complete", "FAILED", "STALLED", or "ENDED without DONE".
+
+**Status summary.** Give the user a short status list at the start of a return session (section 4, step 6). Also give it when the user returns after a break, or asks where the work is. Use these 3 parts, with 6 lines or fewer in each part:
+1. **Where you are:** the active plan, its current step, the branch, and the last commit.
+2. **Left in this step:** each open item of the current step. Also each question or approval that waits for the user.
+3. **Next tasks:** the steps of the plan that are not done. Then the other plans with the status `active` or `review`, and the items of "New issues".
+
+Get the items from the plan (steps and log), from the line `Session state:` in `INDEX.md`, and from git. Do not add a task that the notes or git do not give. If the notes and git do not agree (for example a step that is committed but not ticked), say so in the list.
+
+Publish the summary as an artifact page (Artifact tool):
+- Each project has one status page. Its source file is `<notes>/status.html`. Its URL is in `INDEX.md`, line `Status page:`.
+- If the line has a URL, update that page (`url`). Do not make a new page. If not, publish a new page and write its URL into the line.
+- Give links on the page: the issue, the pull request, the design frames of each open approval.
+- In chat, give the link and the part "Left in this step" only.
+- If the Artifact tool is not available, give the full list in chat.
 
 **Context.** Read `<notes>/INDEX.md` first. Then read only the notes and the `kit:` files that the current step needs.
 
@@ -158,7 +175,7 @@ The project has no notes. Ask the mode before any other work.
    - For each catalog that `details.md` does not list, add it, and do `kit:workflow/feature-walkthrough.md` for it.
    - For each feature id of a language file that its catalog does not have now, tell the user. If another catalog of the project has the id, propose to move the decision to its language file.
 5. **Rules in Claude memory.** Read the memory of Claude Code for this project, if it exists. For each rule of the user that the notes do not have, ask the user to copy it into `decisions.md` or `code-style.md` (`kit:workflow/notes-sync.md`, section 6).
-6. If `<notes>/plans/` has a plan with the status `active` or `review`, tell the user the plan and its next step. Ask if you continue that plan or start new work.
+6. Give the status summary (section 1, "Status summary"). If `<notes>/plans/` has a plan with the status `active` or `review`, ask if you continue that plan or start new work.
 7. Go to section 5.
 
 ## 5. Work loop
