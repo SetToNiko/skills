@@ -18,6 +18,7 @@ Do these checks in the work folder. Correct each problem with a new commit, in t
 7. **Writing:** run the STE linter on your text for this plan. That is the plan, the contract, and the PR description of section 2.
    `nix-shell -p python3 --run "python3 -I <asd-ste100 folder>/scripts/ste-lint.py <files>"` (if the system has `python3`, run `python3 -I` directly). Correct each finding.
 8. **Definition of Done:** check each rule of `details.md`, section "Definition of Done". Record the evidence in the plan log. A rule that only the user can do (for example a test on a device) goes to the hand-off as a task for the user.
+9. **QA gate:** all QA items of the stories of the plan are approved on the QA page (`kit:SKILL.md`, section 1, "QA page"). If not, do not hand off. Tell the user the items that wait.
 
 ## 2. Hand off
 

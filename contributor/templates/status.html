@@ -1,5 +1,5 @@
 <!-- Template of status page (kit:SKILL.md, section 1, "Status page"). Layout and styles approved by user on 2026-12-13.
-     Data below is example data from project Soteria: replace header, cards, and checklist rows. Keep classes and styles. -->
+     Data below is example data from project Soteria: replace header, cards, checklist rows, and the QA page links. Keep classes and styles. -->
 <title>Soteria Status</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,6 +19,7 @@
   --epic-fg: #c0b6f2;
   --todo-col: #151c28; --todo-bar: #8c9bab; --todo-title: #c7d1db; --todo-pill: #2c3647;
   --prog-col: #0e1c36; --prog-bar: #579dff; --prog-title: #9cc2ff; --prog-pill: #1c3a6b;
+  --qa-col: #24170c; --qa-bar: #f38a3f; --qa-title: #fdba74; --qa-pill: #5a3415; --qa-btn: #3a220f;
   --done-col: #0d2219; --done-bar: #4bce97; --done-title: #7ee2b8; --done-pill: #164b35;
   --done-loz: #1c3329;
   --check: #22a06b;
@@ -40,12 +41,15 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
 h2 { margin: 0; font-size: 19px; font-weight: 700; }
 section { display: flex; flex-direction: column; gap: 12px; }
 
-.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-@media (max-width: 860px) { .columns { grid-template-columns: 1fr; } }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .columns { grid-template-columns: 1fr; } }
 .column { display: flex; flex-direction: column; gap: 8px; padding: 14px 8px 10px; border-radius: 8px; border-top: 3px solid; min-width: 0; }
 .column.todo { background: var(--todo-col); border-color: var(--todo-bar); --title: var(--todo-title); --pill: var(--todo-pill); }
 .column.prog { background: var(--prog-col); border-color: var(--prog-bar); --title: var(--prog-title); --pill: var(--prog-pill); }
+.column.qa { background: var(--qa-col); border-color: var(--qa-bar); --title: var(--qa-title); --pill: var(--qa-pill); }
 .column.done { background: var(--done-col); border-color: var(--done-bar); --title: var(--done-title); --pill: var(--done-pill); }
+.empty { margin: 0 6px 4px; font-size: 13px; color: var(--muted); }
 .column h3 { margin: 0 0 4px 6px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--title); }
 .count { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--pill); color: var(--title); }
 
@@ -58,6 +62,21 @@ section { display: flex; flex-direction: column; gap: 12px; }
 .key { font-size: 12px; font-weight: 600; color: var(--muted); }
 .subcount { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .icon { width: 16px; height: 16px; flex-shrink: 0; }
+.card-wrap { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.card-wrap.active { border: 2px solid var(--accent); padding: 11px 13px; }
+.card-wrap > a.card { all: unset; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+.card-wrap > a.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.qa-pill { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 10px; background: var(--qa-pill); color: var(--qa-title); font-variant-numeric: tabular-nums; }
+.qa-pill:hover { background: #6d4019; color: #fed7aa; }
+/* Hover states: each link shows that it can be clicked. */
+.card-wrap:has(> a.card:hover) { border-color: #4b5d7c; }
+.card-wrap.active:has(> a.card:hover) { border-color: #a8c4ff; }
+.card-wrap > a.card:hover .summary { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+a.key { cursor: pointer; }
+a.key:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.eyebrow a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.qa-button { display: block; text-align: center; padding: 7px 0; border-radius: 4px; border: 1px solid var(--qa-bar); background: var(--qa-btn); color: var(--qa-title); font-size: 13px; font-weight: 600; }
+.qa-button:hover { background: #4a2c14; }
 
 .check-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .done-count { font-size: 13px; font-weight: 600; color: var(--done-title); }
@@ -76,6 +95,7 @@ section { display: flex; flex-direction: column; gap: 12px; }
 .lozenge.done { background: var(--done-loz); color: var(--done-title); }
 .lozenge.todo { background: var(--todo-pill); color: #b6c2cf; }
 .lozenge.prog { background: var(--prog-pill); color: var(--prog-title); }
+.lozenge.qa { background: var(--qa-pill); color: var(--qa-title); }
 @media (max-width: 640px) { .list li { flex-wrap: wrap; } .list .summary { flex-basis: 100%; order: 5; } .commit { margin-left: auto; } }
 </style>
 
@@ -89,9 +109,9 @@ section { display: flex; flex-direction: column; gap: 12px; }
 
 <main>
   <header>
-    <span class="eyebrow">Soteria · contributor status · 2026-12-13</span>
+    <span class="eyebrow">Soteria · contributor status · 2026-12-13 · <a href="https://claude.ai/artifact/Dubv1HYdoGxuvTreheiApR" target="_blank" rel="noopener" style="color: inherit">QA page ↗</a></span>
     <h1>Soteria status</h1>
-    <span class="meta">Plan 003 · branch SS-246-appointments · last commit dec7772 · Jira synced 17:00</span>
+    <span class="meta">Plan 003 · branch SS-246-appointments · last commit dec7772 · Jira synced 18:23</span>
   </header>
 
   <section aria-labelledby="board-title">
@@ -99,46 +119,62 @@ section { display: flex; flex-direction: column; gap: 12px; }
     <div class="columns">
       <div class="column todo">
         <h3>To Do <span class="count">2</span></h3>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-246">
-          <span class="summary">As a manager, I want to see the approved appointments from the web in a list and a calendar, each with its service order, so that I can plan the work</span>
-          <span class="epic">Appointment management system</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-246</span></span>
-        </a>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-247">
-          <span class="summary">Test data that covers all possible states of labour, items, assemblies, boxes, services, appointments, and service orders</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-247</span></span>
-        </a>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-246">
+            <span class="summary">As a manager, I want to see the approved appointments from the web in a list and a calendar, each with its service order, so that I can plan the work</span>
+            <span class="epic">Appointment management system</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-246">SS-246</a><a class="qa-pill" href="https://claude.ai/artifact/Dubv1HYdoGxuvTreheiApR#SS-246" target="_blank" rel="noopener" title="QA items approved">QA 0/9 ↗</a></span>
+        </div>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-247">
+            <span class="summary">Test data that covers all possible states of labour, items, assemblies, boxes, services, appointments, and service orders</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-247">SS-247</a><a class="qa-pill" href="https://claude.ai/artifact/Dubv1HYdoGxuvTreheiApR#SS-247" target="_blank" rel="noopener" title="QA items approved">QA 0/3 ↗</a></span>
+        </div>
       </div>
-
       <div class="column prog">
-        <h3>In Progress <span class="count">4</span></h3>
-        <a class="card active" href="https://nikolakisiov.atlassian.net/browse/SS-248" aria-current="true">
-          <span class="summary">As a manager, I want to archive service orders and delete appointments so that I can clean up the lists without losing work history</span>
-          <span class="epic">Appointment management system</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-248</span><span class="subcount" title="Subtasks done">3/4</span></span>
-        </a>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-245">
-          <span class="summary">As a manager, I want to create, edit, publish, and archive services so that customers can book them on the web</span>
-          <span class="epic">Appointment management system</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-245</span></span>
-        </a>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-242">
-          <span class="summary">Add Material 3 icon svg files to the project</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-242</span></span>
-        </a>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-241">
-          <span class="summary">Add DM Sans font to project</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-241</span></span>
-        </a>
+        <h3>In Progress <span class="count">3</span></h3>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-245">
+            <span class="summary">As a manager, I want to create, edit, publish, and archive services so that customers can book them on the web</span>
+            <span class="epic">Appointment management system</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-245">SS-245</a></span>
+        </div>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-242">
+            <span class="summary">Add Material 3 icon svg files to the project</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-242">SS-242</a></span>
+        </div>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-241">
+            <span class="summary">Add DM Sans font to project</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-241">SS-241</a></span>
+        </div>
       </div>
-
+      <div class="column qa">
+        <h3>Review &amp; Tests <span class="count">1</span></h3>
+        <div class="card-wrap active">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-248" aria-current="true">
+            <span class="summary">As a manager, I want to archive service orders and delete appointments so that I can clean up the lists without losing work history</span>
+            <span class="epic">Appointment management system</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-248">SS-248</a><a class="qa-pill" href="https://claude.ai/artifact/Dubv1HYdoGxuvTreheiApR#SS-248" target="_blank" rel="noopener" title="QA items approved">QA 0/9 ↗</a><span class="subcount" title="Subtasks done">3/4</span></span>
+          <a class="qa-button" href="https://claude.ai/artifact/Dubv1HYdoGxuvTreheiApR#SS-248" target="_blank" rel="noopener">QA Review</a>
+        </div>
+      </div>
       <div class="column done">
         <h3>Done <span class="count">1</span></h3>
-        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-212">
-          <span class="summary">As a manager, I want to enter my purchase orders into the system so I can better predict what my inventory will look like in the future</span>
-          <span class="epic">Inventory management system</span>
-          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-212</span><span class="subcount" title="Subtasks done">2/2</span></span>
-        </a>
+        <div class="card-wrap">
+          <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-212">
+            <span class="summary">As a manager, I want to enter my purchase orders into the system so I can better predict what my inventory will look like in the future</span>
+            <span class="epic">Inventory management system</span>
+          </a>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-212">SS-212</a><span class="subcount" title="Subtasks done">2/2</span></span>
+        </div>
       </div>
     </div>
   </section>
@@ -183,8 +219,8 @@ section { display: flex; flex-direction: column; gap: 12px; }
         <a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-252">SS-252</a>
         <span class="step">S12</span>
         <span class="summary">Delete appointments with a confirmation dialog</span>
-        <span class="commit">—</span>
-        <span class="lozenge todo">To Do</span>
+        <span class="commit">staged</span>
+        <span class="lozenge qa">Review</span>
       </li>
     </ul>
   </section>

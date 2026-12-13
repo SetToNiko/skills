@@ -1,0 +1,358 @@
+<!-- Template of QA page (kit:SKILL.md, section 1, "QA page"). Layout and styles approved by user on 2026-12-13.
+     Set the title, the eyebrow, and the link to the status page of the project. Data lives in the artifact database, not here. -->
+<title>Soteria QA</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<style>
+/* Layout: header with totals, one folding box per story that holds its folding QA items, "QA complete" button.
+   Single dark look, approved in Figma ("Contributor — QA page", 2026-12-13).
+   Data: db collections stories, items (written by Claude), results (written by this page), review/request. */
+:root {
+  color-scheme: dark;
+  --bg: #0d1320;
+  --group: #101827;
+  --surface: #141c2c;
+  --fg: #e6ebf3;
+  --muted: #93a2b8;
+  --line: #263247;
+  --tag-line: #2c3a52;
+  --accent: #7aa2ff;
+  --pill: #1c3a6b;
+  --pill-fg: #9cc2ff;
+  --nr-bg: #2c3647;
+  --nr-fg: #b6c2cf;
+  --ok-line: #4bce97; --ok-fg: #7ee2b8; --ok-fill: #1f845a; --ok-bg: #164b35;
+  --fail-line: #f87168; --fail-fg: #fd9891; --fail-fill: #c9372c;
+  --block-line: #e2a03f; --block-fg: #f8c66b; --block-fill: #a54800;
+  --box-bg: #0f1625;
+  --box-line: #3a4a66;
+  --check: #22a06b;
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 56px;
+}
+main { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+button { font: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+header { display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.totals { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--check); transition: width 0.3s ease; }
+.notice { margin: 0; padding: 10px 14px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.notice[data-kind="error"] { border-color: var(--fail-line); color: var(--fail-fg); }
+
+#groups { display: flex; flex-direction: column; gap: 12px; }
+.group { background: var(--group); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.group-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; }
+.group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.group-key { font-size: 15px; font-weight: 700; flex-shrink: 0; }
+.group-summary { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { flex-shrink: 0; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-fg); font-variant-numeric: tabular-nums; }
+.chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--muted); transition: transform 0.15s ease; }
+[aria-expanded="false"] > .chev { transform: rotate(-90deg); }
+.group-items { display: flex; flex-direction: column; gap: 10px; padding: 2px 12px 12px 28px; }
+.group-items[hidden] { display: none; }
+
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.item[data-result="fail"] { border-color: var(--fail-line); }
+.item[data-result="blocked"] { border-color: var(--block-line); }
+.item-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 20px 14px 18px; cursor: pointer; }
+.item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.step { flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--pill); color: var(--pill-fg); }
+.key { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.badge { flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 7px; border-radius: 3px; background: var(--nr-bg); color: var(--nr-fg); }
+.title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.commit { flex-shrink: 0; font-size: 12px; color: var(--muted); padding: 2px 7px; border: 1px solid var(--tag-line); border-radius: 4px; font-variant-numeric: tabular-nums; }
+.item-body { display: flex; flex-direction: column; gap: 14px; padding: 0 20px 16px 18px; }
+.item-body[hidden] { display: none; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 720px) { .cols { grid-template-columns: 1fr; } .item-head { flex-wrap: wrap; } .title { flex-basis: 100%; order: 5; } }
+.label { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.expected { margin: 0; font-size: 13px; }
+.figma { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 500; }
+.results { display: flex; gap: 8px; flex-wrap: wrap; }
+.res { padding: 6px 14px; border-radius: 4px; border: 1px solid; background: transparent; font-size: 13px; font-weight: 600; cursor: pointer; }
+.res[data-value="approved"] { border-color: var(--ok-line); color: var(--ok-fg); }
+.res[data-value="fail"] { border-color: var(--fail-line); color: var(--fail-fg); }
+.res[data-value="blocked"] { border-color: var(--block-line); color: var(--block-fg); }
+.res[aria-pressed="true"][data-value="approved"] { background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; }
+.res[aria-pressed="true"][data-value="fail"] { background: var(--fail-fill); border-color: var(--fail-fill); color: #fff; }
+.res[aria-pressed="true"][data-value="blocked"] { background: var(--block-fill); border-color: var(--block-fill); color: #fff; }
+.res:disabled { opacity: 0.5; cursor: not-allowed; }
+.feedback { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.feedback[hidden] { display: none; }
+.feedback textarea { box-sizing: border-box; width: 100%; min-height: 84px; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--box-line); background: var(--box-bg); color: var(--fg); font: inherit; font-size: 13px; resize: vertical; }
+.feedback textarea.missing { border-color: var(--fail-line); }
+
+/* Hover states: each control shows that it can be clicked. */
+.item { overflow: hidden; }
+.group-head:hover { background: #172035; }
+.item-head:hover { background: #1a2438; }
+.res:not(:disabled):not([aria-pressed="true"]):hover[data-value="approved"] { background: rgba(75, 206, 151, 0.14); }
+.res:not(:disabled):not([aria-pressed="true"]):hover[data-value="fail"] { background: rgba(248, 113, 104, 0.14); }
+.res:not(:disabled):not([aria-pressed="true"]):hover[data-value="blocked"] { background: rgba(226, 160, 63, 0.14); }
+.res[aria-pressed="true"]:not(:disabled):hover { filter: brightness(1.15); }
+.feedback textarea:hover { border-color: #4b5d7c; }
+.figma:hover, .eyebrow a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.complete { padding: 10px 20px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.complete:hover { background: #1d4ed8; }
+.complete:disabled { opacity: 0.5; cursor: not-allowed; }
+.foot-note { color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .bar > span, .chev { transition: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<main>
+  <header>
+    <span class="eyebrow">Soteria · QA · <a href="https://claude.ai/artifact/DwFv9inaxLfsqsVZSrQyVV" target="_blank" rel="noopener">Status board ↗</a></span>
+    <h1>Soteria QA</h1>
+    <span class="totals" id="totals">Loading QA items…</span>
+    <div class="bar" role="progressbar" aria-label="QA items approved" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" id="bar"><span></span></div>
+  </header>
+
+  <p class="notice" id="notice" hidden></p>
+  <div id="groups"></div>
+
+  <footer>
+    <button type="button" class="complete" id="complete" disabled>QA complete</button>
+    <span class="foot-note" id="foot-note">Sends your results to Claude for review. Each result that is not Approved needs feedback.</span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const RESULTS = [["approved", "Approved"], ["fail", "Fail"], ["blocked", "Blocked"]];
+  const state = { stories: [], items: [], results: new Map(), loaded: { stories: false, items: false, results: false } };
+  const openGroups = new Map();   // story key -> open (UI only)
+  const openItems = new Map();    // item id -> open (UI only)
+  const nodes = new Map();        // item id -> DOM refs
+  const writes = new Map();       // item id -> promise chain (one write at a time per doc)
+  const timers = new Map();       // item id -> feedback debounce timer
+  let db = null, room = null, sendMode = null;
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const chev = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", "chev"); s.setAttribute("aria-hidden", "true"); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#chev"); s.appendChild(u); return s; };
+  const resultOf = (id) => (state.results.get(id) || {}).result || "none";
+  const feedbackOf = (id) => (state.results.get(id) || {}).feedback || "";
+  const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+
+  function notice(text, kind) {
+    const n = $("notice");
+    if (!text) { n.hidden = true; return; }
+    n.textContent = text; n.dataset.kind = kind || "info"; n.hidden = false;
+  }
+
+  function saveResult(id, patch) {
+    const prev = state.results.get(id) || { result: "none", feedback: "" };
+    const next = { result: prev.result || "none", feedback: prev.feedback || "", ...patch };
+    state.results.set(id, next);
+    const chain = (writes.get(id) || Promise.resolve()).then(() => db.doc("results/" + id).set(next)).catch((e) => notice("Could not save your result: " + (e && e.message ? e.message : e), "error"));
+    writes.set(id, chain);
+    return chain;
+  }
+
+  function buildItem(item) {
+    const root = el("div", "item");
+    const head = el("button", "item-head"); head.type = "button";
+    head.append(chev());
+    const step = el("span", "step"); const key = el("span", "key"); const badge = el("span", "badge", "Not reviewed");
+    const title = el("span", "title"); const commit = el("span", "commit");
+    head.append(step, key, badge, title, commit);
+    const body = el("div", "item-body");
+    const cols = el("div", "cols");
+    const left = el("div"); left.append(el("p", "label", "Steps")); const steps = el("ol", "steps"); left.append(steps);
+    const right = el("div"); right.append(el("p", "label", "Expected")); const expected = el("p", "expected"); const figma = el("a", "figma"); figma.target = "_blank"; figma.rel = "noopener"; right.append(expected, figma);
+    cols.append(left, right);
+    const results = el("div", "results"); results.setAttribute("role", "group"); results.setAttribute("aria-label", "Result");
+    const buttons = RESULTS.map(([value, label]) => { const b = el("button", "res", label); b.type = "button"; b.dataset.value = value; b.setAttribute("aria-pressed", "false"); results.append(b); return b; });
+    const fb = el("div", "feedback"); const fbLabel = el("label", "label", "Feedback"); const ta = el("textarea");
+    ta.id = "fb-" + item.id; fbLabel.htmlFor = ta.id; fb.append(fbLabel, ta);
+    body.append(cols, results, fb);
+    root.append(head, body);
+
+    head.addEventListener("click", () => { openItems.set(item.id, body.hidden); updateItem(item); });
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      const value = b.dataset.value;
+      const current = resultOf(item.id);
+      const next = current === value ? "none" : value;
+      if (next === "approved") openItems.set(item.id, false);
+      saveResult(item.id, { result: next });
+      render();
+      if (next === "fail" || next === "blocked") ta.focus();
+    }));
+    ta.addEventListener("input", () => {
+      clearTimeout(timers.get(item.id));
+      ta.classList.remove("missing");
+      timers.set(item.id, setTimeout(() => saveResult(item.id, { feedback: ta.value }), 700));
+    });
+    ta.addEventListener("blur", () => {
+      clearTimeout(timers.get(item.id));
+      if (ta.value !== feedbackOf(item.id)) saveResult(item.id, { feedback: ta.value });
+    });
+    const refs = { root, head, step, key, badge, title, commit, body, steps, expected, figma, buttons, fb, ta };
+    nodes.set(item.id, refs);
+    return refs;
+  }
+
+  function updateItem(item) {
+    const r = nodes.get(item.id) || buildItem(item);
+    const result = resultOf(item.id);
+    r.root.dataset.result = result;
+    r.step.textContent = item.step || "";
+    r.step.hidden = !item.step;
+    r.key.textContent = item.subtask || "";
+    r.key.hidden = !item.subtask;
+    r.badge.hidden = result !== "none";
+    r.title.textContent = item.title || "";
+    r.commit.textContent = item.commit || "—";
+    r.steps.replaceChildren(...(Array.isArray(item.steps) ? item.steps : []).map((s) => el("li", null, String(s))));
+    r.expected.textContent = item.expected || "";
+    const url = safeUrl(item.figmaUrl);
+    r.figma.hidden = !url;
+    if (url) { r.figma.href = url; r.figma.textContent = "Figma: " + (item.figmaLabel || "frame") + " ↗"; }
+    r.buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === result)));
+    const needsFb = result === "fail" || result === "blocked";
+    r.fb.hidden = !needsFb;
+    if (document.activeElement !== r.ta) r.ta.value = feedbackOf(item.id);
+    const open = openItems.has(item.id) ? openItems.get(item.id) : result !== "approved";
+    r.body.hidden = !open;
+    r.head.setAttribute("aria-expanded", String(open));
+    return r;
+  }
+
+  // Move a node only when it is not in place: moving a focused field loses its focus.
+  function place(parent, node, index) {
+    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] || null);
+  }
+
+  function render() {
+    const container = $("groups");
+    const byStory = new Map();
+    for (const it of [...state.items].sort((a, b) => (a.order || 0) - (b.order || 0))) {
+      if (!byStory.has(it.story)) byStory.set(it.story, []);
+      byStory.get(it.story).push(it);
+    }
+    const stories = [...state.stories].sort((a, b) => (a.order || 0) - (b.order || 0));
+    for (const key of byStory.keys()) if (!stories.some((s) => s.key === key)) stories.push({ key, summary: "" });
+    const seen = new Set();
+    let total = 0, approved = 0, fail = 0, blocked = 0;
+    for (const story of stories) {
+      const items = byStory.get(story.key) || [];
+      if (!items.length) continue;
+      seen.add(story.key);
+      let g = container.querySelector('[data-story="' + CSS.escape(story.key) + '"]');
+      if (!g) {
+        g = el("section", "group"); g.dataset.story = story.key; g.id = story.key;
+        const head = el("button", "group-head"); head.type = "button";
+        head.append(chev(), el("span", "group-key"), el("span", "group-summary"), el("span", "count"));
+        const list = el("div", "group-items");
+        head.addEventListener("click", () => { openGroups.set(story.key, list.hidden); render(); });
+        g.append(head, list);
+      }
+      place(container, g, seen.size - 1);
+      const [head, list] = g.children;
+      head.querySelector(".group-key").textContent = story.key;
+      head.querySelector(".group-summary").textContent = story.summary || "";
+      const okHere = items.filter((it) => resultOf(it.id) === "approved").length;
+      head.querySelector(".count").textContent = okHere + " of " + items.length + " approved";
+      const open = openGroups.has(story.key) ? openGroups.get(story.key) : okHere < items.length;
+      list.hidden = !open;
+      head.setAttribute("aria-expanded", String(open));
+      items.forEach((it, i) => place(list, updateItem(it).root, i));
+      for (const child of [...list.children]) if (!items.some((it) => nodes.get(it.id) && nodes.get(it.id).root === child)) child.remove();
+      for (const it of items) { total++; const r = resultOf(it.id); if (r === "approved") approved++; else if (r === "fail") fail++; else if (r === "blocked") blocked++; }
+    }
+    for (const g of [...container.children]) if (!seen.has(g.dataset.story)) g.remove();
+    const notReviewed = total - approved - fail - blocked;
+    const loaded = state.loaded.stories && state.loaded.items && state.loaded.results;
+    $("totals").textContent = !loaded ? "Loading QA items…" : total === 0 ? "No QA items yet. Claude adds them after each commit." : approved + " of " + total + " approved · " + fail + " fail · " + blocked + " blocked · " + notReviewed + " not reviewed";
+    const bar = $("bar"); bar.setAttribute("aria-valuemax", String(total)); bar.setAttribute("aria-valuenow", String(approved));
+    bar.firstElementChild.style.width = total ? (approved / total * 100) + "%" : "0";
+    $("complete").disabled = !loaded || total === 0;
+    if (loaded && pendingHash) showHash();
+  }
+
+  // Status board links here with #<story key>: open that group and scroll to it.
+  let pendingHash = location.hash.slice(1);
+  function showHash() {
+    const g = document.getElementById(pendingHash);
+    if (!g) return;
+    const key = pendingHash; pendingHash = "";
+    if (!openGroups.get(key)) { openGroups.set(key, true); render(); }
+    g.scrollIntoView({ block: "start" });
+  }
+  window.addEventListener("hashchange", () => { pendingHash = location.hash.slice(1); render(); });
+
+  function payload() {
+    const counts = { approved: 0, fail: 0, blocked: 0, notReviewed: 0 };
+    const open = [];
+    for (const it of state.items) {
+      const r = resultOf(it.id);
+      if (r === "approved") counts.approved++; else if (r === "fail") counts.fail++; else if (r === "blocked") counts.blocked++; else counts.notReviewed++;
+      if (r === "fail" || r === "blocked") open.push({ id: it.id, story: it.story, step: it.step || "", result: r, feedback: feedbackOf(it.id).slice(0, 300) });
+    }
+    return { counts, open: open.slice(0, 20) };
+  }
+
+  $("complete").addEventListener("click", () => {
+    const missing = state.items.filter((it) => { const r = resultOf(it.id); return (r === "fail" || r === "blocked") && !feedbackOf(it.id).trim(); });
+    if (missing.length) {
+      for (const it of missing) { openItems.set(it.id, true); openGroups.set(it.story, true); }
+      render();
+      for (const it of missing) nodes.get(it.id).ta.classList.add("missing");
+      nodes.get(missing[0].id).ta.focus();
+      notice(missing.length + (missing.length === 1 ? " result needs" : " results need") + " feedback before QA is complete.", "error");
+      return;
+    }
+    const p = payload();
+    let sent = false;
+    if (room && sendMode) {
+      try {
+        const deliver = sendMode === "available" || sendMode === "available_if_summoned" ? "send" : "stage";
+        room.sendToClaudeSession({ label: "QA complete", ...p.counts, open: p.open }, { deliver, attachPresence: false }).catch(() => {});
+        sent = true;
+      } catch (e) { /* db mark below still reaches Claude */ }
+    }
+    db.doc("review/request").set({ requestedAt: new Date().toISOString(), ...p.counts, handled: false })
+      .then(() => notice(sent ? "QA complete. Sent to Claude, and saved for review at the next save point." : "QA complete. Saved: Claude reviews it at the next start or save point."))
+      .catch((e) => notice("Could not save QA complete: " + (e && e.message ? e.message : e), "error"));
+  });
+
+  (async () => {
+    db = await claude.use("db");
+    if (!db) { notice("Sign in to claude.ai to see and save QA results.", "error"); $("totals").textContent = "QA items are not available in this view."; return; }
+    const loadTimer = setTimeout(() => notice("QA data can't be reached yet. It shows when the connection returns.", "error"), 10000);
+    const done = (part) => (snap) => {
+      if (!snap.metadata.fromCache) { clearTimeout(loadTimer); notice(""); }
+      state.loaded[part] = true;
+      if (part === "results") { state.results = new Map(snap.docs.map((d) => [d.id, d.data() || {}])); }
+      else state[part] = snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+      render();
+    };
+    const fail = (e) => { clearTimeout(loadTimer); notice("QA data failed to load: " + (e && e.message ? e.message : e), "error"); };
+    db.collection("stories").onSnapshot(done("stories"), fail);
+    db.collection("items").onSnapshot(done("items"), fail);
+    db.collection("results").onSnapshot(done("results"), fail);
+    try {
+      room = await claude.use("room");
+      if (room) { const m = await room.canSendToClaudeSession(); if (["available", "available_if_summoned", "available_if_opened"].includes(m)) sendMode = m; }
+    } catch (e) { room = null; }
+  })();
+})();
+</script>
