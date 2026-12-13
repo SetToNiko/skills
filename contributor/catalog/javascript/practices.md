@@ -1,0 +1,71 @@
+# JavaScript practices
+
+Most rules come from the MDN guidelines for JavaScript code examples (see `style.md`). The other rules come from the ECMAScript specification and the MDN JavaScript Guide and Reference.
+
+## Strict mode
+
+- `strict-mode-script` To make a script strict, put the `"use strict";` directive before all other statements. Modules and all parts of a class are always strict, and need no directive. Level: recommended. Source: [MDN Strict mode, Invoking strict mode](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode#invoking_strict_mode). Check: review
+- `no-with` Do not use the `with` statement. Strict mode code does not permit it. Level: required. Source: [MDN Strict mode, Changes in strict mode](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode#changes_in_strict_mode). Check: violation `(^|[;{}])\s*with \(`
+- `no-legacy-octal` Write an octal number with the `0o` prefix, such as `0o15`, not with a leading zero, such as `015`. Level: required. Source: [MDN Strict mode, Changes in strict mode](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode#changes_in_strict_mode). Check: violation `(=|\breturn|\(|,)[ \t]*-?0[0-7]+[ \t]*[;,)]`
+
+## Variables
+
+- `no-var` Use `let` and `const`, and never use `var`. Level: required. Source: [MDN JS code examples, Variable declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#variable_declarations). Check: violation `^\s*(export\s+)?var\s|\bfor\s*\(\s*var\s`
+- `const-default` Use `const` for a value that you do not assign again, and `let` for a value that you assign again. Level: recommended. Source: [MDN JS code examples, Variable declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#variable_declarations). Check: review
+- `one-declaration-per-line` Declare one variable on each line. Do not use comma declarations or chained assignments. Level: recommended. Source: [MDN JS code examples, Variable declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#variable_declarations). Check: violation `\b(let|const|var)\s+[A-Za-z_$][\w$]*\s*=\s*[A-Za-z_$][\w$.]*\s*=[^=>]|\b(let|const|var)\s+[A-Za-z_$][\w$]*\s*(=\s*[^,;(\[{"'\x60]+)?,\s*[A-Za-z_$][\w$]*\s*[=,;]`
+- `explicit-conversion` Do not use implicit type conversion, such as `+val` or `"" + val`. Use `Number()` and `String()` without `new`. Level: recommended. Source: [MDN JS code examples, Type coercion](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#type_coercion). Check: violation `\bnew\s+(Number|String|Boolean)\s*\(|(""|'')\s*\+|\+\s*(""|'')`
+
+## Equality and conditions
+
+- `strict-equality` Use `===` and `!==`, not `==` and `!=`. Exception: you can use `== null`, with a comment that tells why. Level: recommended. Source: [MDN JS code examples, Strict equality operator](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#strict_equality_operator). Check: violation `[^=!<>]==\s*([^=\sn]|n[^u])|!=\s*([^=\sn]|n[^u])`
+- `boolean-shortcut` Use `if (x)` and `if (!x)`, not a comparison with `true` or `false`. Exception: compare explicitly when different truthy or falsy values need different code. Level: recommended. Source: [MDN JS code examples, Shortcuts for boolean tests](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#shortcuts_for_boolean_tests). Check: review
+- `nullish-default` For the default of a value that can be `null` or `undefined`, use `??`, not `||`, when `''` or `0` are valid values. Level: recommended. Source: [MDN Expressions and operators, Logical operators](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators#logical_operators). Check: review
+- `no-comma-operator` Use the comma operator only in a `for` loop. In other places, write two statements. Level: recommended. Source: [MDN Expressions and operators, Comma operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators#comma_operator). Check: review
+- `no-else-after-return` If an `if` block ends with `return`, do not add an `else` block. Level: recommended. Source: [MDN JS code examples, Control statements](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#control_statements). Check: review
+- `switch-default-last` Make `default` the last case of a `switch`, and do not end it with `break`. Do not put `break` after `return`. Exception: if the code needs a different order, add a comment that tells why. Level: recommended. Source: [MDN JS code examples, Switch statements](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#switch_statements). Check: review
+- `switch-case-scope` If a `case` declares local variables, put its body in braces. Level: recommended. Source: [MDN JS code examples, Switch statements](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#switch_statements). Check: review
+
+## Loops
+
+- `loop-declare-variable` Always declare the loop variable: `const` for `for...of`, and `let` for other loops. Level: required. Source: [MDN JS code examples, Loop initialization](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#loop_initialization). Check: review
+- `no-for-in-array` Never use `for...in` with an array or a string. Level: required. Source: [MDN JS code examples, Loop initialization](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#loop_initialization). Check: review
+- `for-of-iteration` To iterate over all elements, use `for...of` or `forEach()`, not `for (;;)`. Consider methods such as `map()`, `find()`, and `includes()`. Exception: for a collection that is not an array, make sure that it is iterable or has `forEach()`. Level: recommended. Source: [MDN JS code examples, Loop initialization](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#loop_initialization). Check: review
+
+## Functions
+
+- `function-declarations` Use a function declaration, not a function expression. Do not assign an arrow function to a variable. Level: recommended. Source: [MDN JS code examples, Function declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#function_declarations). Check: violation `\b(const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(async\s+)?(function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)`
+- `arrow-callbacks` Use an arrow function for a callback that does not use `this`. Do not use an arrow function for a method. Level: recommended. Source: [MDN JS code examples, Function declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#function_declarations). Check: review
+- `implicit-return` If possible, give an arrow function an expression body, not a block with `return`. Level: recommended. Source: [MDN JS code examples, Function declarations](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#function_declarations). Check: violation `=>\s*\{\s*return\b`
+
+## Objects and arrays
+
+- `array-literal` Make an array with a literal, such as `[]`. Do not use `new Array(length)`. Level: recommended. Source: [MDN JS code examples, Array creation](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#array_creation). Check: violation `\bnew\s+Array\s*\(`
+- `array-push` Add items to an array with `push()`, not with an assignment to the index `length`. Level: recommended. Source: [MDN JS code examples, Item addition](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#item_addition). Check: violation `\[\s*[\w$.]+\.length\s*\]\s*=[^=]`
+- `object-literal` Make a general object with a literal, such as `{}`. Do not use `new Object()`. Level: recommended. Source: [MDN JS code examples, Object creation](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#object_creation). Check: violation `\bnew\s+Object\s*\(`
+- `class-syntax` Use the `class` syntax, not a constructor function, and use `extends` for inheritance. Level: recommended. Source: [MDN JS code examples, Object classes](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#object_classes). Check: violation `\.prototype\.[\w$]+\s*=\s*function\b`
+- `method-shorthand` Use the method syntax `foo() { … }`, not `foo: function () { … }`. Level: recommended. Source: [MDN JS code examples, Methods](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#methods). Check: violation `^\s*[\w$]+\s*:\s*(async\s+)?function\s*\*?\s*\(`
+- `object-hasown` Use `Object.hasOwn()`, not `Object.prototype.hasOwnProperty()`. Level: recommended. Source: [MDN JS code examples, Object properties](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#object_properties). Check: violation `\.hasOwnProperty\(`
+- `property-shorthand` Use the property shorthand `{ name, age }`, not `{ name: name, age: age }`. Level: recommended. Source: [MDN JS code examples, Object properties](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#object_properties). Check: review
+- `no-delete-array-element` Do not use `delete` on an array element. Use the array methods, such as `splice()`, or set the element to `undefined`. Level: recommended. Source: [MDN Expressions and operators, delete](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators#delete). Check: review
+
+## Asynchronous code
+
+- `async-await` Use asynchronous code when possible, and use `async`/`await` in place of promise chains when both are possible. Level: recommended. Source: [MDN JS code examples, Asynchronous methods](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#asynchronous_methods). Check: review
+- `return-promises` Always return a promise from a `then` callback. A promise that you do not return floats, and the next handler can start too early. Level: required. Source: [MDN Using promises, Chaining](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises#chaining). Check: review
+- `flat-promise-chains` Keep a promise chain flat, and put the error handling at the end of the chain. Exception: nest a chain to limit the scope of a `catch`. Level: recommended. Source: [MDN Using promises, Nesting](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises#nesting). Check: review
+- `concurrent-promises` Run promises concurrently, unless one promise needs the result of another. Level: recommended. Source: [MDN Using promises, Composition](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises#composition). Check: review
+- `wrap-callback-apis` Wrap each function with a callback in a promise at the lowest level, and then do not call it directly again. Level: recommended. Source: [MDN Using promises, Creating a Promise around an old callback API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises#creating_a_promise_around_an_old_callback_api). Check: review
+
+## Errors
+
+- `throw-error-objects` Throw an `Error` object, or an object of a different exception type, not a number or a string. Level: recommended. Source: [MDN Control flow and error handling, Exception types](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Control_flow_and_error_handling#exception_types). Check: violation `\bthrow\s+(["'\x60]|-?\d)`
+- `catch-recoverable` Catch and handle only the errors that the code can recover from. Let the other errors go up the call stack. Level: recommended. Source: [MDN JS code examples, Error handling](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#error_handling). Check: review
+- `catch-omit-binding` If the `catch` block does not use the error, omit the `catch` parameter: `catch { … }`. Level: recommended. Source: [MDN JS code examples, Error handling](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#error_handling). Check: review
+- `console-error` Use `console.error()` for errors, and `console.log()` for other messages. Level: recommended. Source: [MDN JS code examples, Use the appropriate log method](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#use_the_appropriate_log_method). Check: review
+
+## Web APIs
+
+- `baseline-features` Use a feature when all major browsers support it (Baseline). Exception: an example of the feature itself. Level: recommended. Source: [MDN JS code examples, Use modern JavaScript features when supported](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#use_modern_javascript_features_when_supported). Check: review
+- `no-deprecated-apis` Do not use deprecated APIs. Use `fetch()`, not `XMLHttpRequest`. Level: recommended. Source: [MDN JS code examples, Avoid deprecated APIs](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#avoid_deprecated_apis). Check: violation `\bnew\s+XMLHttpRequest\b`
+- `textcontent-plain-text` To insert plain text, use `textContent`, not `innerHTML`. With data from users, `innerHTML` is a security risk. Level: recommended. Source: [MDN JS code examples, Use safe and reliable APIs](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#use_safe_and_reliable_apis). Check: review
+- `no-alert` Do not use `alert()`. It does not work in an `<iframe>`, and it stops the full window. Level: recommended. Source: [MDN JS code examples, Use safe and reliable APIs](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript#use_safe_and_reliable_apis). Check: violation `(^\s*|[;{}(=>]\s*)(window\.)?alert\s*\(`

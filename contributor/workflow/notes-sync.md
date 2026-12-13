@@ -69,7 +69,11 @@ A save point commits the notes repo. Make a save point at these times:
 At a save point:
 1. Run `git -C ~/contributor-skill add -A`.
 2. Commit with the message `<key>: <event>`, for example `owner-repo: step S2 done`.
-3. If "Remote" is not `none`, push as "Push" permits. If "Push" is `not set`, do not push. Section 1a asks for it at the end of the onboarding.
+3. If "Remote" is not `none`, push as "Push" permits. Read the field "Push" again before each push. It does not change during a session, but a summary of an earlier part of the session can drop it.
+   - `auto`: push.
+   - `ask`: ask the user, then push only on a yes.
+   - `user`: do not push. The user pushes. At a handoff, give the user the push command.
+   - `not set`: do not push. Section 1a asks for it at the end of the onboarding.
 
 If nothing changed, do not commit.
 
@@ -77,14 +81,23 @@ If nothing changed, do not commit.
 
 Do this section when the user stops the session. Also do it when the user tells you to move the session to a different machine ("pause", "handoff", "continue on my other machine").
 
-1. Make sure that the notes give the next action. Before a plan exists, update the line `Session state:` in `INDEX.md`. From Plan to Close, add a log line to the plan.
-2. The code moves only through the project remote. Staged or uncommitted changes stay on this machine. Tell the user. If "Commits" is `contributor`, commit and push the feature branch. If "Commits" is `maintainer`, give the user the commit message and the push advice (`kit:SKILL.md`, section 1).
-3. Write `Active on: none` into `INDEX.md`.
-4. If "Remote" is `none` or "Push" is `not set`, do section 1a. A move to another machine needs a remote.
-5. Make a save point with the event `handoff`. Push it. If "Push" is `ask`, ask now.
-6. Tell the user how to continue on the other machine:
-   - the first time: `git clone <remote> ~/contributor-skill`
-   - after that: start `/contributor` in the project. The session pulls the notes.
+1. Make sure that the notes give the next action. Before a plan exists, update the line `Session state:` in `INDEX.md`. From Plan to Close, add a log line to the plan. The line gives:
+   - the next action, and the step of the plan that it belongs to
+   - each open question or approval that waits for the user, with its links (for example the Figma frames of a mockup)
+   - each decision that the user made after the last step of the plan, if the plan does not have it yet.
+2. The code moves only through the project remote. Staged or uncommitted changes stay on this machine. Tell the user. If "Commits" is `contributor`, commit and push the feature branch. If "Commits" is `maintainer`, give the user the commit message and the push advice (`kit:SKILL.md`, section 1). Do not include local changes that are not part of the plan (for example a local hook or a local config change). Tell the user that they stay on this machine.
+3. The skill moves only through its own remote. Run `git -C <kit> status --short`. If the skill has changes (for example a rule of the user that you added to `SKILL.md`, or a new catalog), commit them in the skill repo, with one line for each change. Do not push. Give the user the push command for the skill repo.
+4. List the state that stays on this machine and that the notes do not hold. Write it into the plan log line of step 1, and tell the user. Examples:
+   - a local database or app data that the plan changed (for example a reset test database and its backup)
+   - a worktree, and files in the scratchpad
+   - a machine-specific command (for example a `nix-shell` line that the build needs). Write it into `tools.md` if it is not there.
+5. Write `Active on: none` into `INDEX.md`.
+6. If "Remote" is `none` or "Push" is `not set`, do section 1a. A move to another machine needs a remote.
+7. Make a save point with the event `handoff`. Push it only as "Push" permits (section 3).
+8. Tell the user how to continue on the other machine, in this order:
+   - the push commands of this machine: project branch, notes repo (if "Push" is `user`), skill repo
+   - the first time on the other machine: `git clone <notes remote> ~/contributor-skill`, and clone or pull the skill repo
+   - after that: pull the feature branch, then start `/contributor` in the project. The session pulls the notes and continues at the next action of step 1.
 
 ## 5. Paths that change between machines
 
