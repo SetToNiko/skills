@@ -2,7 +2,7 @@
 
 ## Task tracker
 
-- **Tracker:** GitHub Issues | Jira | Linear | other: {{NAME}} | none (use `issues.md`)
+- **Tracker:** GitHub Issues | Jira | Linear | other: {{NAME}} | none (use the status page `status.html`, `kit:SKILL.md` section 1)
 - **Project or board:** {{KEY_OR_URL}}
 - **Connector:** {{CONNECTOR_NAME}} | not connected (recommended on {{DATE}})
 - **Status changes:** never | ask each time | for the issues of {{ASSIGNEE}}

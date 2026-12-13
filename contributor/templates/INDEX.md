@@ -26,5 +26,5 @@ Add one line for each topic note when you create it. Examples:
 | `testing.md` | Test framework, test layout, how to run one test | You write or run tests |
 | `decisions.md` | Decisions of the maintainer | You plan, or you disagree with an approach |
 | `conformity.md` | Accepted deviations from the catalogs, and the conformity reports | You run a conformity pass, or you review code |
-| `issues.md` | Local issues (no task tracker) | You create or read an issue |
+| `status.html` | Status page: kanban board and checklist (main source of local issues if the project has no tracker) | You start, save, or hand off a session; you create or read a local issue |
 -->

@@ -46,4 +46,4 @@ Do not wait for a connector. Record the state in `tools.md`, and continue the on
 Update `tools.md` with these items:
 - the tracker, its project or board, and the status rule
 - the design source
-- each tool with its signal, its connector, and the status of each recommendation If the project has no tracker, issues go to `<notes>/issues.md`. Add `issues.md` to `INDEX.md` if you created it.
+- each tool with its signal, its connector, and the status of each recommendation. If the project has no tracker, local issues go on the status page `<notes>/status.html`. See `kit:SKILL.md`, section 1, "Status page".

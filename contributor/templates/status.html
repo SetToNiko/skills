@@ -1,0 +1,191 @@
+<!-- Template of status page (kit:SKILL.md, section 1, "Status page"). Layout and styles approved by user on 2026-12-13.
+     Data below is example data from project Soteria: replace header, cards, and checklist rows. Keep classes and styles. -->
+<title>Soteria Status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<style>
+/* Layout: header, kanban board (Jira statuses as columns), checklist of Jira subtasks of active story.
+   Single dark look, approved in Figma ("Contributor — status page", 2026-12-13). */
+:root {
+  color-scheme: dark;
+  --bg: #0d1320;
+  --surface: #141c2c;
+  --fg: #e6ebf3;
+  --muted: #93a2b8;
+  --line: #263247;
+  --accent: #7aa2ff;
+  --epic-bg: #2b2546;
+  --epic-fg: #c0b6f2;
+  --todo-col: #151c28; --todo-bar: #8c9bab; --todo-title: #c7d1db; --todo-pill: #2c3647;
+  --prog-col: #0e1c36; --prog-bar: #579dff; --prog-title: #9cc2ff; --prog-pill: #1c3a6b;
+  --done-col: #0d2219; --done-bar: #4bce97; --done-title: #7ee2b8; --done-pill: #164b35;
+  --done-loz: #1c3329;
+  --check: #22a06b;
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 56px;
+}
+main { max-width: 1312px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+header { display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.meta { color: var(--muted); font-size: 14px; }
+h2 { margin: 0; font-size: 19px; font-weight: 700; }
+section { display: flex; flex-direction: column; gap: 12px; }
+
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .columns { grid-template-columns: 1fr; } }
+.column { display: flex; flex-direction: column; gap: 8px; padding: 14px 8px 10px; border-radius: 8px; border-top: 3px solid; min-width: 0; }
+.column.todo { background: var(--todo-col); border-color: var(--todo-bar); --title: var(--todo-title); --pill: var(--todo-pill); }
+.column.prog { background: var(--prog-col); border-color: var(--prog-bar); --title: var(--prog-title); --pill: var(--prog-pill); }
+.column.done { background: var(--done-col); border-color: var(--done-bar); --title: var(--done-title); --pill: var(--done-pill); }
+.column h3 { margin: 0 0 4px 6px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--title); }
+.count { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--pill); color: var(--title); }
+
+.card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.card:hover { border-color: #3a4a66; }
+.card.active { border: 2px solid var(--accent); padding: 11px 13px; }
+.summary { font-size: 13px; font-weight: 500; line-height: 18px; }
+.epic { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 3px; background: var(--epic-bg); color: var(--epic-fg); }
+.card-foot { display: flex; align-items: center; gap: 6px; }
+.key { font-size: 12px; font-weight: 600; color: var(--muted); }
+.subcount { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+.check-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.done-count { font-size: 13px; font-weight: 600; color: var(--done-title); }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--check); }
+.list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.box { width: 18px; height: 18px; flex-shrink: 0; }
+.list .key { width: 52px; flex-shrink: 0; }
+.step { width: 44px; flex-shrink: 0; text-align: center; font-size: 13px; font-weight: 700; padding: 2px 0; border-radius: 4px; background: var(--prog-pill); color: var(--prog-title); }
+.list .summary { flex: 1; min-width: 0; }
+.list li.is-done .summary { color: var(--muted); }
+.commit { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lozenge { font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; }
+.lozenge.done { background: var(--done-loz); color: var(--done-title); }
+.lozenge.todo { background: var(--todo-pill); color: #b6c2cf; }
+.lozenge.prog { background: var(--prog-pill); color: var(--prog-title); }
+@media (max-width: 640px) { .list li { flex-wrap: wrap; } .list .summary { flex-basis: 100%; order: 5; } .commit { margin-left: auto; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="story" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#63BA3C"/><path d="M5 4h6v8.5L8 10l-3 2.5z" fill="#fff"/></symbol>
+  <symbol id="task" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#4BADE8"/><path d="M4.5 8.2l2.3 2.3 4.7-4.9" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="subtask" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#4BADE8"/><rect x="4" y="4" width="4" height="4" rx="1" fill="#fff"/><rect x="8" y="8" width="4" height="4" rx="1" fill="#fff" opacity="0.7"/></symbol>
+  <symbol id="checked" viewBox="0 0 18 18"><rect width="18" height="18" rx="4" fill="#22A06B"/><path d="M5 9.2l2.6 2.6L13 6.4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="unchecked" viewBox="0 0 18 18"><rect x="0.75" y="0.75" width="16.5" height="16.5" rx="3.25" fill="#141c2c" stroke="#738496" stroke-width="1.5"/></symbol>
+</svg>
+
+<main>
+  <header>
+    <span class="eyebrow">Soteria · contributor status · 2026-12-13</span>
+    <h1>Soteria status</h1>
+    <span class="meta">Plan 003 · branch SS-246-appointments · last commit dec7772 · Jira synced 17:00</span>
+  </header>
+
+  <section aria-labelledby="board-title">
+    <h2 id="board-title">Board</h2>
+    <div class="columns">
+      <div class="column todo">
+        <h3>To Do <span class="count">2</span></h3>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-246">
+          <span class="summary">As a manager, I want to see the approved appointments from the web in a list and a calendar, each with its service order, so that I can plan the work</span>
+          <span class="epic">Appointment management system</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-246</span></span>
+        </a>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-247">
+          <span class="summary">Test data that covers all possible states of labour, items, assemblies, boxes, services, appointments, and service orders</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-247</span></span>
+        </a>
+      </div>
+
+      <div class="column prog">
+        <h3>In Progress <span class="count">4</span></h3>
+        <a class="card active" href="https://nikolakisiov.atlassian.net/browse/SS-248" aria-current="true">
+          <span class="summary">As a manager, I want to archive service orders and delete appointments so that I can clean up the lists without losing work history</span>
+          <span class="epic">Appointment management system</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-248</span><span class="subcount" title="Subtasks done">3/4</span></span>
+        </a>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-245">
+          <span class="summary">As a manager, I want to create, edit, publish, and archive services so that customers can book them on the web</span>
+          <span class="epic">Appointment management system</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-245</span></span>
+        </a>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-242">
+          <span class="summary">Add Material 3 icon svg files to the project</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-242</span></span>
+        </a>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-241">
+          <span class="summary">Add DM Sans font to project</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Task"><use href="#task"/></svg><span class="key">SS-241</span></span>
+        </a>
+      </div>
+
+      <div class="column done">
+        <h3>Done <span class="count">1</span></h3>
+        <a class="card" href="https://nikolakisiov.atlassian.net/browse/SS-212">
+          <span class="summary">As a manager, I want to enter my purchase orders into the system so I can better predict what my inventory will look like in the future</span>
+          <span class="epic">Inventory management system</span>
+          <span class="card-foot"><svg class="icon" role="img" aria-label="Story"><use href="#story"/></svg><span class="key">SS-212</span><span class="subcount" title="Subtasks done">2/2</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="check-title">
+    <div class="check-head">
+      <h2 id="check-title">SS-248 subtasks</h2>
+      <span class="done-count">3 of 4 done</span>
+    </div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3" aria-label="Subtasks done"><span style="width: 75%"></span></div>
+    <ul class="list">
+      <li class="is-done">
+        <svg class="box" role="img" aria-label="Done"><use href="#checked"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#subtask"/></svg>
+        <a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-249">SS-249</a>
+        <span class="step">S9</span>
+        <span class="summary">Add archived service order status, confirm dialog and switch style</span>
+        <span class="commit">6351726</span>
+        <span class="lozenge done">Done</span>
+      </li>
+      <li class="is-done">
+        <svg class="box" role="img" aria-label="Done"><use href="#checked"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#subtask"/></svg>
+        <a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-250">SS-250</a>
+        <span class="step">S10</span>
+        <span class="summary">Archive and restore service orders with Show archived switch</span>
+        <span class="commit">51275eb</span>
+        <span class="lozenge done">Done</span>
+      </li>
+      <li class="is-done">
+        <svg class="box" role="img" aria-label="Done"><use href="#checked"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#subtask"/></svg>
+        <a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-251">SS-251</a>
+        <span class="step">S11</span>
+        <span class="summary">Add seed data for archived orders, deleted appointments and restored drafts</span>
+        <span class="commit">dec7772</span>
+        <span class="lozenge done">Done</span>
+      </li>
+      <li>
+        <svg class="box" role="img" aria-label="To Do"><use href="#unchecked"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="#subtask"/></svg>
+        <a class="key" href="https://nikolakisiov.atlassian.net/browse/SS-252">SS-252</a>
+        <span class="step">S12</span>
+        <span class="summary">Delete appointments with a confirmation dialog</span>
+        <span class="commit">—</span>
+        <span class="lozenge todo">To Do</span>
+      </li>
+    </ul>
+  </section>
+</main>

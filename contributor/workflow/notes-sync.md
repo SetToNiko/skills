@@ -68,9 +68,10 @@ A save point commits the notes repo. Make a save point at these times:
 - at a handoff (section 4).
 
 At a save point:
-1. Run `git -C ~/contributor-skill add -A`.
-2. Commit with the message `<key>: <event>`, for example `owner-repo: step S2 done`.
-3. If "Remote" is not `none`, push as "Push" permits. Read the field "Push" again before each push. It does not change during a session, but a summary of an earlier part of the session can drop it.
+1. Update the status page and publish it (`kit:SKILL.md`, section 1, "Status page").
+2. Run `git -C ~/contributor-skill add -A`.
+3. Commit with the message `<key>: <event>`, for example `owner-repo: step S2 done`.
+4. If "Remote" is not `none`, push as "Push" permits. Read the field "Push" again before each push. It does not change during a session, but a summary of an earlier part of the session can drop it.
    - `auto`: push.
    - `ask`: ask the user, then push only on a yes.
    - `user`: do not push. The user pushes. At a handoff, give the user the push command.

@@ -114,19 +114,17 @@ If the user closes a question without an answer, do not ask the same question ag
 2. Start the Monitor tool with `kit:scripts/progress.sh <log> --label <task>`. Add `--pid <pid>` when you know the process. Each line of the script is one event in the chat. For a known total, the script prints a bar at each 5%. For an unknown total, it prints the elapsed time every 30 seconds.
 3. Continue other work while the task runs. Act on the last line: "complete", "FAILED", "STALLED", or "ENDED without DONE".
 
-**Status summary.** Give the user a short status list at the start of a return session (section 4, step 6). Also give it when the user returns after a break, or asks where the work is. Use these 3 parts, with 6 lines or fewer in each part:
-1. **Where you are:** the active plan, its current step, the branch, and the last commit.
-2. **Left in this step:** each open item of the current step. Also each question or approval that waits for the user.
-3. **Next tasks:** the steps of the plan that are not done. Then the other plans with the status `active` or `review`, and the items of "New issues".
-
-Get the items from the plan (steps and log), from the line `Session state:` in `INDEX.md`, and from git. Do not add a task that the notes or git do not give. If the notes and git do not agree (for example a step that is committed but not ticked), say so in the list.
-
-Publish the summary as an artifact page (Artifact tool):
-- Each project has one status page. Its source file is `<notes>/status.html`. Its URL is in `INDEX.md`, line `Status page:`.
-- If the line has a URL, update that page (`url`). Do not make a new page. If not, publish a new page and write its URL into the line.
-- Give links on the page: the issue, the pull request, the design frames of each open approval.
-- In chat, give the link and the part "Left in this step" only.
-- If the Artifact tool is not available, give the full list in chat.
+**Status page.** Each project has one status page: an artifact page (Artifact tool) with a kanban board and a checklist. It shows the progress of the work, and it is the place for status and tracking updates.
+- **Files.** The source file is `<notes>/status.html`. It is in the notes home, so it syncs with the notes repo. For a new project, copy `kit:templates/status.html`. Keep the layout and the styles of the template (approved by the user on 2026-12-13). Change only the data: the header, the cards, and the checklist rows.
+- **URL.** The URL is in `INDEX.md`, line `Status page:`. If the line has a URL, publish to that URL (`url`). Never make a second page. If the line is `none`, publish a new page and write its URL into the line.
+- **Header:** the project, the date, the active plan, the branch, the last commit, and the time of the last read of the tracker.
+- **Board:** one column for each status of the tracker, in tracker order (for Jira: To Do, In Progress, Done). The cards are the stories and tasks of the user: all that are not done, and the done issues of the plans. Do not show issues of other people. A card shows the summary, the epic, the type icon, and the key (as a link). It also shows the subtask count. Leave out the epic or the count if the issue has none. The card of the active story has the blue border.
+- **Checklist:** the subtasks of the active story, in tracker order. Each row shows a checkbox, the key (as a link), the plan step tag (for example `S9`), the summary, the commit, and the status. Above the rows: a progress bar and "<done> of <total> done".
+- **Follow the tracker exactly.** Read the tracker before each update. Copy the key, summary, type, status, epic, and subtasks from it. Do not change a status on the page only. If a status in the tracker is wrong, change it in the tracker (`tools.md`, "Status changes"), or tell the user.
+- **Plan steps are subtasks.** When the user approves the steps of a plan for a story, create one subtask in the tracker for each step. Use the step text as summary. This needs the publish approval of section 1. Write the subtask key into the step. When the commit of a step is made, set its subtask to done.
+- **No tracker** (`tools.md`, "Tracker: none"): the status page is the main source of the issues. The cards are the plans (key `P<NNN>`) and the local issues (key `L<n>`). The columns are To Do (plan status `planning`, or a local issue that is not started), In Progress (`active` or `review`), and Done (`closed`). The checklist shows the steps of the active plan. Write each new local issue on the page. Read the page before you propose tasks.
+- **When to update.** Update the page, then publish it. Do this at the start of each session (sections 3 and 4) and at each save point (`kit:workflow/notes-sync.md`, section 3). Also do it at a handoff and when the session ends. Also update it when the user asks where the work is.
+- **Chat.** Give the link, and each question or approval that waits for the user. If the Artifact tool is not available, update the source file and make the save point. Then give the board and the checklist as a text list in chat.
 
 **Context.** Read `<notes>/INDEX.md` first. Then read only the notes and the `kit:` files that the current step needs.
 
@@ -164,6 +162,7 @@ The project has no notes. Ask the mode before any other work.
    - contribute: `kit:workflow/00-onboard-contribute.md`
    - co-create: `kit:workflow/01-onboard-cocreate.md`
 4. When `INDEX.md` exists, write `Active on: <hostname>, <date>` into it (`kit:workflow/notes-sync.md`, section 2, step 3).
+   Then make the status page from `kit:templates/status.html` and publish it (section 1, "Status page").
 5. Go to section 5.
 
 ## 4. Return (notes exist)
@@ -175,7 +174,7 @@ The project has no notes. Ask the mode before any other work.
    - For each catalog that `details.md` does not list, add it, and do `kit:workflow/feature-walkthrough.md` for it.
    - For each feature id of a language file that its catalog does not have now, tell the user. If another catalog of the project has the id, propose to move the decision to its language file.
 5. **Rules in Claude memory.** Read the memory of Claude Code for this project, if it exists. For each rule of the user that the notes do not have, ask the user to copy it into `decisions.md` or `code-style.md` (`kit:workflow/notes-sync.md`, section 6).
-6. Give the status summary (section 1, "Status summary"). If `<notes>/plans/` has a plan with the status `active` or `review`, ask if you continue that plan or start new work.
+6. Update and publish the status page (section 1, "Status page"). Give the link in chat. If `<notes>/plans/` has a plan with the status `active` or `review`, ask if you continue that plan or start new work.
 7. Go to section 5.
 
 ## 5. Work loop

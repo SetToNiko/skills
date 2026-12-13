@@ -8,7 +8,7 @@ You propose work, as a peer who knows the project. The user selects the work.
 
 Look in these sources. Stop when you have 6 good candidates.
 1. **Open issues** in the tracker of `tools.md`. Use the connector, or `gh issue list` for GitHub. Prefer issues with no assignee, or issues assigned to the user.
-2. **`<notes>/issues.md`**, if the project has no tracker.
+2. **Local issues on the status page** (`<notes>/status.html`, column To Do), if the project has no tracker.
 3. **Goals of the user** in `decisions.md` and `vision.md`.
 4. **Gaps that you found:** the "Not clear:" items of the notes, missing tests, `TODO` and `FIXME` comments (`rg -n 'TODO|FIXME'`), and inconsistent style.
 5. **Plans with the status `planning`** in `<notes>/plans/`.
