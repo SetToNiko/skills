@@ -10,11 +10,11 @@ Active on: none
 
 Status page: none
 
-<!-- The URL of the status page of this project, or `none`. Its source is `status.html` in this folder (`kit:SKILL.md`, section 1, "Status page"). -->
+<!-- Local address of the status page (`http://localhost:<port>/status`), or `none`. Its file is `status.html` in this folder, served by `kit:scripts/pages-server.ts` (`kit:SKILL.md`, section 1, "Status page"). -->
 
 QA page: none
 
-<!-- The URL of the QA page of this project, or `none`. Its source is `qa.html` in this folder (`kit:SKILL.md`, section 1, "QA page"). -->
+<!-- Local address of the QA page (`http://localhost:<port>/qa`), or `none`. Its file is `qa.html`; its data is in `qa/` (`kit:SKILL.md`, section 1, "QA page"). -->
 
 | File | Contents | Read it when |
 |---|---|---|
@@ -31,5 +31,5 @@ Add one line for each topic note when you create it. Examples:
 | `decisions.md` | Decisions of the maintainer | You plan, or you disagree with an approach |
 | `conformity.md` | Accepted deviations from the catalogs, and the conformity reports | You run a conformity pass, or you review code |
 | `status.html` | Status page: kanban board and checklist (main source of local issues if the project has no tracker) | You start, save, or hand off a session; you create or read a local issue |
-| `qa.html` | QA page: QA items of each step, tested before its commit (data in the artifact database) | You stage a step, read QA results, or check a gate |
+| `qa.html`, `qa/` | QA page and its JSON files: QA items of each step, tested before its commit | You stage a step, read QA results, or check a gate |
 -->

@@ -59,6 +59,7 @@ Do these steps before `kit:scripts/project-key.sh`.
    - `none`, or the name of this machine (`hostname`): continue.
    - The name of a different machine: the other session did not hand off. Its last changes can be missing. Tell the user the machine and the date. Ask: **Continue here**, or **Stop**.
 3. Write `Active on: <hostname>, <date>` into `INDEX.md`.
+4. Start the pages server and the Monitor on `qa/events.log` (`kit:SKILL.md`, section 1, "Status page", "Pages server"). Give the user the 2 local addresses.
 
 ## 3. Save points
 
@@ -68,7 +69,7 @@ A save point commits the notes repo. Make a save point at these times:
 - at a handoff (section 4).
 
 At a save point:
-1. Read the results of the QA page and its mark "QA complete" (`kit:SKILL.md`, section 1, "QA page"). Then update the status page and publish it (section "Status page").
+1. Read the results of the QA page and each `review.json` with `handled: false` (`kit:SKILL.md`, section 1, "QA page"). Then update the status page file (section "Status page").
 2. Run `git -C ~/contributor-skill add -A`.
 3. Commit with the message `<key>: <event>`, for example `owner-repo: step S2 done`.
 4. If "Remote" is not `none`, push as "Push" permits. Read the field "Push" again before each push. It does not change during a session, but a summary of an earlier part of the session can drop it.

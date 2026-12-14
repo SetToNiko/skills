@@ -7,7 +7,7 @@
 <style>
 /* Layout: header with totals, one folding box per story that holds its folding QA items, "QA complete" button.
    Single dark look, approved in Figma ("Contributor — QA page", 2026-12-13).
-   Data: db collections stories, items (written by Claude), results (written by this page), review/request. */
+   Data: files in <notes>/qa/ through local server kit:scripts/pages-server.ts: stories.json, <key>/items.json (Claude), <key>/results.json (this page), <key>/review.json (QA complete). */
 :root {
   color-scheme: dark;
   --bg: #0d1320;
@@ -105,7 +105,11 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
 .feedback textarea:hover { border-color: #4b5d7c; }
 .figma:hover, .eyebrow a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.group-foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 4px 12px 14px 28px; }
+.group-foot[hidden] { display: none; }
+.group-status { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+.group-status[data-kind="error"] { color: var(--fail-fg); }
+.group-status:empty { display: none; }
 .complete { padding: 10px 20px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .complete:hover { background: #1d4ed8; }
 .complete:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -119,7 +123,7 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 
 <main>
   <header>
-    <span class="eyebrow">Soteria · QA · <a href="https://claude.ai/artifact/DwFv9inaxLfsqsVZSrQyVV" target="_blank" rel="noopener">Status board ↗</a></span>
+    <span class="eyebrow">Soteria · QA · <a href="/status">Status board ↗</a></span>
     <h1>Soteria QA</h1>
     <span class="totals" id="totals">Loading QA items…</span>
     <div class="bar" role="progressbar" aria-label="QA items approved" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" id="bar"><span></span></div>
@@ -127,11 +131,6 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 
   <p class="notice" id="notice" hidden></p>
   <div id="groups"></div>
-
-  <footer>
-    <button type="button" class="complete" id="complete" disabled>QA complete</button>
-    <span class="foot-note" id="foot-note">Sends your results to Claude for review. Each result that is not Approved needs feedback.</span>
-  </footer>
 </main>
 
 <script>
@@ -143,7 +142,7 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   const nodes = new Map();        // item id -> DOM refs
   const writes = new Map();       // item id -> promise chain (one write at a time per doc)
   const timers = new Map();       // item id -> feedback debounce timer
-  let db = null, room = null, sendMode = null;
+
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -162,10 +161,23 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
     const prev = state.results.get(id) || { result: "none", feedback: "" };
     const next = { result: prev.result || "none", feedback: prev.feedback || "", ...patch };
     state.results.set(id, next);
-    const chain = (writes.get(id) || Promise.resolve()).then(() => db.doc("results/" + id).set(next)).catch((e) => notice("Could not save your result: " + (e && e.message ? e.message : e), "error"));
+    const story = (state.items.find((it) => it.id === id) || {}).story;
+    pending.add(id);
+    const chain = (writes.get(id) || Promise.resolve())
+      .then(() => api("PUT", "/api/qa/" + story + "/results/" + id, next))
+      .catch((e) => notice("Could not save your result: " + (e && e.message ? e.message : e), "error"))
+      .finally(() => { if (writes.get(id) === chain) pending.delete(id); });
     writes.set(id, chain);
     return chain;
   }
+
+  // Local server of kit:scripts/pages-server.ts keeps QA files in notes folder.
+  async function api(method, path, body) {
+    const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    return res.json();
+  }
+  const pending = new Set(); // item ids with a write in flight: keep local value over a poll
 
   function buildItem(item) {
     const root = el("div", "item");
@@ -262,17 +274,24 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
         const head = el("button", "group-head"); head.type = "button";
         head.append(chev(), el("span", "group-key"), el("span", "group-summary"), el("span", "count"));
         const list = el("div", "group-items");
+        // One "QA complete" per story: it checks and sends only this story's items.
+        const foot = el("div", "group-foot");
+        const btn = el("button", "complete", "QA complete for " + story.key); btn.type = "button";
+        const status = el("p", "group-status"); status.setAttribute("role", "status");
+        foot.append(btn, el("span", "foot-note", "Sends the " + story.key + " results to Claude for review. Each result that is not Approved needs feedback."), status);
+        btn.addEventListener("click", () => completeStory(story.key, status));
         head.addEventListener("click", () => { openGroups.set(story.key, list.hidden); render(); });
-        g.append(head, list);
+        g.append(head, list, foot);
       }
       place(container, g, seen.size - 1);
-      const [head, list] = g.children;
+      const [head, list, foot] = g.children;
       head.querySelector(".group-key").textContent = story.key;
       head.querySelector(".group-summary").textContent = story.summary || "";
       const okHere = items.filter((it) => resultOf(it.id) === "approved").length;
       head.querySelector(".count").textContent = okHere + " of " + items.length + " approved";
       const open = openGroups.has(story.key) ? openGroups.get(story.key) : okHere < items.length;
       list.hidden = !open;
+      foot.hidden = !open;
       head.setAttribute("aria-expanded", String(open));
       items.forEach((it, i) => place(list, updateItem(it).root, i));
       for (const child of [...list.children]) if (!items.some((it) => nodes.get(it.id) && nodes.get(it.id).root === child)) child.remove();
@@ -284,7 +303,6 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
     $("totals").textContent = !loaded ? "Loading QA items…" : total === 0 ? "No QA items yet. Claude adds them after each commit." : approved + " of " + total + " approved · " + fail + " fail · " + blocked + " blocked · " + notReviewed + " not reviewed";
     const bar = $("bar"); bar.setAttribute("aria-valuemax", String(total)); bar.setAttribute("aria-valuenow", String(approved));
     bar.firstElementChild.style.width = total ? (approved / total * 100) + "%" : "0";
-    $("complete").disabled = !loaded || total === 0;
     if (loaded && pendingHash) showHash();
   }
 
@@ -299,10 +317,10 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   }
   window.addEventListener("hashchange", () => { pendingHash = location.hash.slice(1); render(); });
 
-  function payload() {
+  function payload(items) {
     const counts = { approved: 0, fail: 0, blocked: 0, notReviewed: 0 };
     const open = [];
-    for (const it of state.items) {
+    for (const it of items) {
       const r = resultOf(it.id);
       if (r === "approved") counts.approved++; else if (r === "fail") counts.fail++; else if (r === "blocked") counts.blocked++; else counts.notReviewed++;
       if (r === "fail" || r === "blocked") open.push({ id: it.id, story: it.story, step: it.step || "", result: r, feedback: feedbackOf(it.id).slice(0, 300) });
@@ -310,49 +328,43 @@ footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
     return { counts, open: open.slice(0, 20) };
   }
 
-  $("complete").addEventListener("click", () => {
-    const missing = state.items.filter((it) => { const r = resultOf(it.id); return (r === "fail" || r === "blocked") && !feedbackOf(it.id).trim(); });
+  function completeStory(key, status) {
+    const say = (text, kind) => { status.textContent = text; status.dataset.kind = kind || "info"; };
+    const items = state.items.filter((it) => it.story === key);
+    const missing = items.filter((it) => { const r = resultOf(it.id); return (r === "fail" || r === "blocked") && !feedbackOf(it.id).trim(); });
     if (missing.length) {
-      for (const it of missing) { openItems.set(it.id, true); openGroups.set(it.story, true); }
+      for (const it of missing) openItems.set(it.id, true);
       render();
       for (const it of missing) nodes.get(it.id).ta.classList.add("missing");
       nodes.get(missing[0].id).ta.focus();
-      notice(missing.length + (missing.length === 1 ? " result needs" : " results need") + " feedback before QA is complete.", "error");
+      say(missing.length + (missing.length === 1 ? " result needs" : " results need") + " feedback before QA of " + key + " is complete.", "error");
       return;
     }
-    const p = payload();
-    let sent = false;
-    if (room && sendMode) {
-      try {
-        const deliver = sendMode === "available" || sendMode === "available_if_summoned" ? "send" : "stage";
-        room.sendToClaudeSession({ label: "QA complete", ...p.counts, open: p.open }, { deliver, attachPresence: false }).catch(() => {});
-        sent = true;
-      } catch (e) { /* db mark below still reaches Claude */ }
-    }
-    db.doc("review/request").set({ requestedAt: new Date().toISOString(), ...p.counts, handled: false })
-      .then(() => notice(sent ? "QA complete. Sent to Claude, and saved for review at the next save point." : "QA complete. Saved: Claude reviews it at the next start or save point."))
-      .catch((e) => notice("Could not save QA complete: " + (e && e.message ? e.message : e), "error"));
-  });
+    // Server saves review.json and adds a line to qa/events.log; Claude Code watches that log.
+    const p = payload(items);
+    Promise.all([...writes.values()])
+      .then(() => api("POST", "/api/qa/" + key + "/review", p.counts))
+      .then(() => say("QA of " + key + " complete and saved. Claude Code gets it now if it runs, else at its next start."))
+      .catch((e) => say("Could not save QA complete: " + (e && e.message ? e.message : e), "error"));
+  }
 
-  (async () => {
-    db = await claude.use("db");
-    if (!db) { notice("Sign in to claude.ai to see and save QA results.", "error"); $("totals").textContent = "QA items are not available in this view."; return; }
-    const loadTimer = setTimeout(() => notice("QA data can't be reached yet. It shows when the connection returns.", "error"), 10000);
-    const done = (part) => (snap) => {
-      if (!snap.metadata.fromCache) { clearTimeout(loadTimer); notice(""); }
-      state.loaded[part] = true;
-      if (part === "results") { state.results = new Map(snap.docs.map((d) => [d.id, d.data() || {}])); }
-      else state[part] = snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
-      render();
-    };
-    const fail = (e) => { clearTimeout(loadTimer); notice("QA data failed to load: " + (e && e.message ? e.message : e), "error"); };
-    db.collection("stories").onSnapshot(done("stories"), fail);
-    db.collection("items").onSnapshot(done("items"), fail);
-    db.collection("results").onSnapshot(done("results"), fail);
+  // Load, then poll: Claude adds items by writing files.
+  async function load() {
     try {
-      room = await claude.use("room");
-      if (room) { const m = await room.canSendToClaudeSession(); if (["available", "available_if_summoned", "available_if_opened"].includes(m)) sendMode = m; }
-    } catch (e) { room = null; }
-  })();
+      const data = await api("GET", "/api/qa");
+      state.stories = data.stories || [];
+      state.items = data.items || [];
+      const results = new Map(Object.entries(data.results || {}));
+      for (const id of pending) if (state.results.has(id)) results.set(id, state.results.get(id));
+      state.results = results;
+      state.loaded = { stories: true, items: true, results: true };
+      if ($("notice").dataset.kind === "error") notice("");
+      render();
+    } catch (e) {
+      notice("QA server can't be reached: start it with kit:scripts/pages-server.ts. " + (e && e.message ? e.message : e), "error");
+    }
+  }
+  load();
+  setInterval(load, 4000);
 })();
 </script>

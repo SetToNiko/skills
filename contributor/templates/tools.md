@@ -6,6 +6,7 @@
 - **Project or board:** {{KEY_OR_URL}}
 - **Connector:** {{CONNECTOR_NAME}} | not connected (recommended on {{DATE}})
 - **Status changes:** never | ask each time | for the issues of {{ASSIGNEE}}
+- **Pages server:** port {{PORT}} (default 4646) of `kit:scripts/pages-server.ts`
 - **QA status:** {{STATUS}} (board column {{COLUMN}}): the status of an issue while the user tests it (`kit:SKILL.md`, section 1, "QA page")
 
 ## Git host
