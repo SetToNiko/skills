@@ -43,7 +43,7 @@ Rules for each step in the checkout:
 For each step that is not done, in order:
 1. Read the step. Read the code that it changes.
 2. Make the change, with its tests. Use only approved language features (`kit:SKILL.md`, section 1).
-3. Run the check of the step.
+3. Run the check of the step. If the step changes the database schema or adds a migration, also run the migration on a copy of the local database of the user. Never run it on the database itself. Before the run, compare the columns of the old tables in the copy with the new definitions: the database can have columns from other branches. After the run, compare the row count of each changed table, and run the foreign key check of the database.
 4. Run `kit:scripts/boundary-check.sh --plan <plan> --step <id>`. If it does not give "OK", stop and do `kit:workflow/boundary-crossing.md`.
 5. Run the formatter and the linter of `details.md` on the changed files.
 6. **Code review before the commit.** Stage the files of the step. Run the `code-review` skill on the staged diff, with the inputs of `kit:workflow/06-review.md`, section 1, step 5. Correct each finding, stage the correction, and run items 3 to 5 again. Record in the plan log each finding that you do not correct, with the reason. A finding outside the plan goes to "New issues" with the status `proposed`. Do not give a commit message before this item is done: the user must review code that is already reviewed.
@@ -55,6 +55,8 @@ For each step that is not done, in order:
 When the first step of an issue starts, move the issue to In Progress, as the field "Status changes" of `tools.md` allows. When a step changes a value that the issue text names, update the issue text, or propose the update.
 
 When a step makes a screen look different from the design source of `tools.md`, look at the field "Sync". If it is "update the design too", update the design in the same step, and tell the user what changed. If it is "code only", tell the user about the difference. If the field "Sync" is empty, or `tools.md` has no section "Design source", ask the user one time. The options are **Code only** (the design does not change, and you tell the user about the difference) and **Update the design too**. Write the answer into `tools.md`.
+
+A step can need changes that are only in the base branch, for example a column of another plan. Then merge the base branch into the feature branch before the step. Do not rebase a feature branch that is pushed. Run `git merge --no-commit --no-ff <base branch>`, resolve each conflict, and run the checks of the plan. The user makes the commit. Then write the base branch commit into the field "Base commit" of the plan, and record the reason in the log. Thus the boundary check does not count the files of the merge.
 
 If the user asks for a change to a step that is staged and not committed:
 1. Change the code, and stage it with the step.

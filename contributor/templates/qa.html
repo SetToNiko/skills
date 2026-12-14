@@ -113,6 +113,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
 .complete { padding: 10px 20px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .complete:hover { background: #1d4ed8; }
 .complete:disabled { opacity: 0.5; cursor: not-allowed; }
+.complete.sent:disabled { opacity: 1; background: #15803d; cursor: default; }
 .foot-note { color: var(--muted); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .bar > span, .chev { transition: none; } }
 </style>
@@ -279,7 +280,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
         const btn = el("button", "complete", "QA complete for " + story.key); btn.type = "button";
         const status = el("p", "group-status"); status.setAttribute("role", "status");
         foot.append(btn, el("span", "foot-note", "Sends the " + story.key + " results to Claude for review. Each result that is not Approved needs feedback."), status);
-        btn.addEventListener("click", () => completeStory(story.key, status));
+        btn.addEventListener("click", () => completeStory(story.key, status, btn));
         head.addEventListener("click", () => { openGroups.set(story.key, list.hidden); render(); });
         g.append(head, list, foot);
       }
@@ -328,7 +329,8 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
     return { counts, open: open.slice(0, 20) };
   }
 
-  function completeStory(key, status) {
+  function completeStory(key, status, btn) {
+    if (btn.disabled) return;
     const say = (text, kind) => { status.textContent = text; status.dataset.kind = kind || "info"; };
     const items = state.items.filter((it) => it.story === key);
     const missing = items.filter((it) => { const r = resultOf(it.id); return (r === "fail" || r === "blocked") && !feedbackOf(it.id).trim(); });
@@ -342,10 +344,20 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
     }
     // Server saves review.json and adds a line to qa/events.log; Claude Code watches that log.
     const p = payload(items);
+    // Lock the button while it sends, then show "Sent" for 5 s: one press, one event.
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Sending…";
     Promise.all([...writes.values()])
       .then(() => api("POST", "/api/qa/" + key + "/review", p.counts))
-      .then(() => say("QA of " + key + " complete and saved. Claude Code gets it now if it runs, else at its next start."))
-      .catch((e) => say("Could not save QA complete: " + (e && e.message ? e.message : e), "error"));
+      .then(() => {
+        btn.classList.add("sent"); btn.textContent = "Sent";
+        say("QA of " + key + " complete and saved. Claude Code gets it now if it runs, else at its next start.");
+        setTimeout(() => { btn.classList.remove("sent"); btn.textContent = label; btn.disabled = false; }, 5000);
+      })
+      .catch((e) => {
+        btn.textContent = label; btn.disabled = false;
+        say("Could not save QA complete: " + (e && e.message ? e.message : e), "error");
+      });
   }
 
   // Load, then poll: Claude adds items by writing files.
