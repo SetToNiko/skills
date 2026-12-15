@@ -8,7 +8,7 @@
 //   PUT  /api/qa/<key>/results/<item id>    body {result, feedback}
 //   POST /api/qa/<key>/review               body {approved, fail, blocked, notReviewed}
 // "QA complete" writes <notes>/qa/<key>/review.json and adds one line to
-// <notes>/qa/events.log; a Monitor on that log tells Claude Code.
+// <notes>/qa/events.log; a background wait on that log tells Claude Code.
 
 const notes = Deno.args[0];
 const port = Number(Deno.args[1] ?? 4646);

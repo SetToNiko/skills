@@ -59,7 +59,7 @@ Do these steps before `kit:scripts/project-key.sh`.
    - `none`, or the name of this machine (`hostname`): continue.
    - The name of a different machine: the other session did not hand off. Its last changes can be missing. Tell the user the machine and the date. Ask: **Continue here**, or **Stop**.
 3. Write `Active on: <hostname>, <date>` into `INDEX.md`.
-4. Start the pages server and the Monitor on `qa/events.log` (`kit:SKILL.md`, section 1, "Status page", "Pages server"). Give the user the 2 local addresses.
+4. Start the pages server and the QA wait on `qa/events.log` (`kit:SKILL.md`, section 1, "Status page", "Pages server"). Give the user the 2 local addresses.
 
 ## 3. Save points
 
