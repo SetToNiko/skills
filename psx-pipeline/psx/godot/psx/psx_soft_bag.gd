@@ -22,7 +22,6 @@ const DENT_MIN_SPEED := 0.8       ## below this, no dent
 ## save it in the editor, blended between pristine and decrepit by the scene's deterioration).
 @export var preset: PsxSoftPreset
 
-var held := false
 var _mi: MeshInstance3D
 var _cfg: Dictionary = {}
 var _pin_local := Vector3.ZERO    ## the top seal (where the hand holds) in body space

@@ -21,13 +21,14 @@ var player: PsxPlayer
 func _ready() -> void:
 	PsxKit.environment(self)
 	PsxKit.ground(self, 20.0)
+	PsxKit.reflection_probe(self, Vector3(0, 3, 0), Vector3(20, 6, 20))     # metal reads by reflection (QA A4)
 	var m := PsxKit.manifest()
 	var pack: Dictionary = m.get("pack", {})
 	var assets: Array = m.get("assets", [])
 	for i in DOORS.size():
 		var d: Array = DOORS[i]
 		var x := -1.5 * (DOORS.size() - 1) + i * 3.0
-		PsxKit.box(self, Vector3(1.6, 2.4, 0.2), Vector3(x, 1.2, -4.0), (d[2] as Color).darkened(0.5), false)
+		PsxKit.box(self, Vector3(1.6, 2.4, 0.2), Vector3(x, 1.2, -4.0), (d[2] as Color).darkened(0.3), false, "tpl_board_wood_64", true)
 		var area := Area3D.new()
 		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(1.4, 2.2, 0.6)
 		cs.shape = bs; area.add_child(cs); area.position = Vector3(x, 1.1, -3.7)

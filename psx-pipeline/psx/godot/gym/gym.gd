@@ -33,9 +33,9 @@ const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE
 const GRID_COLS := 3
 const CELL := Vector2(10.0, 14.0)
 ## What one station uses around its origin (x min/max, z min/max): the throw lane reaches z -11,
-## the player starts at z +2.2. The floor covers every station plus FLOOR_MARGIN.
+## the player starts at z +2.2. The floor (PsxKit.auto_floor) covers every station and what is placed plus FLOOR_MARGIN.
 const STATION_EXTENT := Rect2(-4.5, -11.5, 9.0, 15.5)
-const FLOOR_MARGIN := 6.0
+const FLOOR_MARGIN := 2.0
 var STATIONS: Array = []    # [name, origin], made from STATION_NAMES and the grid
 
 var player: PsxPlayer
@@ -54,6 +54,7 @@ func _ready() -> void:
 	PsxKit.environment(self)
 	state = PsxSceneState.new()
 	state.name = "SceneState"
+	state.look_only_stock = true       # the stock model (physics QA run B): shelf stock and crate bottles look-only
 	add_child(state)
 	for i in STATION_NAMES.size():
 		STATIONS.append([STATION_NAMES[i], Vector3((i % GRID_COLS) * CELL.x, 0, -(i / GRID_COLS) * CELL.y)])
@@ -62,9 +63,6 @@ func _ready() -> void:
 		var o: Vector3 = s[1]
 		lo = lo.min(Vector2(o.x, o.z) + STATION_EXTENT.position)
 		hi = hi.max(Vector2(o.x, o.z) + STATION_EXTENT.end)
-	var size := maxf(hi.x - lo.x, hi.y - lo.y) + 2.0 * FLOOR_MARGIN
-	var mid := (lo + hi) / 2.0
-	PsxKit.ground(self, size, Vector3(mid.x, 0, mid.y))
 	for a in PsxKit.assets():
 		if a.get("vending", false):
 			machines.append(a)
@@ -102,6 +100,12 @@ func _ready() -> void:
 	_physics_qa(STATIONS[12][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
+	# the walkable floor fits every station and what was placed (physics QA A6 / Q8): kerbs, invisible walls; one
+	# reflection probe per station (A4 / Q5)
+	PsxKit.auto_floor(self, PsxKit.content_rect(self).merge(Rect2(lo, hi - lo)), FLOOR_MARGIN)
+	for s in STATIONS:
+		var so: Vector3 = s[1]
+		PsxKit.reflection_probe(self, so + Vector3(0, 3.0, STATION_EXTENT.get_center().y), Vector3(CELL.x, 6.0, CELL.y))
 	player = PsxPlayer.new()
 	add_child(player)
 	_go(0)
@@ -111,6 +115,20 @@ func _ready() -> void:
 	state_label.position = Vector2(8, 1040)
 	_show_state()
 	PsxKit.hud(self, "GYM  |  1-9, 0, -, =, Backspace stations  |  E pick up / drop / grab a vehicle, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
+
+
+var event_board: Label3D
+
+
+## The event board of station 13: the last 10 game events.
+func _on_event(n: StringName, src: Node, d: Dictionary) -> void:
+	if not is_instance_valid(event_board) or n == &"struck" or n == &"impacted" and not bool(d.get("used", false)):
+		return
+	var lines := event_board.text.split("\n")
+	lines.append("%s  %s  %s" % [n, src.name if is_instance_valid(src) else "-", str(d).left(70)])
+	while lines.size() > 10:
+		lines.remove_at(0)
+	event_board.text = "\n".join(lines)
 
 
 func _asset(i: int) -> Dictionary:
@@ -151,11 +169,11 @@ func _reach(o: Vector3) -> void:
 	var boards := [[0.3, PsxKit.ORANGE, "0.3 m  crouch"], [0.9, PsxKit.GREEN, "0.9 m  counter"],
 		[1.5, PsxKit.GREEN, "1.5 m  eye level"], [1.9, PsxKit.ORANGE, "1.9 m  stretch"], [2.3, PsxKit.RED, "2.3 m  out of reach"]]
 	for side in [-0.82, 0.82]:
-		PsxKit.box(self, Vector3(0.04, 2.4, 0.4), o + Vector3(side, 1.2, -1.0), Color(0.35, 0.33, 0.3))
+		PsxKit.box(self, Vector3(0.04, 2.4, 0.4), o + Vector3(side, 1.2, -1.0), Color(0.35, 0.33, 0.3), true, "gym_rack_upright")
 	var i := 0
 	for b in boards:
 		var h := float(b[0])
-		PsxKit.box(self, Vector3(1.6, 0.04, 0.4), o + Vector3(0, h - 0.02, -1.0), (b[1] as Color).darkened(0.35))
+		PsxKit.box(self, Vector3(1.6, 0.04, 0.4), o + Vector3(0, h - 0.02, -1.0), (b[1] as Color).darkened(0.35), true, "gym_board_tint")
 		PsxKit.label(self, String(b[2]), o + Vector3(0.9, h + 0.14, -0.78), 26, b[1], false, 0.0, 1.5)
 		_spawn(i, o + Vector3(-0.3, h + 0.01, -1.0))
 		i += 1
@@ -182,7 +200,7 @@ func _throw(o: Vector3) -> void:
 		PsxKit.box(self, Vector3(1.2, 0.005, 0.05), o + Vector3(0, 0.003, -float(d)), c, false)
 		PsxKit.label(self, "%d m" % d, o + Vector3(0.7, 0.2, -float(d)), 18, c, true, 0.0, 0.5)
 	# 0.3 m apart (x and z): room for a multi-body asset (a shoe pair is about 0.25 x 0.29 m)
-	PsxKit.box(self, Vector3(1.0, 0.9, 0.7), o + Vector3(-1.2, 0.45, 0.6), Color(0.42, 0.4, 0.38))
+	PsxKit.box(self, Vector3(1.0, 0.9, 0.7), o + Vector3(-1.2, 0.45, 0.6), Color(0.42, 0.4, 0.38), true, "tpl_stand_metal_64")
 	for i in 6:
 		_spawn(i, o + Vector3(-1.5 + (i % 3) * 0.3, 0.92, 0.42 + (i / 3) * 0.36))
 	PsxKit.label(self, "Pick up (E), aim, throw (left mouse).\nClick: %.1f m/s, hold %.1f s: %.1f m/s." % [PsxPlayer.THROW, PsxPlayer.CHARGE_TIME, PsxPlayer.THROW_MAX], o + Vector3(-1.6, 1.6, 0.6), 18, PsxKit.SIGN, false, 0.0, 2.5)
@@ -244,7 +262,7 @@ func _impact_targets(o: Vector3) -> void:
 
 # 4: a table at counter height with props to stack.
 func _stack(o: Vector3) -> void:
-	PsxKit.box(self, Vector3(1.4, 0.9, 0.7), o + Vector3(0, 0.45, -0.6), Color(0.42, 0.4, 0.38))
+	PsxKit.box(self, Vector3(1.4, 0.9, 0.7), o + Vector3(0, 0.45, -0.6), Color(0.42, 0.4, 0.38), true, "tpl_stand_metal_64")
 	for i in 8:
 		_spawn(i, o + Vector3(-0.55 + (i % 4) * 0.3, 0.92, -0.75 + (i / 4) * 0.3))
 	PsxKit.label(self, "Stack the props. Do they stand, slide or roll?\nThe collision shapes come from the glTF extras.", o + Vector3(-0.9, 1.7, -0.6), 18, PsxKit.SIGN, false, 0.0, 2.5)
@@ -252,7 +270,7 @@ func _stack(o: Vector3) -> void:
 
 # 5: props with moving parts on a table. Aim and press Q: open_part twists the cap off.
 func _open(o: Vector3) -> void:
-	PsxKit.box(self, Vector3(1.4, 0.9, 0.7), o + Vector3(0, 0.45, -0.6), Color(0.42, 0.4, 0.38))
+	PsxKit.box(self, Vector3(1.4, 0.9, 0.7), o + Vector3(0, 0.45, -0.6), Color(0.42, 0.4, 0.38), true, "tpl_stand_metal_64")
 	var n := 0
 	for i in assets.size() * 4:
 		var a: Dictionary = assets[i % assets.size()]
@@ -271,10 +289,10 @@ func _open(o: Vector3) -> void:
 # turns a swivel. Floor marks every 0.5 m show how far it rolls; a ruler shows the lift height.
 func _push_adjust(o: Vector3) -> void:
 	var w := 7.0
-	PsxKit.box(self, Vector3(w, 0.004, w), o + Vector3(0, 0.002, -2.0), Color(0.3, 0.32, 0.34), false)
+	PsxKit.box(self, Vector3(w, 0.004, w), o + Vector3(0, 0.002, -2.0), Color(0.3, 0.32, 0.34), false, "gym_floor_rubber")
 	for side in [-1.0, 1.0]:
-		PsxKit.box(self, Vector3(w, 0.12, 0.15), o + Vector3(0, 0.06, -2.0 + side * w / 2.0), PsxKit.ORANGE.darkened(0.3))
-		PsxKit.box(self, Vector3(0.15, 0.12, w), o + Vector3(side * w / 2.0, 0.06, -2.0), PsxKit.ORANGE.darkened(0.3))
+		PsxKit.box(self, Vector3(w, 0.12, 0.15), o + Vector3(0, 0.06, -2.0 + side * w / 2.0), PsxKit.ORANGE.darkened(0.3), true, "tpl_kerb_concrete_64x16", true)
+		PsxKit.box(self, Vector3(0.15, 0.12, w), o + Vector3(side * w / 2.0, 0.06, -2.0), PsxKit.ORANGE.darkened(0.3), true, "tpl_kerb_concrete_64x16", true)
 	for k in range(-6, 7):
 		PsxKit.box(self, Vector3(0.03, 0.005, 0.5), o + Vector3(k * 0.5, 0.004, 1.2), Color(0.8, 0.8, 0.8), false)
 	# Ruler: seat heights 0.40 to 0.60 m in 5 cm steps.
@@ -378,7 +396,7 @@ func _soft_bags(o: Vector3) -> void:
 	var ledge := StaticBody3D.new()
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(2.4, 1.0, 0.6); cs.shape = bx
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; mi.mesh = bm
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.35, 0.33, 0.30); mi.material_override = mat
+	mi.material_override = PsxKit.surface_material("gym_concrete_cast")
 	ledge.add_child(cs); ledge.add_child(mi); add_child(ledge)
 	ledge.position = o + Vector3(-1.5, 0.5, -3.0)
 	var x := 0
@@ -423,9 +441,7 @@ func _soft_cap(o: Vector3) -> void:
 		rb.mass = 2.0
 		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(0.16, 0.12, 0.16); cs.shape = bs
 		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bs.size; mi.mesh = bm
-		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.55, 0.42, 0.25)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		mi.material_override = mat
+		mi.material_override = PsxKit.surface_material("gym_cardboard")
 		rb.add_child(cs); rb.add_child(mi)
 		add_child(rb)
 		var at: Vector3 = squash_cap.global_position if is_instance_valid(squash_cap) else spot
@@ -438,7 +454,7 @@ func _soft_cap(o: Vector3) -> void:
 	b1.position = o + Vector3(-2.6, 0.0, -0.9)
 	# crush demo
 	var wall_x := 2.9
-	PsxKit.box(self, Vector3(0.2, 1.2, 2.0), o + Vector3(wall_x + 0.1, 0.6, -1.6), Color(0.42, 0.4, 0.38))
+	PsxKit.box(self, Vector3(0.2, 1.2, 2.0), o + Vector3(wall_x + 0.1, 0.6, -1.6), Color(0.42, 0.4, 0.38), true, "gym_block_wall")
 	var crush_cap := PsxKit.prop(a) as PsxSoftCap
 	add_child(crush_cap)
 	crush_cap.position = o + Vector3(1.2, 0.0, -1.6)
@@ -545,12 +561,11 @@ func _containers(o: Vector3) -> void:
 		ramp.name = "KegRamp"
 		var rcs := CollisionShape3D.new(); var rbs := BoxShape3D.new(); rbs.size = Vector3(2.0, 0.06, 0.8); rcs.shape = rbs
 		var rmi := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = rbs.size; rmi.mesh = rbm
-		var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.42, 0.4, 0.38); rmat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		rmi.material_override = rmat
+		rmi.material_override = PsxKit.surface_material("gym_ramp_plate")
 		ramp.add_child(rcs); ramp.add_child(rmi)
 		add_child(ramp)
 		ramp.global_transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(10.0)), o + Vector3(2.6, 0.18, -3.2))
-		PsxKit.box(self, Vector3(0.15, 0.2, 1.2), o + Vector3(-0.4, 0.1, -3.2), PsxKit.ORANGE.darkened(0.3))   # a kerb stops it
+		PsxKit.box(self, Vector3(0.15, 0.2, 1.2), o + Vector3(-0.4, 0.1, -3.2), PsxKit.ORANGE.darkened(0.3), true, "tpl_kerb_concrete_64x16", true)   # a kerb stops it
 		var keg := PsxKit.prop(keg_a)
 		keg.name = "RollingKeg"
 		var top := o + Vector3(3.3, 0.5, -3.2)
@@ -596,7 +611,7 @@ func _vehicles(o: Vector3) -> void:
 	if vehicles.is_empty():
 		PsxKit.label(self, "No vehicles in the pack yet (glTF extra psx_vehicle).", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
 		return
-	PsxKit.box(self, Vector3(8.0, 0.004, 11.0), o + Vector3(0, 0.002, -4.0), Color(0.3, 0.32, 0.34), false)
+	PsxKit.box(self, Vector3(8.0, 0.004, 11.0), o + Vector3(0, 0.002, -4.0), Color(0.3, 0.32, 0.34), false, "gym_floor_rubber")
 	var trolleys: Array[PsxProp] = []
 	var bikes: Array[PsxProp] = []
 	var trolley_a := {}
@@ -640,7 +655,7 @@ func _vehicles(o: Vector3) -> void:
 			var bx := PsxKit.prop(box_a, false, PsxKit.variant_at(box_a, 0), "Box_Medium")
 			add_child(bx)
 			bx.position = o + Vector3(-3.2, 0.0, -2.9)
-		PsxKit.box(self, Vector3(2.4, 1.5, 0.2), o + Vector3(-1.8, 0.75, -4.6), Color(0.55, 0.53, 0.5))
+		PsxKit.box(self, Vector3(2.4, 1.5, 0.2), o + Vector3(-1.8, 0.75, -4.6), Color(0.55, 0.53, 0.5), true, "gym_block_wall")
 		if trolleys.size() == 1:
 			var t2 := PsxKit.prop(trolley_a)           # a second one, folded and standing on its end at the wall
 			t2.name = "%s_stood" % trolley_a["name"]
@@ -767,15 +782,7 @@ func _physics_qa(o: Vector3) -> void:
 			if is_instance_valid(bk) and bk.container != null:
 				bk.container.add_water(bk.container.capacity_l)).call_deferred()
 	# the event board: the last game events (PsxEvents)
-	var board := PsxKit.label(self, "events", o + Vector3(-4.3, 1.6, -0.5), 16, PsxKit.GREEN, false, 90.0, 3.0)
+	event_board = PsxKit.label(self, "events", o + Vector3(-4.3, 1.6, -0.5), 16, PsxKit.GREEN, false, 90.0, 3.0)
 	var bus := PsxEventBus.get_bus()
 	if bus != null:
-		bus.event.connect(func(n: StringName, src: Node, d: Dictionary) -> void:
-			if not is_instance_valid(board) or n == &"struck" or n == &"impacted" and not bool(d.get("used", false)):
-				return
-			var lines := board.text.split("\n")
-			var txt := "%s  %s  %s" % [n, src.name if is_instance_valid(src) else "-", str(d).left(70)]
-			lines.append(txt)
-			while lines.size() > 10:
-				lines.remove_at(0)
-			board.text = "\n".join(lines))
+		bus.event.connect(_on_event)        # a method: the connection goes with the Gym (a lambda outlived it)

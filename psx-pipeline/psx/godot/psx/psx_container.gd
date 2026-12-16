@@ -360,6 +360,28 @@ func contents() -> Array[RigidBody3D]:
 	return out
 
 
+## What lies inside the inner box now (captured or loose; the wake rule's contents).
+func inside() -> Array:
+	var out: Array = contents()
+	if prop == null or not prop.is_inside_tree():
+		return out
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = inner.size
+	q.shape = bs
+	q.transform = prop.global_transform * Transform3D(Basis(), inner.get_center())
+	var ex: Array[RID] = []
+	for b in prop.bodies():
+		ex.append(b.get_rid())
+	q.exclude = ex
+	var inv := prop.global_transform.affine_inverse()
+	for h in prop.get_world_3d().direct_space_state.intersect_shape(q, 24):
+		var b = h.get("collider")
+		if b is RigidBody3D and not out.has(b) and inner.has_point(inv * PsxContainer.centre_of(b)):
+			out.append(b)
+	return out
+
+
 func nested() -> RigidBody3D:
 	for c in captured:
 		if c["nested"] and is_instance_valid(c["body"]):

@@ -458,8 +458,10 @@ func _check_building(a: Dictionary, lines: Array[String]) -> void:
 				if cloths.is_empty():
 					cloths = [p]
 				var cw := _cloth_wind(cloths[0])
-				if cw == null or cw.kind != "noren" or not cw.partable or not cloths.all(func(k): return _sways(k)):
-					bad.append("%s: cloth not in the wind (PsxClothWind noren, partable, a swaying material)" % p.piece)
+				# physics QA run B: each panel a cloth chain (PsxClothChain, pushed away) + the wind sway (not partable)
+				var chained := cloths.all(func(k): return k != p and (k as Node).get_children(true).any(func(c): return c is PsxClothChain))
+				if cw == null or cw.kind != "noren" or not (cw.partable or chained) or not cloths.all(func(k): return _sways(k)):
+					bad.append("%s: cloth not in the wind (PsxClothWind noren + PsxClothChain per panel, a swaying material)" % p.piece)
 				cloth += 1
 			else:
 				bad.append("%s: psx_body separate without a handler (no collision)" % p.piece)

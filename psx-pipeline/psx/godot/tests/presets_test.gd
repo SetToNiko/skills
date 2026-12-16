@@ -37,7 +37,7 @@ func _run() -> void:
 		"blend by deterioration: seal bend %.1f / %.1f / %.1f deg at 0 / 0.5 / 1" % [a, c, b])
 	state.deterioration = 0.0
 	# 2. live reload: save a changed copy, the shared instance follows
-	var path := "res://tests/_tmp_preset.tres"
+	var path := PsxTuning.test_out().path_join("_tmp_preset.tres")      # own folder (parallel runner)
 	var tmp := PsxSoftPreset.new(); tmp.seal_max_deg = 11.0
 	ResourceSaver.save(tmp, path)
 	var live := PsxTuning.live(path) as PsxSoftPreset

@@ -142,15 +142,15 @@ func _boxes() -> void:
 		var best := 0.0
 		var bz := -1
 		for z in sb.crumple.zone_count():
-			if sb.crumple.damage[z] > best:
-				best = sb.crumple.damage[z]
+			if sb.crumple.get_stage(z) > best:
+				best = sb.crumple.get_stage(z)
 				bz = z
 		var n := sb.crumple.n
 		res.append([v, 0.5 * sb.mass * v * v, best, bz / (n * n) if bz >= 0 else -1])
 		sb.queue_free()
 		await _frames(2)
 	_check(res[0][2] == 0.0 and res[1][2] >= 1.0 and res[1][3] == 0,
-		"throws at the wall: %.1f m/s (%.1f J) no crumple; %.1f m/s (%.1f J, charged throw) stage %.2f on face %d (+x: the face that hit the wall; stage 1 from %.0f J/m^2)" % [res[0][0], res[0][1], res[1][0], res[1][1], res[1][2], res[1][3], cst.of("box", "impact_stage1")])
+		"throws at the wall: %.1f m/s (%.1f J) no crumple; %.1f m/s (%.1f J, charged throw) stage %.2f on face %d (+x: the face that hit the wall; stage 1 from %.0f J/m^2)" % [res[0][0], res[0][1], res[1][0], res[1][1], res[1][2], res[1][3], cst.of("box", "impact_t1")])
 	wall.queue_free()
 
 

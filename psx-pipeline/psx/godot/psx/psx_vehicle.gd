@@ -145,6 +145,11 @@ func setup(p: PsxProp) -> void:
 	root_node = PsxProp.node_with(p.visual, "psx_vehicle")
 	kind = String(PsxProp.extra(root_node, "psx_vehicle", ""))
 	capacity_kg = float(PsxProp.extra(root_node, "psx_capacity_kg", 0.0))
+	if capacity_kg > 0.0 and p.container == null:
+		# the container wake rule (physics QA run B): a hard hit on the trolley knocks its deck load loose
+		PsxContentsWake.attach(p, func() -> Array:
+			load_kg()
+			return load_bodies.duplicate())
 	_find(p.visual)
 	grips.sort_custom(func(a: Node3D, b: Node3D) -> bool: return String(a.name) < String(b.name))
 	for n in [fork, handle, kickstand, bell] + castors:

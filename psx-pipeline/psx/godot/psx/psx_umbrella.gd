@@ -20,7 +20,6 @@ const GROUP_TOOLS := "psx_tools"
 var folded_node: MeshInstance3D
 var open_node: MeshInstance3D
 var is_open := false
-var held := false
 ## The hook joint (null when not hanging) and what it hangs on (null = the world).
 var hook_joint: PinJoint3D
 var hook_body: PhysicsBody3D

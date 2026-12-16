@@ -66,6 +66,24 @@ var broken := false
 ## A broken prop's shards, its splash and its neck piece (null if none).
 var shards: Array[RigidBody3D] = []
 var neck: PsxProp
+## Pre-cut break pieces (PsxBreakPieces: a node with psx_pieces, the bottle family): the chunk grouping and the break.
+var pieces: PsxBreakPieces
+## The chunks of the last break (pre-cut pieces) and the small bits.
+var chunks: Array[PsxProp] = []
+## The seed of the break-piece grouping (0 = a random one at creation, then stored here: the same prop breaks the
+## same way, every prop differently).
+@export var break_seed: int = 0
+## Held by the player (on_pickup .. on_drop): contacts are not measured as impacts (it never breaks from a bump while
+## held; the break key goes through the impact API). Playtest 1, I021.
+var held := false
+## A free direction out of a tight spot (global offset, m): on pick-up the prop first slides along it (a bottle up
+## out of its crate slot, a fridge item forward out of its lane), then goes to the hand (hold_target).
+var slide_out := Vector3.ZERO
+var _slide_from := Vector3.INF
+var _slide_t0 := 0
+## Game event (physics QA run B, job 5): a prop with pre-cut pieces broke into its chunks (PsxProp list) and bits
+## (RigidBody3D list); after `broke`.
+signal broke_into(chunk_props: Array, bits: Array)
 var _pre_v := Vector3.ZERO           # velocity before the last physics step (impact measure)
 var _touching: Dictionary = {}       # contacts of the last step (collider id / shape -> true)
 signal shattered(prop: PsxProp)
@@ -204,9 +222,13 @@ func _finish_build() -> void:
 	impact_class = String(PsxProp.extras_value(visual, "psx_impact_class", get_meta("psx_impact_class", "")))
 	surface = String(PsxProp.extras_value(visual, "psx_surface", ""))
 	max_contacts_reported = maxi(max_contacts_reported, 4)     # impact measure (contacts in _integrate_forces)
+	for n in visual.find_children("*", "Node3D", true, false):
+		if bool(PsxProp.extra(n, "psx_hidden", false)):
+			(n as Node3D).visible = false      # hidden until something shows it (pre-cut break pieces)
 	_apply_fill()
 	_apply_tint()
 	_build_components()
+
 	PsxEventBus.forward(self)                 # every signal of the prop (and its subclass) on PsxEvents too
 	if not _casters.is_empty():
 		var pm := PhysicsMaterial.new()
@@ -318,7 +340,20 @@ func bodies() -> Array[PsxProp]:
 func hold_target(hand: Vector3) -> Vector3:
 	if bail != null:
 		return bail.hold_target(hand)        # hangs from the hand by its bail
+	if _slide_from != Vector3.INF:
+		# playtest 1 (I021): out of a tight spot first (up out of a crate slot, forward out of a fridge lane)
+		var goal := _slide_from + slide_out
+		if global_position.distance_to(goal) < 0.02 or Time.get_ticks_msec() - _slide_t0 > 1000:
+			_slide_from = Vector3.INF
+			slide_out = Vector3.ZERO
+		else:
+			return goal
 	return hand - global_basis * _hold_offset
+
+
+## Player hook: is the prop still sliding out of its tight spot (crate slot, fridge lane) toward its free side?
+func sliding_out() -> bool:
+	return _slide_from != Vector3.INF
 
 
 ## Player hook (physics QA job 4): a prop carried by JOINTS (a bucket by its bail: PsxBail jointed) follows the hand
@@ -1078,8 +1113,12 @@ func hover_name() -> String:
 
 ## Player hook: taking a prop out of its crate frees it from the slot.
 func on_pickup() -> void:
+	held = true
 	if crate != null and is_instance_valid(crate) and crate.has_method("release"):
 		crate.release(self)
+	if slide_out != Vector3.ZERO:
+		_slide_from = global_position         # hold_target: along slide_out first, then to the hand
+		_slide_t0 = Time.get_ticks_msec()
 	if carrier != null and is_instance_valid(carrier):
 		carrier.release(self, false)          # taken out of a container
 	if container != null:
@@ -1107,6 +1146,9 @@ func stood_on(by: Node = null) -> void:
 
 ## Player hook: let go (dropped or thrown).
 func on_drop(_impulse: Vector3 = Vector3.ZERO) -> void:
+	held = false
+	_slide_from = Vector3.INF
+	slide_out = Vector3.ZERO
 	if bail != null:
 		bail.on_drop()
 	if container != null:
@@ -1135,6 +1177,8 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 
 
 func _new_contact(s: PhysicsDirectBodyState3D, i: int) -> void:
+	if held:
+		return                                 # playtest 1 (I021): a held prop never breaks (or breaks things) by contact
 	var other: Object = s.get_contact_collider_object(i)
 	if other == null or not is_instance_valid(other):
 		return
@@ -1216,23 +1260,124 @@ func shatter(h: Dictionary = {}) -> void:
 	if impact_class == "terracotta":           # a pot: large curved pieces of its wall
 		shards = PsxImpact.shell_shards(parent, global_transform, box, impact_class, -dir + Vector3.UP * 0.5,
 			maxf(0.05, mass - PsxImpact.settings().f("terracotta_soil_mass")), get_instance_id())
+	elif pieces != null and pieces.chunk_count() > 0:
+		# pre-cut pieces (job 5): the planned chunks + bits_min..bits_max small bits in the prop's own glass colour
+		var st := PsxImpact.settings()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = break_seed
+		var nbits := rng.randi_range(int(st.f("bits_min")), maxi(int(st.f("bits_min")), int(st.f("bits_max"))))
+		var gcol := glass_colour()
+		shards = PsxImpact.shatter_box(parent, xf, box.size, impact_class, -dir + Vector3.UP * 0.5, break_seed, gcol, nbits)
+		var me = PsxProp.extras_value(visual, "psx_mass_empty", null)
+		chunks = pieces.break_into(parent, float(me) if me != null else mass)
 	else:
 		shards = PsxImpact.shatter_box(parent, xf, box.size, impact_class, -dir + Vector3.UP * 0.5, get_instance_id(), col)
 	if full and liquid_colour.a > 0.0:
 		PsxImpact.splash(parent, xf.origin, liquid_colour)
 	if container != null:
 		container.on_break(parent, xf.origin)  # its water splashes out, its contents fall
-	if impact_class == "bottle_glass":
+	if impact_class == "bottle_glass" and chunks.is_empty():
 		neck = _make_neck(parent)
+	elif not chunks.is_empty():
+		neck = _top_chunk()
 	if PsxProp.extras_value(visual, "psx_soil_z", null) != null:
 		soil = _make_soil(parent, dir)
 	broke.emit(impact_class, float(h.get("energy", 0.0)), h.get("point", global_position))
+	if not chunks.is_empty():
+		broke_into.emit(chunks.duplicate(), shards.duplicate())
 	shattered.emit(self)
 	visible = false
 	collision_layer = 0
 	collision_mask = 0
 	freeze = true
 	queue_free()
+
+
+## The chunk whose centre is highest (the neck of a bottle; null if none).
+func _top_chunk() -> PsxProp:
+	var best: PsxProp = null
+	var by := -INF
+	for c in chunks:
+		var y := (c.get_meta("psx_chunk_top", 0.0) as float) if c.has_meta("psx_chunk_top") else PsxContainer.centre_of(c).y
+		if y > by:
+			by = y
+			best = c
+	return best
+
+
+## The prop's own glass colour (shards and bits): the glTF extra psx_glass_colour (per variant or one), else its tint,
+## else the most common colour of its variant's texture region (the mesh's UV bounds shifted by its cell offset),
+## else the class default. Alpha 0.8.
+func glass_colour() -> Color:
+	var gc = variant_value("psx_glass_colour", null)
+	if gc is Array and (gc as Array).size() >= 3:
+		return Color(float(gc[0]), float(gc[1]), float(gc[2]), 0.8)
+	if tint.a > 0.0:
+		return Color(tint.r, tint.g, tint.b, 0.8)
+	var c = _texture_colour()
+	if c is Color:
+		return Color((c as Color).r, (c as Color).g, (c as Color).b, 0.8)
+	return PsxImpactPreset.SHARD_COLOURS.get(impact_class, Color(0.85, 0.93, 0.97, 0.45))
+
+
+static var _tex_colours: Dictionary = {}
+
+
+## The most common texel colour of the first visible atlas mesh's UV region at its cell offset (cached), or null.
+func _texture_colour():
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or _hidden(m):
+			continue
+		var mat := m.get_active_material(0)
+		var tex: Texture2D = null
+		if mat is ShaderMaterial:
+			tex = (mat as ShaderMaterial).get_shader_parameter("albedo_tex") as Texture2D
+		elif mat is BaseMaterial3D:
+			tex = (mat as BaseMaterial3D).albedo_texture
+		if tex == null:
+			continue
+		var off = m.get_instance_shader_parameter("cell_offset")
+		var o: Vector2 = off if off is Vector2 else Vector2.ZERO
+		var key := "%d|%s|%s" % [tex.get_instance_id(), o, m.mesh.get_instance_id()]
+		if _tex_colours.has(key):
+			return _tex_colours[key]
+		var img := tex.get_image()
+		if img == null:
+			return null
+		if img.is_compressed():
+			img.decompress()
+		var uv: PackedVector2Array = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		if uv.is_empty():
+			return null
+		var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+		for u in uv:
+			lo = lo.min(u + o); hi = hi.max(u + o)
+		var w := img.get_width(); var h := img.get_height()
+		var counts := {}
+		var best := Color.WHITE; var bn := 0
+		for y in range(clampi(int(lo.y * h), 0, h - 1), clampi(int(ceil(hi.y * h)), 1, h)):
+			for x in range(clampi(int(lo.x * w), 0, w - 1), clampi(int(ceil(hi.x * w)), 1, w)):
+				var px := img.get_pixel(x, y)
+				if px.a < 0.5:
+					continue
+				var k := px.to_html(false)
+				counts[k] = int(counts.get(k, 0)) + 1
+				if counts[k] > bn:
+					bn = counts[k]; best = px
+		_tex_colours[key] = best if bn > 0 else null
+		return _tex_colours[key]
+	return null
+
+
+## True when the mesh is under a hidden node of the visual (pre-cut pieces before the break).
+func _hidden(m: Node) -> bool:
+	var n := m
+	while n != null and n != visual:
+		if n is Node3D and not (n as Node3D).visible:
+			return true
+		n = n.get_parent()
+	return false
 
 
 ## The meshes' bounds in body space.
@@ -1242,8 +1387,8 @@ func _local_box() -> AABB:
 	var inv := global_transform.affine_inverse()
 	for mi in visual.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if m.mesh == null or det_nodes.has(m) or (container != null and m == container.surface):
-			continue                               # the plant and the water disc are not the body
+		if m.mesh == null or det_nodes.has(m) or (container != null and m == container.surface) or _hidden(m):
+			continue                               # the plant, the water disc and hidden pieces are not the body
 		var bb := (inv * m.global_transform) * m.mesh.get_aabb()
 		out = bb if first else out.merge(bb)
 		first = false
@@ -1263,7 +1408,7 @@ func _make_neck(parent: Node) -> PsxProp:
 	var inst_off = null
 	for mi in visual.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if m.mesh == null:
+		if m.mesh == null or _hidden(m):
 			continue
 		var to_body := inv * m.global_transform
 		if inst_off == null:
@@ -1379,6 +1524,8 @@ func _build_components() -> void:
 		container.name = "Container"
 		add_child(container, false, Node.INTERNAL_MODE_BACK)
 		container.setup(self)
+	if container != null and not has_meta("psx_look_stocks"):
+		PsxContentsWake.attach(self, container.inside)       # the container wake rule (physics QA run B)
 	if PsxCrumple.wants(visual) and crumple == null:
 		crumple = PsxCrumple.new()
 		crumple.name = "Crumple"
@@ -1391,6 +1538,12 @@ func _build_components() -> void:
 		crush.setup(self)
 	if vehicle != null and vehicle.prop == null:
 		vehicle.setup(self)                   # after the container: the vehicle builds every shape (basket walls too)
+	if PsxBreakPieces.wants(visual) and pieces == null:
+		pieces = PsxBreakPieces.new()
+		pieces.name = "BreakPieces"
+		add_child(pieces, false, Node.INTERNAL_MODE_BACK)
+		pieces.setup(self, break_seed)
+		break_seed = pieces.seed
 	var b := _find_bail(visual)
 	if b != null and bail == null:
 		bail = PsxBail.new()

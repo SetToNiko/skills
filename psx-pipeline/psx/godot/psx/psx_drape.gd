@@ -15,7 +15,6 @@ const DEFAULT_PRESET := "res://psx/presets/drape.tres"
 
 @export var preset: PsxDrapePreset
 
-var held := false
 var mesh_node: MeshInstance3D
 ## The grid (mesh space x / z of the samples) and the last drops (m) per sample, row-major (x fastest).
 var grid_x := PackedFloat32Array()

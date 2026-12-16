@@ -224,11 +224,14 @@ func _update_aim() -> void:
 	if held == null:
 		ray.force_raycast_update()
 		target = _usable(ray.get_collider())
-		if target == null and grabbed == null:
+		if grabbed == null:
+			# look-only stock in front of what the ray hit wins (bottles above a crate's walls, items on a shelf)
 			var from := ray.global_position
 			var to := ray.get_collision_point() if ray.is_colliding() else ray.to_global(ray.target_position)
 			_aim_look_stock(from, to)
-			if look_stock == null:
+			if look_stock != null:
+				target = null
+			elif target == null:
 				target = assist_target(to)
 				assisted = target != null
 	if was_look != null and is_instance_valid(was_look) and (was_look != look_stock) and was_look.has_method("highlight"):
@@ -288,6 +291,8 @@ func _update_aim() -> void:
 		price = (hovered as PsxProp).price_text()
 		if price == "":
 			price = (hovered as PsxProp).hover_name()     # the English in-game name (psx_hover_name)
+	elif held == null and look_stock != null and is_instance_valid(look_stock) and look_stock.has_method("price_text"):
+		price = String(look_stock.call("price_text", look_index))
 	price_label.text = price
 
 

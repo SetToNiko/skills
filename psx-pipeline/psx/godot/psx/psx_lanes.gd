@@ -20,6 +20,11 @@ var items: Array = []
 var open := false
 ## 0 = random.
 var seed := 0
+## Look-only lanes (PsxLookStock, physics QA run B): also on when the level's PsxSceneState has look_only_stock.
+## The items are MultiMesh instances; the player can aim at them only while open (takeable); a hit on the fridge
+## goes to the stock's impact rule.
+var look_only := false
+var look: PsxLookStock
 var _fixture: PsxFixture
 
 
@@ -81,6 +86,14 @@ func stock() -> void:
 		rng.seed = seed
 	var cache := {}
 	var missing := {}
+	if PsxLookStock.wanted(look_only):
+		look = PsxLookStock.new()
+		look.name = "LookLanes"
+		look.takeable = open
+		add_child(look)
+		look.promote_parent = _fixture.get_parent() if _fixture != null and _fixture.get_parent() != null else get_parent()
+		look.set_holder(_fixture if _fixture != null else self)
+		look.slide_out_local = Vector3(0, 0.01, 0.18)          # forward out of the lane first (playtest 1)
 	for s in sockets:
 		var fam := String(s["family"])
 		if not cache.has(fam):
@@ -93,12 +106,18 @@ func stock() -> void:
 			continue
 		var vs := PsxLanes.variants_for(a, form)
 		var vname := String(vs[rng.randi() % vs.size()]) if not vs.is_empty() else ""
+		if look != null:
+			look.add_item(a, vname, form, Transform3D(Basis(), (s["xf"] as Transform3D).origin + Vector3(0, 0.001, 0)))
+			items.append(null)
+			continue
 		var p := PsxKit.prop(a, true, vname, form)
 		p.interactive = open
 		p.name = "Lane_%s_%d_%d_%d" % [vname if vname != "" else fam, int(s["shelf"]), int(s["row"]), int(s["col"])]
 		p.transform = Transform3D(Basis(), (s["xf"] as Transform3D).origin + Vector3(0, 0.001, 0))
 		add_child(p)
 		items.append(p)
+	if look != null:
+		look.build()
 	for fam in missing:
 		push_warning("PsxLanes %s: the lane family '%s' is not in the manifest (its sockets stay empty)" % [_fixture.name if _fixture != null else name, fam])
 
@@ -126,7 +145,14 @@ func shelf_items(shelf: int) -> Array[PsxProp]:
 ## look-only again.
 func set_open(on: bool) -> void:
 	if on != open:
-		PsxEventBus.send(&"lanes_opened" if on else &"lanes_closed", self, {"items": in_lanes().size()})
+		PsxEventBus.send(&"lanes_opened" if on else &"lanes_closed", self, {"items": stock_count()})
 	open = on
 	for p in in_lanes():
 		p.interactive = on
+	if look != null:
+		look.takeable = on
+
+
+## Items still in their lanes: real frozen ones + live look-only ones.
+func stock_count() -> int:
+	return in_lanes().size() + (look.alive_count() if look != null else 0)

@@ -68,7 +68,12 @@ func _fixed(src: Material, mode: String = "hybrid") -> Material:
 	return mi.get_surface_override_material(0)
 
 
+var lib_file := ""
+
+
 func _run() -> void:
+	# parallel runner: section 7 edits the library FILE; it edits this test's own copy (never the shared preset)
+	lib_file = PsxTuning.sandbox(PsxMaterialLibrary.PATH)
 	var lib := PsxMaterialLibrary.lib()
 	_check(lib != null and ResourceLoader.exists(PsxMaterialLibrary.PATH), "library preset loads (%s)" % PsxMaterialLibrary.PATH)
 	var ts := PsxMaterialLibrary.types()
@@ -194,7 +199,7 @@ func _run() -> void:
 			"%s compiles with the surface uniforms" % sp.get_file())
 
 	# 7. live reload from the file: a saved edit reaches every material
-	var path := PsxMaterialLibrary.PATH
+	var path := lib_file
 	var keep := FileAccess.get_file_as_string(path)
 	var edited := PsxMaterialLibrary.new()
 	edited.set("bare_metal/bump", 2.0)

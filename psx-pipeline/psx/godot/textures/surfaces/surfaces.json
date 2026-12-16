@@ -1,0 +1,236 @@
+{
+  "_doc": "Template surface textures (physics QA A8 / Q10): name -> library type, psx_bump (normal_scale), specular, tint (keep the caller colour in albedo_color), tile size (m). Made from qa/template_textures_A.json and _B.json; read by PsxKit.surface_material().",
+  "textures": {
+    "tpl_floor_concrete_64": {
+      "type": "concrete",
+      "types": [
+        "concrete"
+      ],
+      "bump": 0.7,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/tpl_floor_concrete_64.png",
+        "normal": "res://textures/surfaces/tpl_floor_concrete_64_n.png",
+        "orm": "res://textures/surfaces/tpl_floor_concrete_64_orm.png"
+      }
+    },
+    "tpl_wall_render_64": {
+      "type": "render",
+      "types": [
+        "render"
+      ],
+      "bump": 0.45,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/tpl_wall_render_64.png",
+        "normal": "res://textures/surfaces/tpl_wall_render_64_n.png",
+        "orm": "res://textures/surfaces/tpl_wall_render_64_orm.png"
+      }
+    },
+    "tpl_kerb_concrete_64x16": {
+      "type": "concrete",
+      "types": [
+        "concrete"
+      ],
+      "bump": 0.7,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        0.25
+      ],
+      "tiling": "x",
+      "res": {
+        "colour": "res://textures/surfaces/tpl_kerb_concrete_64x16.png",
+        "normal": "res://textures/surfaces/tpl_kerb_concrete_64x16_n.png",
+        "orm": "res://textures/surfaces/tpl_kerb_concrete_64x16_orm.png"
+      }
+    },
+    "tpl_stand_metal_64": {
+      "type": "painted_metal",
+      "types": [
+        "bare_metal",
+        "painted_metal"
+      ],
+      "bump": 0.4,
+      "specular": 0.4,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/tpl_stand_metal_64.png",
+        "normal": "res://textures/surfaces/tpl_stand_metal_64_n.png",
+        "orm": "res://textures/surfaces/tpl_stand_metal_64_orm.png"
+      }
+    },
+    "tpl_board_wood_64": {
+      "type": "wood",
+      "types": [
+        "wood"
+      ],
+      "bump": 1,
+      "specular": 0.25,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/tpl_board_wood_64.png",
+        "normal": "res://textures/surfaces/tpl_board_wood_64_n.png",
+        "orm": "res://textures/surfaces/tpl_board_wood_64_orm.png"
+      }
+    },
+    "gym_rack_upright": {
+      "type": "painted_metal",
+      "types": [
+        "painted_metal"
+      ],
+      "bump": 0.4,
+      "specular": 0.4,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_rack_upright.png",
+        "normal": "res://textures/surfaces/gym_rack_upright_n.png",
+        "orm": "res://textures/surfaces/gym_rack_upright_orm.png"
+      }
+    },
+    "gym_board_tint": {
+      "type": "painted_metal",
+      "types": [
+        "bare_metal",
+        "painted_metal"
+      ],
+      "bump": 0.4,
+      "specular": 0.4,
+      "tint": true,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_board_tint.png",
+        "normal": "res://textures/surfaces/gym_board_tint_n.png",
+        "orm": "res://textures/surfaces/gym_board_tint_orm.png"
+      }
+    },
+    "gym_block_wall": {
+      "type": "concrete",
+      "types": [
+        "concrete"
+      ],
+      "bump": 0.7,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_block_wall.png",
+        "normal": "res://textures/surfaces/gym_block_wall_n.png",
+        "orm": "res://textures/surfaces/gym_block_wall_orm.png"
+      }
+    },
+    "gym_concrete_cast": {
+      "type": "concrete",
+      "types": [
+        "concrete"
+      ],
+      "bump": 0.7,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_concrete_cast.png",
+        "normal": "res://textures/surfaces/gym_concrete_cast_n.png",
+        "orm": "res://textures/surfaces/gym_concrete_cast_orm.png"
+      }
+    },
+    "gym_ramp_plate": {
+      "type": "painted_metal",
+      "types": [
+        "bare_metal",
+        "painted_metal"
+      ],
+      "bump": 0.4,
+      "specular": 0.4,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_ramp_plate.png",
+        "normal": "res://textures/surfaces/gym_ramp_plate_n.png",
+        "orm": "res://textures/surfaces/gym_ramp_plate_orm.png"
+      }
+    },
+    "gym_floor_rubber": {
+      "type": "rubber",
+      "types": [
+        "rubber"
+      ],
+      "bump": 0.5,
+      "specular": 0.2,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_floor_rubber.png",
+        "normal": "res://textures/surfaces/gym_floor_rubber_n.png",
+        "orm": "res://textures/surfaces/gym_floor_rubber_orm.png"
+      }
+    },
+    "gym_cardboard": {
+      "type": "paper_label",
+      "types": [
+        "paper_label"
+      ],
+      "bump": 0.3,
+      "specular": 0.3,
+      "tint": false,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "tiling": true,
+      "res": {
+        "colour": "res://textures/surfaces/gym_cardboard.png",
+        "normal": "res://textures/surfaces/gym_cardboard_n.png",
+        "orm": "res://textures/surfaces/gym_cardboard_orm.png"
+      }
+    }
+  }
+}

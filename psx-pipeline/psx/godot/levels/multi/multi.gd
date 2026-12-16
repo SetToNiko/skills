@@ -88,7 +88,8 @@ func _lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.58, 0.78)
 	env.ambient_light_energy = 0.3
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.sky = PsxKit.reflection_sky(Color(0.22, 0.24, 0.42), Color(0.62, 0.45, 0.38), Color(0.12, 0.12, 0.14))
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY     # metal reflects the dusk sky (QA A4 / Q5)
 	var we := WorldEnvironment.new()
 	we.name = "Dusk"
 	we.environment = env
@@ -113,6 +114,8 @@ func _lighting() -> void:
 	probe.max_distance = 12.0
 	add_child(probe)
 	shop_probe = probe
+	var street := PsxKit.reflection_probe(self, Vector3(4.0, 3.0, 3.0), Vector3(28.0, 6.0, 10.4))
+	street.name = "StreetReflection"
 	shop.power_changed.connect(_on_power)
 
 

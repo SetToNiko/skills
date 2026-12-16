@@ -60,6 +60,9 @@ extends Node3D
 @export_range(0, 12) var hook_depth: int = 0
 ## The player can take the cans (E). False for zoo exhibits.
 @export var interactive: bool = true
+## Look-only shelf stock (PsxLookStock: MultiMesh, no bodies; physics QA run B): also on when the level's
+## PsxSceneState has look_only_stock. Hook bags stay real frozen props.
+@export var look_only: bool = false
 @export_group("Prices")
 @export var prices: Dictionary = {}
 @export var price_default: int = -1
@@ -70,6 +73,8 @@ var kit: Dictionary = {}          # psx_gondola extras
 var parts: Dictionary = {}        # part name -> MeshInstance3D (the template from the GLB)
 var body: StaticBody3D
 var cans: Array[PsxProp] = []
+## The look-only shelf stock (null with real frozen stock).
+var look: PsxLookStock
 var can_asset: Dictionary = {}
 var _src: Node3D
 ## The PsxStoreLayout this gondola stocked with (layout_at(run_centre()) at stock time).
@@ -150,6 +155,10 @@ func restock() -> void:
 			remove_child(c)
 			c.queue_free()
 	cans.clear()
+	if look != null and is_instance_valid(look):
+		remove_child(look)
+		look.queue_free()
+		look = null
 	_stock()
 
 
@@ -341,6 +350,12 @@ func _stock() -> void:
 	layout.changed.connect(_on_layout_changed, CONNECT_DEFERRED)
 	var gap := float(st.get("can_front_gap", 0.03))
 	var rng := RandomNumberGenerator.new(); rng.seed = stock_seed
+	if PsxLookStock.wanted(look_only):
+		look = PsxLookStock.new()
+		look.name = "LookStock"
+		look.takeable = interactive
+		add_child(look)
+		look.set_holder(self)
 	for s in _surfaces():
 		var x0 := float(s[0]); var turn := float(s[1]); var top := float(s[2]); var front := float(s[3]); var width := float(s[4])
 		var clear := float(s[6]) - CLEARANCE; var back := float(s[7])
@@ -401,9 +416,7 @@ func _stock() -> void:
 				while fit < MAX_ROWS and oy - fit * step - reach >= front + gap:
 					fit += 1
 				for r in rows_of(fit, stock_depth):
-					var it := _item(a, brand)
-					it.transform = xf * Transform3D(Basis(Vector3.RIGHT, -tilt), PsxGondola.b2g(start + f * cell, oy - r * step, top + 0.002 - span.y))
-					cans.append(it)
+					_put(a, brand, xf * Transform3D(Basis(Vector3.RIGHT, -tilt), PsxGondola.b2g(start + f * cell, oy - r * step, top + 0.002 - span.y)))
 				continue
 			# upright rows from the front gap to the back panel (stock_depth 0) or at most stock_depth rows; the
 			# end cap's back panel collision sits ~1.5 cm in front of its nominal back line
@@ -416,10 +429,29 @@ func _stock() -> void:
 			var n := rows_of(fit, stock_depth)
 			for d in n:
 				var y := y0 + spread(d, n, fit) * (sz.y + ROW_GAP)
-				var it := _item(a, brand)
-				it.transform = xf * Transform3D(Basis(), PsxGondola.b2g(start + f * cell, y, top + 0.001))
-				cans.append(it)
+				_put(a, brand, xf * Transform3D(Basis(), PsxGondola.b2g(start + f * cell, y, top + 0.001)))
+	if look != null:
+		look.build()
 	_stock_hooks()
+
+
+## One shelf item at `xf` (gondola space): a look-only item (look) or a frozen, tagged real prop (cans).
+func _put(a: Dictionary, brand: String, xf: Transform3D) -> void:
+	if look != null:
+		look.add_item(a, brand, String(a.get("_form", "")), xf, {"price": _price_of(brand), "title": PsxKit.variant_title(a, brand)})
+		return
+	var it := _item(a, brand)
+	it.transform = xf
+	cans.append(it)
+
+
+## Stocked items on the shelves: real frozen props still in place + live look-only items.
+func stock_count() -> int:
+	var n := 0
+	for c in cans:
+		if PsxStock.is_frozen_stock(c):
+			n += 1
+	return n + (look.alive_count() if look != null else 0)
 
 
 ## The stock pool of a list of entries ("asset" or "asset/Form"): manifest asset dictionaries, a form entry a copy

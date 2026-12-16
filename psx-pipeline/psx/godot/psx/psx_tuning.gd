@@ -26,21 +26,56 @@ static var _mtime: Dictionary = {}
 static var _watcher: PsxTuning
 static var _palette: Array = []
 static var _palette_loaded := false
+## Tests (parallel runner, physics QA run B): preset path -> the file it is read from instead (`sandbox`).
+static var redirect: Dictionary = {}
 var _t := 0.0
 
 
 ## The shared, live instance of a preset file (null if it does not exist).
 static func live(path: String) -> Resource:
 	if not _cache.has(path):
-		if not ResourceLoader.exists(path):
+		var file := file_of(path)
+		if not ResourceLoader.exists(file):
 			return null
-		var r := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		var r := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if r == null:
 			return null
 		_cache[path] = r
-		_mtime[path] = FileAccess.get_modified_time(path)
+		_mtime[path] = FileAccess.get_modified_time(file)
 	_ensure_watcher()
 	return _cache[path]
+
+
+## The file a preset path is read from (the path itself unless a test sandboxed it).
+static func file_of(path: String) -> String:
+	return String(redirect.get(path, path))
+
+
+## This test's own output folder (psx-godot.sh test sets PSX_TEST_OUT per test; else user://psx_test_out/<script>).
+## Tests that run in parallel never write a shared file: they write here.
+static func test_out() -> String:
+	var d := OS.get_environment("PSX_TEST_OUT")
+	if d == "":
+		var ml := Engine.get_main_loop()
+		var sc = ml.get_script() if ml != null else null
+		var nm := (sc as Script).resource_path.get_file().get_basename() if sc is Script else "run"
+		d = "user://psx_test_out/%s" % nm
+	DirAccess.make_dir_recursive_absolute(d)
+	return d
+
+
+## A test that edits a preset FILE (live reload) works on its own copy: the preset is copied into test_out() and
+## read from there from now on (call it before the first live() of that path). Returns the copy's path. A running
+## game and the other tests keep the shared file.
+static func sandbox(path: String) -> String:
+	var copy := test_out().path_join(path.get_file())
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(copy, FileAccess.WRITE)
+		f.store_string(FileAccess.get_file_as_string(path))
+		f.close()
+	redirect[path] = copy
+	_cache.erase(path)
+	return copy
 
 
 ## The node that polls the preset files (one per game, made on first use).
@@ -69,11 +104,12 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.0
 	for path in _cache:
-		var m := FileAccess.get_modified_time(path)
+		var file := file_of(path)
+		var m := FileAccess.get_modified_time(file)
 		if m == _mtime[path]:
 			continue
 		_mtime[path] = m
-		var fresh := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		var fresh := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if fresh == null:
 			continue
 		var live_r: Resource = _cache[path]

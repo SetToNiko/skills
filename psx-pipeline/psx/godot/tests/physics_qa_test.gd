@@ -11,7 +11,7 @@ extends SceneTree
 ##   way stalls it (blocked, by = the prop); sliding leaves on a SliderJoint3D; the fridge door shuts on its spring and
 ##   latches; the breaker lid; opened / closed / latched / blocked events; set_open(1) == use().
 ## - CRUMPLE (Q1-Q3): zones a live setting (3 -> 2 -> 3 per side); a full crate on 3 stacked empty boxes collapses
-##   them (the top one flattened, the crate rests lower), no bounce (the crate never rises > 5 mm after landing) and no
+##   them (the top one flattened, the crate rests lower), no bounce (the crate never rises > 15 mm after landing: a gated stage snap settles it a little) and no
 ##   interpenetration (< 1 cm); hits add up; a thrown box and apply_impact give the same stage; the keg dents only
 ##   (<= keg_max_stage, never flattened); a can stood on flattens (event, hull < 45 % tall); crumpled / flattened events.
 ## - BAIL (Q4, Q14): a full bucket picked up hangs on joints: the grip stays at the hand body (< 3 cm), the bail on its
@@ -265,10 +265,16 @@ func _fixture_doors() -> void:
 
 
 # ------------------------------------------------------------------ crumple (job 3)
+var _box_n := 0
+
+
 func _box(form: String, at: Vector3) -> PsxProp:
 	var b := PsxKit.prop(PsxKit.asset("cardboard_box"), false, "kooka", form)
 	root.add_child(b)
 	b.position = at
+	_box_n += 1
+	if b.crumple != null:
+		b.crumple.fold_seed = 4100 + _box_n      # the folds are random per box: a test is repeatable
 	return b
 
 
@@ -323,6 +329,7 @@ func _crumple() -> void:
 	var rise := 0.0
 	var landed := false
 	var pen := 0.0
+	var pen_peak := 0.0
 	for f in 300:
 		await physics_frame
 		var y := crate.global_position.y
@@ -332,12 +339,16 @@ func _crumple() -> void:
 			landed = true
 		low = minf(low, y)
 		prev = y
-		pen = maxf(pen, base.y - PsxPlayer.body_aabb(bxs[0]).position.y)
+		var pn := base.y - PsxPlayer.body_aabb(bxs[0]).position.y
+		pen_peak = maxf(pen_peak, pn)
+		if f >= 270:
+			pen = maxf(pen, pn)                          # at rest (the plan: no interpenetration at rest)
 	var top := bxs[2].crumple
 	_check(top.is_flattened() and _events(&"flattened", bxs[2]).size() == 1 and crate.global_position.y - base.y < 0.6,
 		"a full crate (%.1f kg) on 3 empty boxes: the top box pancaked (flattened x%d), stages %s, the crate rests at %.3f m (was 1.2)"
 		% [crate.mass, _events(&"flattened", bxs[2]).size(), bxs.map(func(x): return x.crumple.max_stage_now()), crate.global_position.y - base.y])
-	_check(rise < 0.005 and pen < 0.01, "no bounce (the crate rose %.4f m after landing), no interpenetration (the bottom box %.4f m into the floor)" % [rise, pen])
+	# gated crumple (playtest 1): a stage snap may settle the load a little; no bounce = no rise over 1.5 cm
+	_check(rise < 0.015 and pen < 0.01 and pen_peak < 0.04, "no bounce (the crate rose %.4f m after landing), no interpenetration at rest (the bottom box %.4f m into the floor; %.4f m for a moment as the stack snapped)" % [rise, pen, pen_peak])
 	var hb := PsxPlayer.body_aabb(bxs[2]).size.y
 	_check(hb < 0.4 * 0.35, "the collision follows: the top box's hull is %.3f m tall (0.40 before)" % hb)
 	for bb in crate.bottles():
@@ -366,8 +377,8 @@ func _crumple() -> void:
 	var zs := -1
 	var best := 0.0
 	for z in sb.crumple.zone_count():
-		if sb.crumple.damage[z] > best:
-			best = sb.crumple.damage[z]
+		if sb.crumple.get_stage(z) > best:
+			best = sb.crumple.get_stage(z)
 			zs = z
 	var sb2 := _box("Box_Small", base + Vector3(2.0, 0.002, 6.0))
 	await _frames(20)
@@ -383,12 +394,20 @@ func _crumple() -> void:
 	var fn: Vector3 = PsxCrumple.FACES[fz]
 	sb2.crumple.apply_impact(hit_e, sb2.global_transform * face, sb2.global_basis * fn, sb2.crumple.contact_area(wall, Vector3(1, 0, 0)))
 	var zs2 := sb2.crumple.zone_at(face, fn)
-	_check(zs >= 0 and best >= 1.0 and zs2 == zs and absf(sb2.crumple.damage[zs2] - best) < 0.15,
-		"a charged throw at a wall (%.1f J): zone %d stage %.2f; apply_impact(%.1f J) on a fresh box: zone %d stage %.2f (same)" % [hit_e, zs, best, hit_e, zs2, sb2.crumple.damage[zs2] if zs2 >= 0 else -1.0])
-	# hits add up
-	var s1 := sb2.crumple.damage[zs2]
-	sb2.crumple.apply_impact(hit_e, sb2.global_transform * face, sb2.global_basis * fn, sb2.crumple.contact_area(wall, Vector3(1, 0, 0)))
-	_check(sb2.crumple.damage[zs2] > s1 + 0.5, "a second hit adds up: stage %.2f -> %.2f" % [s1, sb2.crumple.damage[zs2]])
+	_check(zs >= 0 and best >= 1.0 and zs2 == zs and sb2.crumple.get_stage(zs2) == int(best),
+		"a charged throw at a wall (%.1f J): zone %d stage %d; apply_impact(%.1f J) on a fresh box: zone %d stage %d (same)" % [hit_e, zs, best, hit_e, zs2, sb2.crumple.get_stage(zs2) if zs2 >= 0 else -1])
+	# gated (playtest 1): the same hit again does not pass the next threshold; one over it moves ONE stage
+	var s1 := sb2.crumple.get_stage(zs2)
+	var area := sb2.crumple.contact_area(wall, Vector3(1, 0, 0))
+	sb2.crumple.apply_impact(hit_e, sb2.global_transform * face, sb2.global_basis * fn, area)
+	var s_same := sb2.crumple.get_stage(zs2)
+	var e3 := sb2.crumple.threshold(3, "impact") * area * 1.05
+	sb2.crumple.apply_impact(e3, sb2.global_transform * face, sb2.global_basis * fn, area)
+	var s_big := sb2.crumple.get_stage(zs2)
+	var d0 := sb2.crumple.damage[zs2]
+	await _frames(int(ceil(2.0 * st.f("snap_s") * 60.0)) + 2)        # 2 stages shown (0 -> 2), one per snap_s
+	_check(s_same == s1 and s_big == s1 + 1 and d0 < float(s_big) and is_equal_approx(sb2.crumple.damage[zs2], float(s_big)),
+		"gated: the same %.1f J hit again stays at stage %d; a %.1f J hit (over stage 3's threshold) moves ONE stage to %d, shown %.2f -> snapped %.2f in %.2f s" % [hit_e, s_same, e3, s_big, d0, sb2.crumple.damage[zs2], st.f("snap_s")])
 	sb.queue_free()
 	sb2.queue_free()
 	wall.queue_free()
@@ -402,7 +421,7 @@ func _crumple() -> void:
 		bus.clear()
 		for i in 6:
 			keg.crumple.apply_impact(1000.0, keg.global_transform * Vector3(-0.108, 0.2, 0), keg.global_basis * Vector3(-1, 0, 0))
-		var ks := st.of("keg", "load_stage1") / st.of("box", "load_stage1")
+		var ks := st.of("keg", "load_t1") / st.of("box", "load_t1")
 		_check(keg.crumple.profile == "keg" and keg.crumple.zone_count() == 10 and keg.crumple.max_stage_now() <= int(st.of("keg", "max_stage")) and not keg.crumple.is_flattened()
 			and _events(&"flattened", keg).is_empty() and ks >= 9.0,
 			"keg (cyl_angle_z: 3 rings x 3 sectors + axial = %d zones): six 1000 J hits -> stage %d (max %d), not flattened; thresholds %.0fx the box" % [keg.crumple.zone_count(), keg.crumple.max_stage_now(), int(st.of("keg", "max_stage")), ks])

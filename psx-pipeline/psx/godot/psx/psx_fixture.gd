@@ -556,6 +556,18 @@ func _add_holder(mi: MeshInstance3D, e: Dictionary) -> void:
 	h.transform = space_of(mi) * Transform3D(Basis(), c)
 	add_child(h, false, Node.INTERNAL_MODE_BACK)
 	holders.append(h)
+	# the container wake rule (physics QA run B): an impact on the fixture over disturb_energy knocks loose what lies
+	# in its baskets (the counter)
+	PsxContentsWake.attach(self, _holder_contents)
+
+
+## What lies in the holders (baskets; frozen ones too).
+func _holder_contents() -> Array:
+	var out: Array = []
+	for h in holders:
+		if is_instance_valid(h) and h.kind != "cavity":
+			out.append_array(h.contents(true))
+	return out
 
 
 ## The cavity holder of a fixture with lane stock: the box around its lane sockets, grown to the shelf walls.

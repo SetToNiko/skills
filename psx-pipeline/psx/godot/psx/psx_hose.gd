@@ -21,7 +21,6 @@ extends PsxProp
 ## The nozzle: a small prop held in the hand; E with it at the hook coils the hose back.
 class Nozzle extends PsxProp:
 	var hose: PsxHose
-	var held := false
 	var jet: PsxWaterStream
 
 	func on_pickup() -> void:

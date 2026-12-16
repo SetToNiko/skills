@@ -27,7 +27,6 @@ const STOOD_S := 0.2               ## the player counts as standing on the cap t
 ## Seed of the landing wobble direction (0 = random).
 @export var wobble_seed: int = 0
 
-var held := false
 var _mi: MeshInstance3D
 var _rel := Transform3D.IDENTITY   ## the mesh's transform in body space
 var _top := 0.1                    ## crown top (mesh y)

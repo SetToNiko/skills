@@ -327,6 +327,31 @@ func _stock() -> void:
 		lanes.append(row_lanes); lane_brand.append(row_brands)
 	if can_asset.is_empty():
 		push_warning("PsxVending %s: the can family '%s' is not in the manifest" % [name, vend.get("family", "")])
+	# the container wake rule (physics QA run B): an impact on the machine over disturb_energy (the glass, while
+	# intact, takes the front hits first) or a hit on the lane cans through broken glass knocks them loose
+	PsxContentsWake.attach(self, _lane_contents, _lane_promoted)
+
+
+## Every can still in a lane (frozen).
+func _lane_contents() -> Array:
+	var out: Array = []
+	for row in lanes:
+		for lane in row:
+			for can in lane:
+				if is_instance_valid(can):
+					out.append(can)
+	return out
+
+
+## A lane can knocked loose by the wake rule: out of its lane, a loose prop in the machine's parent (no price:
+## like a can taken through broken glass).
+func _lane_promoted(b: RigidBody3D) -> void:
+	for row in lanes:
+		for lane in row:
+			(lane as Array).erase(b)
+	var par := get_parent()
+	if par != null and b.get_parent() == self:
+		b.reparent(par, true)
 
 
 ## The price of a lane: lane_prices, else the brand price, else the default.

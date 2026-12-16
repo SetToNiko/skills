@@ -21,9 +21,7 @@ func _ready() -> void:
 	var post := MeshInstance3D.new()
 	var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.9, 0.3); post.mesh = pm
 	post.position = Vector3(0, 0.45, 0)
-	var pmat := StandardMaterial3D.new(); pmat.albedo_color = Color(0.32, 0.31, 0.3)
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	post.material_override = pmat
+	post.material_override = PsxKit.surface_material("tpl_stand_metal_64", Color(0.8, 0.8, 0.8))     # template surface (QA A8)
 	add_child(post)
 	_cap = MeshInstance3D.new()
 	var cm := CylinderMesh.new(); cm.top_radius = 0.09; cm.bottom_radius = 0.1; cm.height = 0.05; cm.radial_segments = 8

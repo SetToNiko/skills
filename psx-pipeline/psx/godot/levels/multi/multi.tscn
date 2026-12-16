@@ -10,5 +10,6 @@ script = ExtResource("1_multi")
 [node name="SceneState" type="Node" parent="."]
 script = ExtResource("3_state")
 deterioration = 0.4
+look_only_stock = true
 
 [node name="Building" parent="." instance=ExtResource("2_bldg")]

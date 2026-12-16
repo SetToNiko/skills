@@ -1,7 +1,9 @@
 class_name PsxLookStock
 extends Node3D
-## Look-only stock (physics QA pass B0, 2026-12-16; variant 2 of res://bench/stock_bench.tscn). NOT used by the levels
-## yet: the lead and the user choose the stock model from the benchmark numbers.
+## Look-only stock (physics QA pass B0, 2026-12-16; variant 2 of res://bench/stock_bench.tscn). The STOCK MODEL of the
+## levels since physics QA run B (user decision: items stay look-only until picked up or a significant impact hits
+## the shelf): PsxGondola shelves, PsxLanes (fridge) and PsxCrate bottles use it when the level's PsxSceneState has
+## look_only_stock on (static `level_default`), or their own `look_only` is set.
 ## Many stock items (shelf stock, crate bottles, fridge lanes) drawn with MultiMesh and NO physics body or node per
 ## item: one MultiMeshInstance3D per (asset, variant, form) and mesh part, with the template prop's materials and
 ## instance uniforms (atlas cell_offset, tint_color), so the look is the real prop's. An item is PROMOTED to a real
@@ -12,9 +14,22 @@ extends Node3D
 ##   while one moves faster than its PsxStockPreset wake speed (wake_speed_prop for a prop, wake_speed_player for the
 ##   player), the items whose bounds it is about to touch are promoted and get a share of its velocity (like PsxStock).
 ##   Promoted items moving through the area promote their neighbours in turn (a cascade).
-## Use: add_item(asset, variant, form, local_xf) for each item, then build() (in the tree). `promote_parent` gets
-## the promoted props (default: this node's parent). Costs: no physics at all at rest (the Area3D sees no static
-## bodies), `_physics_process` only while a body is inside the area.
+## - a SIGNIFICANT IMPACT hits its holder (the impact rule, a first-class system a game mechanic depends on): a hit
+##   routed by PsxImpact to the holder (`set_holder`: the gondola, the fridge, the crate; PsxImpact.hit offers it to
+##   every look stock registered on the hit body or an ancestor) with energy along the contact normal >=
+##   PsxStockPreset disturb_energy (pristine / decrepit) promotes the items within disturb_radius x
+##   sqrt(E / disturb_energy) (at most disturb_radius_max) of the hit point AND the items that would fall (stacked on
+##   or leaning against a promoted item, again for those), each pushed along the hitter's travel (disturb_push,
+##   less with distance). Below the threshold nothing happens.
+## Events: stock_disturbed(point, energy, promoted) (only at or above the threshold), promoted(item, index) for every
+## promoted item (also the player's E); both on PsxEvents (source = this node).
+## API: disturb(point, energy, dir) (the rule, from code: the same path as a hit), promote_area(point, radius, push),
+## promote_all(velocity), promote(i), alive_count(), item_at(point), would_fall(indices), threshold(), radius_for(e).
+## Use: add_item(asset, variant, form, local_xf, info) for each item (info: price, title, fill_state), then build() (in
+## the tree). `promote_parent` gets the promoted props (default: this node's parent). Costs: no physics at all at rest
+## (the Area3D sees no static bodies), `_physics_process` only while a body is inside the area. `wake_area` false: no
+## area (a crate's bottles move with the crate; the crate spills them itself). `takeable` false: the player cannot
+## aim at the items (a shut fridge door).
 
 const GROUP := "psx_look_stock"
 ## Grid cell (m) of the item lookup and of the wake area boxes.
@@ -31,7 +46,20 @@ var preset: PsxStockPreset
 ## Microseconds of the last promote() (building the real prop and adding it).
 var last_promote_us := 0
 var promoted_count := 0
-signal promoted(index: int, prop: PsxProp)
+## Game events (physics QA run B, job 7f).
+signal promoted(item: PsxProp, index: int)
+signal stock_disturbed(point: Vector3, energy: float, promoted: Array)
+## Build the wake area (bodies moving into the stock promote what they touch).
+var wake_area := true
+## The player can aim at the items (E takes one).
+var takeable := true
+## The body whose routed hits disturb this stock (set_holder).
+var holder: Node
+## Every promoted item's free way out of its spot (this node's space; PsxProp.slide_out: a crate's bottles up, the
+## fridge lanes forward). ZERO = none (open shelves).
+var slide_out_local := Vector3.ZERO
+## The stock model of the level (PsxSceneState.look_only_stock sets it while the level is in the tree).
+static var level_default := false
 
 var _keys: Dictionary = {}          # key -> group index
 var _grid: Dictionary = {}          # Vector3i -> PackedInt32Array of item indices
@@ -50,16 +78,36 @@ func _ready() -> void:
 
 
 ## Add one item (manifest asset, variant, form, transform in this node's space). Returns its index.
-func add_item(a: Dictionary, variant: String, form: String, xf: Transform3D) -> int:
-	var key := "%s|%s|%s" % [a.get("name", ""), variant, form]
+## info (optional): "price" (cents) and "title" (the promoted prop is tagged as stock: the hover price), "fill_state"
+## (-1 / 0 / 1: bottles full or empty).
+func add_item(a: Dictionary, variant: String, form: String, xf: Transform3D, info: Dictionary = {}) -> int:
+	var fill := int(info.get("fill_state", -1))
+	var key := "%s|%s|%s|%d" % [a.get("name", ""), variant, form, fill]
 	if not _keys.has(key):
 		_keys[key] = groups.size()
-		groups.append({"key": key, "asset": a, "variant": variant, "form": form, "xfs": [], "mmis": [], "parts": []})
+		groups.append({"key": key, "asset": a, "variant": variant, "form": form, "fill": fill, "xfs": [], "mmis": [], "parts": [], "mass": 0.0})
 	var g: int = _keys[key]
 	(groups[g]["xfs"] as Array).append(items.size())
-	items.append({"asset": a, "variant": variant, "form": form, "xf": xf, "group": g,
+	items.append({"asset": a, "variant": variant, "form": form, "xf": xf, "group": g, "info": info,
 		"slot": (groups[g]["xfs"] as Array).size() - 1, "alive": true, "aabb": AABB()})
 	return items.size() - 1
+
+
+## Hits routed to `n` (or a child body of it) disturb this stock (PsxImpact.hit asks every look stock in the meta
+## psx_look_stocks of the hit body and its ancestors).
+func set_holder(n: Node) -> void:
+	holder = n
+	if n == null:
+		return
+	var arr: Array = n.get_meta("psx_look_stocks", [])
+	if not arr.has(self):
+		arr.append(self)
+	n.set_meta("psx_look_stocks", arr)
+
+
+## True when stock in this level is look-only (PsxSceneState.look_only_stock) or `own` asks for it.
+static func wanted(own: bool = false) -> bool:
+	return own or level_default
 
 
 ## Build the MultiMeshes (one template prop per group, read and freed), the lookup grid and the wake area.
@@ -76,6 +124,8 @@ func build() -> void:
 func _build_group(g: int) -> void:
 	var grp: Dictionary = groups[g]
 	var tpl := PsxKit.prop(grp["asset"], true, String(grp["variant"]), String(grp["form"]))
+	if int(grp.get("fill", -1)) >= 0:
+		tpl.fill_state = int(grp["fill"])
 	tpl.process_mode = Node.PROCESS_MODE_DISABLED
 	tpl.collision_layer = 0
 	tpl.collision_mask = 0
@@ -115,6 +165,7 @@ func _build_group(g: int) -> void:
 		box = b if first else box.merge(b)
 		first = false
 	grp["aabb"] = box
+	grp["mass"] = tpl.mass
 	remove_child(tpl)
 	tpl.free()
 
@@ -140,6 +191,8 @@ func _grid_add(i: int) -> void:
 
 ## One Area3D with a box per grid cell that holds items (the items' bounds in that cell + 5 cm).
 func _build_area() -> void:
+	if not wake_area:
+		return
 	area = Area3D.new()
 	area.name = "WakeArea"
 	area.collision_layer = 0
@@ -194,6 +247,8 @@ func aim_item(from: Vector3, to: Vector3) -> Dictionary:
 	var a := inv * from
 	var b := inv * to
 	var len := a.distance_to(b)
+	if not takeable:
+		return {}
 	var seen: Dictionary = {}
 	var best: Dictionary = {}
 	var steps := maxi(1, ceili(len / (CELL * 0.5)))
@@ -261,13 +316,185 @@ func promote(i: int) -> PsxProp:
 	for mmi in grp["mmis"]:
 		(mmi as MultiMeshInstance3D).multimesh.set_instance_transform(int(it["slot"]), hide)
 	var p := PsxKit.prop(it["asset"], false, String(it["variant"]), String(it["form"]))
+	var info: Dictionary = it.get("info", {})
+	if int(info.get("fill_state", -1)) >= 0:
+		p.fill_state = int(info["fill_state"])
+	if info.has("price"):
+		p.stock = true                     # tagged stock (its hover price), an ordinary loose prop now
+		p.price = int(info["price"])
+		p.price_title = String(info.get("title", ""))
+	if info.has("slide_out"):
+		p.slide_out = global_basis * (info["slide_out"] as Vector3)     # out of a tight spot first (pick-up)
+	elif slide_out_local != Vector3.ZERO:
+		p.slide_out = global_basis * slide_out_local
 	var par := promote_parent if promote_parent != null and is_instance_valid(promote_parent) else get_parent()
 	p.transform = (par as Node3D).global_transform.affine_inverse() * item_xf(i) if par is Node3D else item_xf(i)
 	par.add_child(p)
 	last_promote_us = Time.get_ticks_usec() - t0
 	promoted_count += 1
-	promoted.emit(i, p)
+	promoted.emit(p, i)
 	return p
+
+
+## The mass of item i (kg; its prop's mass, full or empty).
+func item_mass(i: int) -> float:
+	return float(groups[int(items[i]["group"])].get("mass", 0.0))
+
+
+## The mass of the items still look-only (kg).
+func alive_mass() -> float:
+	var m := 0.0
+	for i in items.size():
+		if items[i]["alive"]:
+			m += item_mass(i)
+	return m
+
+
+## The price line of item i ("Talkers  $1.20"; "" without a price): the player's hover line.
+func price_text(i: int) -> String:
+	if i < 0 or i >= items.size():
+		return ""
+	var info: Dictionary = items[i].get("info", {})
+	if not info.has("price") or int(info["price"]) < 0:
+		return ""
+	return "%s  %s" % [info.get("title", ""), PsxStock.money(int(info["price"]))]
+
+
+## The impact threshold now (J along the normal; the preset blended by deterioration).
+func threshold() -> float:
+	return preset.f("disturb_energy") if preset != null else 4.0
+
+
+## The promotion radius of a hit of `energy` (m; 0 below the threshold).
+func radius_for(energy: float) -> float:
+	var th := threshold()
+	if energy < th:
+		return 0.0
+	var r0 := preset.f("disturb_radius") if preset != null else 0.15
+	var rmax := preset.f("disturb_radius_max") if preset != null else 0.6
+	return minf(r0 * sqrt(energy / th), rmax)
+
+
+## The impact rule: a hit of `energy` (J along the contact normal) at `point` (global), the hitter travelling `dir`.
+## At or above threshold(): promotes the items within radius_for(energy) and the ones that would fall, pushes them
+## along `dir`, emits stock_disturbed. Returns the promoted props (empty below the threshold).
+func disturb(point: Vector3, energy: float, dir: Vector3 = Vector3.ZERO) -> Array[PsxProp]:
+	var out: Array[PsxProp] = []
+	var r := radius_for(energy)
+	if r <= 0.0:
+		return out
+	var push := (dir.normalized() if dir.length() > 0.001 else Vector3.ZERO) * (preset.f("disturb_push") if preset != null else 0.6)
+	out = promote_area(point, r, push)
+	stock_disturbed.emit(point, energy, out)
+	return out
+
+
+## Receiver (PsxImpact.hit, through the holder's meta psx_look_stocks): the impact rule. True when it promoted items.
+func take_impact(h: Dictionary) -> bool:
+	var got := disturb(h.get("point", global_position), float(h.get("energy", 0.0)), h.get("dir", Vector3.ZERO))
+	return not got.is_empty()
+
+
+## Promote every live item whose bounds come within `radius` of `point` (global), then the ones that would fall
+## (would_fall). Each gets `push` (m/s, global) scaled by 1 - its distance / radius. Returns the props.
+func promote_area(point: Vector3, radius: float, push: Vector3 = Vector3.ZERO) -> Array[PsxProp]:
+	var out: Array[PsxProp] = []
+	var lp := global_transform.affine_inverse() * point
+	var hit: Array = []
+	var dist := {}
+	for i in items.size():
+		if not items[i]["alive"]:
+			continue
+		var b: AABB = items[i]["aabb"]
+		var q := lp.clamp(b.position, b.end)
+		var d := q.distance_to(lp)
+		if d <= radius:
+			hit.append(i)
+			dist[i] = d
+	for i in would_fall(hit):
+		if not hit.has(i):
+			hit.append(i)
+			dist[i] = radius
+	for i in hit:
+		var p := promote(i)
+		if p == null:
+			continue
+		if push != Vector3.ZERO:
+			p.linear_velocity = push * clampf(1.0 - float(dist[i]) / maxf(radius, 0.001), 0.2, 1.0)
+		out.append(p)
+	return out
+
+
+## Promote every live item (a crate spills, a shelf collapses); each gets `velocity` (global). Returns the props.
+func promote_all(velocity: Vector3 = Vector3.ZERO) -> Array[PsxProp]:
+	var out: Array[PsxProp] = []
+	for i in items.size():
+		if items[i]["alive"]:
+			var p := promote(i)
+			if p != null:
+				p.linear_velocity = velocity
+				out.append(p)
+	return out
+
+
+## The live items that would fall when the items `gone` (indices) are taken away: an item standing on one of them
+## (its bottom within 2 cm above that item's top, footprints overlapping) or leaning (tilted more than 5 deg) against
+## one (bounds within 1 cm); repeated for those. Never the items in `gone`.
+func would_fall(gone: Array) -> Array:
+	var out: Array = []
+	var queue := gone.duplicate()
+	var seen := {}
+	for g in gone:
+		seen[g] = true
+	while not queue.is_empty():
+		var j: int = queue.pop_back()
+		var bj: AABB = items[j]["aabb"]
+		var lo := _cell(bj.position - Vector3.ONE * 0.05)
+		var hi := _cell(bj.end + Vector3.ONE * 0.05)
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				for z in range(lo.z, hi.z + 1):
+					var c := Vector3i(x, y, z)
+					if not _grid.has(c):
+						continue
+					for i in (_grid[c] as PackedInt32Array):
+						if seen.has(i) or not items[i]["alive"]:
+							continue
+						var bi: AABB = items[i]["aabb"]
+						var on_top := bi.position.y >= bj.end.y - 0.02 and bi.position.y <= bj.end.y + 0.02 \
+							and _overlap_xz(bi, bj) > 0.3
+						var up := (items[i]["xf"] as Transform3D).basis.y.normalized()
+						var leaning := up.dot(Vector3.UP) < cos(deg_to_rad(5.0)) and bi.grow(0.01).intersects(bj) \
+							and bi.get_center().y > bj.position.y and _overlap_x(bi, bj) > 0.5
+						if on_top or leaning:
+							seen[i] = true
+							out.append(i)
+							queue.append(i)
+	return out
+
+
+## The share of a's width (this node's x: along a shelf) that b covers: leaning rows like books, one facing.
+func _overlap_x(a: AABB, b: AABB) -> float:
+	return maxf(0.0, minf(a.end.x, b.end.x) - maxf(a.position.x, b.position.x)) / maxf(a.size.x, 0.0001)
+
+
+func _overlap_xz(a: AABB, b: AABB) -> float:
+	var ox := maxf(0.0, minf(a.end.x, b.end.x) - maxf(a.position.x, b.position.x))
+	var oz := maxf(0.0, minf(a.end.z, b.end.z) - maxf(a.position.z, b.position.z))
+	var area := maxf(a.size.x * a.size.z, 0.000001)
+	return ox * oz / area
+
+
+## The live item whose bounds contain `point` (global; 1 cm margin), -1 if none.
+func item_at(point: Vector3) -> int:
+	var lp := global_transform.affine_inverse() * point
+	var c := _cell(lp)
+	if not _grid.has(c):
+		return -1
+	for i in (_grid[c] as PackedInt32Array):
+		if items[i]["alive"] and (items[i]["aabb"] as AABB).grow(0.01).has_point(lp):
+			return i
+	return -1
 
 
 ## Promote every live item whose world bounds (5 mm smaller) intersect `box` (global AABB) and, with `vel` given,

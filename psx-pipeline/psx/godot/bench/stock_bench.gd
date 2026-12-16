@@ -157,6 +157,16 @@ static func harvest(host: Node) -> Array:
 			continue
 		rows.append({"asset": p.asset_scene.resource_path.get_file().get_basename(), "variant": p.variant, "form": p.form,
 			"cat": cat, "xf": _xf_arr(inv * p.global_transform)})
+	# the levels' look-only stock (physics QA run B): its items are not props
+	for n in lvl.find_children("*", "PsxLookStock", true, false):
+		var ls := n as PsxLookStock
+		var par := ls.get_parent()
+		var cat := "crate" if par is PsxCrate else ("lanes" if par is PsxLanes else "stock")
+		for i in ls.items.size():
+			var it: Dictionary = ls.items[i]
+			if it["alive"]:
+				rows.append({"asset": String((it["asset"] as Dictionary).get("name", "")), "variant": String(it["variant"]), "form": String(it["form"]),
+					"cat": cat, "xf": _xf_arr(inv * ls.item_xf(i))})
 	lvl.queue_free()
 	for i in 5:
 		await host.get_tree().physics_frame

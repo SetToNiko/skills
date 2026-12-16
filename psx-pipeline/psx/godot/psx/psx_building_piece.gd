@@ -222,7 +222,9 @@ func _apply() -> void:
 		add_child(mi, false, Node.INTERNAL_MODE_BACK)
 		_set_materials(mi)
 		if str(kd["extras"].get("psx_cloth", "")) == "chain":
-			PsxClothWind.attach(mi, "noren", true)       # a noren panel (QA re-export): sways and parts (interim, job 6)
+			mi.set_meta("extras", kd["extras"])
+			PsxClothChain.attach(mi)                     # a noren panel: a cloth chain pushed away (physics QA job 6)
+			PsxClothWind.attach(mi, "noren", false)      # and the shared wind sway on top (GPU)
 		elif bool(kd["extras"].get("psx_wind", false)):
 			PsxClothWind.attach(mi, "valance")           # the awning valance sways in the shared wind (game only)
 		if PsxBuildingPiece.kid_kind(kd) == "padlock":

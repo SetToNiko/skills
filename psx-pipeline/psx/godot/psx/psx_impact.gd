@@ -109,6 +109,12 @@ static func hit(h: Dictionary) -> bool:
 	while n != null and not used:
 		if n.has_method("take_impact"):
 			used = bool(n.call("take_impact", h))
+		if not used and n.has_meta("psx_look_stocks"):
+			# look-only stock held by this node (PsxLookStock.set_holder: a gondola, the fridge, a crate): the
+			# impact rule (physics QA run B, job 7f)
+			for ls in (n.get_meta("psx_look_stocks") as Array):
+				if is_instance_valid(ls) and ls.call("take_impact", h):
+					used = true
 		n = n.get_parent()
 	h["used"] = used
 	# game events (physics QA job 1): every classified or used hit, and every break
@@ -189,7 +195,7 @@ static func synthetic_on(collider: Object, shape: CollisionShape3D, dir: Vector3
 ## the box axes), `size` the box size. `toward` = the world direction the shards fly (the side the hit came from).
 ## Pane classes: flat jagged shards (cubes for tempered) spread over the largest face, count per m^2 (at least 3);
 ## other classes: count per prop, chunks. Adds them under `parent` (top level). Returns the shard bodies.
-static func shatter_box(parent: Node, xf: Transform3D, size: Vector3, cls: String, toward: Vector3, seed_value: int = 0, colour = null) -> Array[RigidBody3D]:
+static func shatter_box(parent: Node, xf: Transform3D, size: Vector3, cls: String, toward: Vector3, seed_value: int = 0, colour = null, count_override: int = -1) -> Array[RigidBody3D]:
 	var out: Array[RigidBody3D] = []
 	var st := settings()
 	if not PsxImpactPreset.SHATTER.has(cls) or parent == null:
@@ -209,6 +215,8 @@ static func shatter_box(parent: Node, xf: Transform3D, size: Vector3, cls: Strin
 		count = maxi(3, int(round(per * area)))
 	else:
 		count = maxi(1, int(round(per)))
+	if count_override >= 0:
+		count = count_override                 # pre-cut pieces: the small bits only (PsxProp.shatter)
 	count = mini(count, 400)
 	var s0 := st.f(cls + "_shard_size")
 	var col: Color = colour if colour is Color else PsxImpactPreset.SHARD_COLOURS.get(cls, Color(0.85, 0.93, 0.97, 0.45))

@@ -81,6 +81,21 @@ extends PsxPreset
 @export_range(0.005, 0.5, 0.005) var bottle_glass_shard_size: float = 0.03
 @export_range(0.005, 0.5, 0.005) var bottle_glass_shard_size_decrepit: float = 0.03
 
+@export_group("Break pieces")
+## Pre-cut pieces (PsxBreakPieces: bottles): chunks per prop when the GLB has no psx_break_chunks [min, max].
+@export_range(1.0, 12.0, 1.0) var chunks_min: float = 3.0
+@export_range(1.0, 12.0, 1.0) var chunks_min_decrepit: float = 3.0
+@export_range(1.0, 12.0, 1.0) var chunks_max: float = 6.0
+@export_range(1.0, 12.0, 1.0) var chunks_max_decrepit: float = 6.0
+## Small bits in the prop's own glass colour besides the chunks (a random count in min..max, from the break seed).
+@export_range(0.0, 40.0, 1.0) var bits_min: float = 8.0
+@export_range(0.0, 40.0, 1.0) var bits_min_decrepit: float = 8.0
+@export_range(0.0, 40.0, 1.0) var bits_max: float = 12.0
+@export_range(0.0, 40.0, 1.0) var bits_max_decrepit: float = 12.0
+## The chunks fly apart from the prop's centre at up to this speed (m/s).
+@export_range(0.0, 5.0, 0.05) var chunk_speed: float = 0.8
+@export_range(0.0, 5.0, 0.05) var chunk_speed_decrepit: float = 0.8
+
 @export_group("terracotta")
 @export_range(0.0, 2000.0, 0.5) var terracotta_break: float = 15.0
 @export_range(0.0, 2000.0, 0.5) var terracotta_break_decrepit: float = 10.0

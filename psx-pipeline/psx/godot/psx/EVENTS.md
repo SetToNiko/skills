@@ -36,17 +36,22 @@ Preset `door.tres` (masses, torques, damping, spring, latch, stall); speeds in `
 ## Crumple zones (job 3): PsxCrumple on PsxProp (`prop.crumple`)
 | Event | Args | When |
 |---|---|---|
-| `crumpled` | zone, stage, energy (J of the hit; for a load its kg), profile | a zone's whole stage rose (once per stage) |
+| `crumpled` | zone, stage, energy (J of the hit; for a load its kg), profile | a zone crossed into a stage (once per stage; GATED since run B: 1 dented, 2 crushed, 3 pancaked) |
 | `flattened` | profile | box pancaked / can flattened (once) |
-API: `apply_crumple(zone, stage)`, `get_stage(zone)`, `zone_count()`, `zone_at(point, normal)` (body space),
-`apply_impact(energy, point, normal, area)`, `apply_load(kg, point, down, area)` (one step), `is_flattened()`,
-`max_stage_now()`, `reset()`, `contact_area(body, dir)`. Preset `crumple.tres` (zones, stages, box / keg / can).
+API: `apply_crumple(zone, stage)`, `get_stage(zone)` (the gated stage), `damage[zone]` (the shown stage, snapping in
+snap_s), `threshold(stage, "load" | "impact")` (per m^2, size and full scaled), `zone_count()`, `zone_at(point, normal)`
+(body space), `apply_impact(energy, point, normal, area)` (each hit zone moves ONE stage if it passes the next
+threshold), `apply_load(kg, point, down, area)` (one step: the zones snap to the highest stage passed),
+`is_flattened()`, `max_stage_now()`, `reset()`, `contact_area(body, dir)`, `fold_seed` (jagged folds, per prop).
+Preset `crumple.tres` (zones, snap_s, collapse_speed, size_exp, fold_creases; box / keg / can: load_t1..3,
+impact_t1..3, size_ref, fold, max_stage).
 
 ## Impacts and breaking (S1): PsxImpact, PsxProp, PsxBuilding, PsxVending, PsxFixture
 | Event | Source | Args | When |
 |---|---|---|---|
 | `impacted` | the hit body | class, energy, point, normal, broke, used, synthetic, source | every classified or used hit |
 | `broke` | PsxProp | cls, energy, point | a prop shatters (bottle, pot, bowl) |
+| `broke_into` | PsxProp | chunk_props, bits | a prop with pre-cut pieces (bottles) broke into its chunks + bits (after `broke`) |
 | `shattered` | PsxProp | prop | (old hook) after it broke |
 | `struck` | PsxProp | energy, other | a new contact of a prop with `psx_surface` (sound hook) |
 | `glass_broken` | PsxBuilding | piece, kid | a pane broke |
@@ -55,7 +60,11 @@ API: `apply_crumple(zone, stage)`, `get_stage(zone)`, `zone_count()`, `zone_at(p
 | `glass_broken` / `glass_restored` | PsxVending, PsxFixture | (part, kid) | vending glass, fridge glass |
 API: `PsxImpact.apply_impact(collider, energy, point, normal, shape, source)`, `PsxProp.apply_impact(energy, point,
 normal)`, `PsxProp.is_broken()`, `PsxImpact.synthetic(...)` (B), `restore_glass()`, `restore_padlocks()`.
-Preset `impact.tres`.
+Pre-cut pieces (`prop.pieces`, PsxBreakPieces): `plan` (chunks of piece indices), `chunk_count()`, `regroup(seed)`,
+`plan_connected()`, `PsxProp.break_seed`, `PsxProp.glass_colour()`, `PsxProp.chunks` (after the break).
+A HELD prop (`PsxProp.held`, between on_pickup and on_drop) measures no contact impacts: it never breaks (or breaks
+things) by a bump while held; `apply_impact` (the break key) still works.
+Preset `impact.tres` (Break pieces: chunks_min / max, bits_min / max, chunk_speed).
 
 ## Power, switches, lights
 | Event | Source | Args | When |
@@ -117,16 +126,40 @@ API: `PsxPlayer.grab_vehicle(v)`, `let_go()`; `PsxVehicle.grab(player)`, `releas
 | Event | Source | Args | When |
 |---|---|---|---|
 | `stock_woken` | the stock item | item, velocity, speed | frozen shelf stock woke (a hit faster than its preset) |
-| `promoted` | PsxLookStock | index, prop | a look-only item became a real prop |
+| `promoted` | PsxLookStock, PsxContentsWake | item, index (-1 for real contents) | a look-only item became a real prop / a frozen or sleeping content was knocked loose |
+| `stock_disturbed` | PsxLookStock, PsxContentsWake | point, energy, promoted (Array) | a hit on the holder at or over disturb_energy (once per hit) |
 | `lanes_opened` / `lanes_closed` | PsxLanes | items | the fridge lane stock became takeable / look-only |
 | `spilled` | PsxCrate | count | the crate spilled its bottles |
 | `bottle_taken` | PsxCrate | bottle | one bottle taken out |
 | `beeped`, `drawer_toggled`, `price_shown`, `sale_made` | the register prop | (open / cents) | register hooks |
 | `dispensed`, `sold_out` | the vending machine | can, row, col, price | vending |
-API: `PsxStock.wake(item, v)`, `bump(...)`, `PsxLookStock.promote(i)`, `PsxLanes.set_open(on)`, `PsxCrate.spill()`,
-`release(bottle)`, `PsxRegister.toggle()`, `show_price(c)`, `sale(c)`. Presets `stock_physics.tres`,
-`register.tres`. Open (job 7): `stock_disturbed(point, energy, promoted)` and `promote_area(point, radius)` for the
-look-only stock model.
+API: `PsxStock.wake(item, v)`, `bump(...)`, `PsxLanes.set_open(on)`, `stock_count()`, `PsxCrate.spill()`,
+`release(bottle)`, `bottle_count()`, `PsxRegister.toggle()`, `show_price(c)`, `sale(c)`. Presets `stock_physics.tres`,
+`register.tres`.
+
+### The container wake rule (one rule for every container; run B)
+Holders: PsxGondola shelves, PsxLanes (fridge), PsxCrate bottles (PsxLookStock: look-only items) and PsxVending lanes,
+counter baskets (PsxFixture holders), PsxContainer props (bucket, bike basket) and the trolley deck (PsxContentsWake:
+real contents, frozen or asleep). Both classes have the same API and events:
+`disturb(point, energy, dir)` (the rule from code, the same path as a hit), `promote_area(point, radius, push)`,
+`promote_all(velocity)`, `threshold()` (disturb_energy now), `radius_for(energy)`; PsxLookStock also `promote(i)`,
+`would_fall(indices)`, `item_at(point)`, `alive_count()`, `alive_mass()`, `price_text(i)`; PsxContentsWake
+`promote_one(body)`, `contents()`. A hit routed by PsxImpact to the holder's body (or the impact API on it) at or over
+`disturb_energy` (J along the normal, pristine 4 / decrepit 2) promotes the items within `disturb_radius` x
+sqrt(E / disturb_energy) (max `disturb_radius_max`) and the ones that would fall (standing on / leaning against them),
+pushed along the hitter's travel (`disturb_push`). A body moving into look-only stock faster than its wake speed
+promotes what it touches (PsxLookStock wake area). Pick-up promotes one item (the player's E). Glass-fronted
+holders (fridge, vending) protect their contents while the glass is intact and the door shut: only a hit on the body
+over the threshold counts. Preset `stock_physics.tres` ("Impact on the shelf"). Stock model per level:
+`PsxSceneState.look_only_stock` (multi, Gym, Zoo on).
+
+## Cloth chains (run B, the noren panels): PsxClothChain (child of each panel mesh)
+| Event | Source | Args | When |
+|---|---|---|---|
+| `pushed` | the panel mesh | by (the body, null for push()), amount (m) | a body starts to push the panel |
+| `settled` | the panel mesh | - | it hangs still again (idle) |
+API: `push(point, velocity, radius, height)` (the same path as a body), `hem_offset()`, `hem_z()`, `node_offset(k)`,
+`is_moving()`, `reset()`. Preset `cloth.tres` (stiffness, coupling, damping, max_angle_deg, push_margin, side_part_m).
 
 ## World: deterioration, wind, awning
 | Event | Source | Args | When |

@@ -11,7 +11,7 @@ Each asset pack has one Godot project: `pack.json` `godot_project` (default `~/g
 |---|---|---|
 | Zoo | "This is for 3D art assets, items, and NPCs, for VFX, audio, materials, for vignettes, and art directors." | Every asset, generated from `psx_manifest.json`. One row for each family or class. Scale references: 1 m floor grid, a 1.75 m person, a 10 cm cube. Three lighting setups (L). A label with the data of each asset. |
 | Gym | "This is for character controllers, for player movement, and for character animation." | How the player handles the props: reach heights, pickup distance, throw lane, stacking table, opening parts (props up to `PsxPlayer.CARRY_MAX`, 8 kg), and station 6 push and adjust for heavier props; 7 vending, 8 shelving, 9 soft bags, 10 soft caps, 11 containers, water and boxes, 12 vehicles. 13 physics QA (Backspace: physics doors, crumple zones, the bail carry, the game-event board). Green easy, orange possible, red not possible. Teleport keys 1 to 9, 0 (station 10), - (station 11) and = (station 12). |
-| Museum | "This is for technology & systems, for shaders & rendering, and for physics & prefabs." | The systems, working: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas and MultiMesh, pixel size, multi systems (room 7). Each room has text and links to the docs. |
+| Museum | "This is for technology & systems, for shaders & rendering, and for physics & prefabs." | The systems, working: lighting modes, texture filtering, collision and drop test, containers and backface culling, family atlas and MultiMesh, pixel size, multi systems (room 7), NORMAL MAPS off / on (room 8: every asset twice under circling lights, N toggles), DETERIORATION (room 9: every affected prop on an arc in view from the lever, a readout; keys 1-9). Each room has text and links to the docs. |
 | Levels | (step 10b) | The assembled scenes, e.g. `multi`: the Hub's 4th door (key 4). |
 | Bench | (physics QA B0) | `res://bench/stock_bench.tscn`: the multi level's stock in 3 variants (frozen real props, look-only MultiMesh, sleeping real props), measured on screen; `play <pack> bench`. |
 
@@ -29,6 +29,20 @@ The tool is `<helper folder>/psx-godot.sh` (the helper folder is `$PSX_HOME`, el
    - it settles after a drop from 1 m Exit code 0 = pass.
 3. If the smoke test fails, report each FAIL line to the lead with the owning stage (export, detailing, materials-assembly). Do not change the project scripts to make a test pass.
 4. Record the project path and the smoke test result in the plan log, and in the `pack.json` asset entry (`godot`: "smoke pass" or "smoke fail").
+
+## Running the tests: `psx-godot.sh test <pack> [-j N] [name ...]` (physics QA run B)
+- Use it for EVERY full test run (engine-dev, exporter): one `--import`, then every `tests/*.gd` that extends SceneTree
+  (or only the named ones) IN PARALLEL, one log per test in `<project>/.psx_test/logs/`, one PASS / FAIL table
+  (seconds and peak RSS per test), the full log of each failing test, exit code 0 = all passed.
+- Default `-j`: as many as the machine allows: MemAvailable x 0.85 / the largest peak RSS measured per headless test
+  (the last run's numbers, `<project>/.psx_test/rss.tsv`; 600 MB before the first run), at most the number of cores.
+  Measured (24 cores, ~6 GB free, 220-340 MB per test): -j 16-18; 22 tests: sequential 662 s, parallel 132-160 s (the
+  batch takes as long as its longest test, player_qa_test ~129 s).
+- Tests that must run alone (timing benchmarks) carry `## psx:serial` in their first 30 lines and run after the batch
+  (`bench_physics_stock.gd`). Do not make a test serial because it writes a file: give it its own output folder
+  (`PsxTuning.test_out()`, the runner's PSX_TEST_OUT) and edit presets on a copy (`PsxTuning.sandbox(path)`:
+  surface_test edits its own materials.tres, never the shared one a running game reads).
+- `.psx_test/` has a `.gdignore` (Godot never imports the logs).
 
 ## Other commands
 - `play <pack> multi`: the multi level (`levels/multi/multi.tscn`); `sync --code` also copies `levels/` (recursively).
@@ -164,3 +178,20 @@ An asset can ship extra base-colour textures for the same model in `<asset dir>/
 - The full bucket hangs on joints from the hand by its bail (container.tres bail carry settings).
 - Gym station 13 PHYSICS QA (Backspace): the store-room pair (unlocked) with a closet, a sliding door, the fridge, the breaker box, a full crate to push into a door's swing, a box stack + crate button, 5 cans, the empty keg, a reset button, the full bucket and a board with the last 10 game events.
 - Tests: `tests/physics_qa_test.gd` (part A). Feel checklist for the user: `<pack>/qa/playtest_checklist.md`.
+
+
+## Physics QA run B (2026-12-16): stock model, wake rule, bottles, noren, floors, rooms
+- Stock model: `PsxSceneState.look_only_stock` (multi, Gym, Zoo on): shelf stock, fridge lanes and crate bottles are
+  look-only (PsxLookStock: MultiMesh, no bodies) until picked up (E promotes that item; a crate bottle lifts up out of
+  its slot first, a fridge item slides forward first), a body moves into them, or a hit on the holder passes
+  `disturb_energy` (stock_physics.tres "Impact on the shelf": the items near the hit and the ones that would fall).
+  The same rule for real contents (vending lanes, counter baskets, bucket, bike basket, trolley deck: PsxContentsWake).
+  psx-pipeline:godot-behaviours "Container wake rule". Multi: physics tick 5.7 ms headless (was 7-12 ms).
+- Bottles break into 3-6 chunks cut from the bottle (pre-cut pieces, a seeded grouping per bottle) + 8-12 bits in its
+  own colour + the splash (Gym station 3). Held props never break by a bump; thrown, they do.
+- The noren panels are cloth chains pushed away from the player (Museum room 7, multi back doorway).
+- Crumple is gated (3 stages, thresholds in crumple.tres, a snap per stage) with jagged seeded folds (Gym 11 / 13).
+- Every level has the sun, a reflection sky and reflection probes (metal reads); the Zoo, Gym and Museum floors fit
+  what is placed (+2 m, kerbs, invisible walls; `PsxKit.auto_floor`); the template surfaces (`res://textures/surfaces/`,
+  copied by `sync --code`) on floors, kerbs, stands, Gym walls and boards, Hub doors.
+- Tests: `tests/physics_qa_b_test.gd` (part B); the playtest lines in `<pack>/qa/playtest_checklist.md`.

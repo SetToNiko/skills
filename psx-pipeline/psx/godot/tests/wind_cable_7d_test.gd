@@ -269,16 +269,21 @@ func _noren() -> void:
 		return
 	var cw := cws[0]
 	var m1 := cloth.get_active_material(cs_i)
-	_check(cw.kind == "noren" and cw.partable and cw.area != null and PsxWind.sways(m1) and not PsxWind.sways(noren.get_active_material(0))
+	var chain: PsxClothChain = null
+	for c in cloth.get_children(true):
+		if c is PsxClothChain:
+			chain = c
+	_check(cw.kind == "noren" and chain != null and chain.area != null and PsxWind.sways(m1) and not PsxWind.sways(noren.get_active_material(0))
 		and noren.find_children("*", "CollisionObject3D", true, false).filter(func(x: Node) -> bool: return not x is Area3D).is_empty(),
-		"noren: the cloth surface in the wind (the rod static), a push area, still no collision")
+		"noren: each panel a cloth chain (%d rows) in the wind (the rod static), a push area, still no collision" % (chain.rows.size() if chain else 0))
 	var n3 := _peak(cloth)
 	_wind(6.0)
 	await process_frame
 	var n6 := _peak(cloth)
 	_wind(3.0)
 	_check(n3 > 0.01 and absf(n6 / n3 - 2.0) < 0.15, "noren sways: %.3f m at 3 m/s, %.3f m at 6 m/s" % [n3, n6])
-	# a prop pushed through it (the player works the same way: any body in the area)
+	# a prop pushed through it (the player works the same way: any body in the area): the panel goes AWAY along its
+	# travel, never toward it (physics QA job 6)
 	var ball := RigidBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sp := SphereShape3D.new()
@@ -288,21 +293,30 @@ func _noren() -> void:
 	ball.gravity_scale = 0.0
 	ball.mass = 20.0
 	root.add_child(ball)
-	var through := noren.global_transform * Vector3(0.0, -0.6, 0.0)
-	ball.global_position = through + noren.global_basis.z * 0.8
-	ball.linear_velocity = -noren.global_basis.z * 1.2
+	var through := cloth.global_transform * Vector3(0.0, -0.6, 0.0)
+	ball.global_position = through + cloth.global_basis.z * 0.8
+	ball.linear_velocity = -cloth.global_basis.z * 1.2
 	var most := 0.0
-	var off := 0.0
+	var toward := 0.0
 	for i in 90:
 		await physics_frame
-		most = maxf(most, cw.part)
-		off = maxf(off, PsxWind.max_offset(cloth))
+		most = maxf(most, chain.hem_offset())
+		toward = maxf(toward, chain.hem_z())       # + = toward the side the ball came from
 	ball.queue_free()
-	var part_m := wind.noren_part_m
-	_check(most > 0.8 * part_m and off > 0.8 * part_m, "noren parts when a prop goes through: %.2f m (noren_part_m %.2f), panels moved %.2f m" % [most, part_m, off])
-	await _frames(240)
-	_check(cw.part < 0.005 and not cw.is_physics_processing(), "it falls back after it has gone (%.3f m, idle %s)" % [cw.part, not cw.is_physics_processing()])
+	_check(most > 0.15 and toward < 0.01 and _events_of(chain, &"pushed") >= 1,
+		"noren panel pushed away by a prop going through: hem out %.2f m, never toward it (%.3f m), pushed event" % [most, toward])
+	await _frames(300)
+	_check(chain.hem_offset() < 0.01 and not chain.is_physics_processing() and _events_of(chain, &"settled") >= 1,
+		"it swings back after it has gone (%.3f m, idle %s, settled)" % [chain.hem_offset(), not chain.is_physics_processing()])
 	b.queue_free()
+
+
+func _events_of(n: Node, ev: StringName) -> int:
+	var bus := PsxEventBus.get_bus()
+	if bus == null:
+		return 0
+	var src: Node = n.get_parent()
+	return bus.find(ev, src).size()
 
 
 # ------------------------------------------------------------------ sack

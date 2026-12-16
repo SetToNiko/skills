@@ -27,6 +27,13 @@ signal bottle_taken(bottle: PsxProp)
 @export var bottle_variant: String = ""
 ## The bottles hold drink (full) or are empties.
 @export var bottles_full: bool = true
+## Look-only bottles (physics QA run B): the bottles are a PsxLookStock child (MultiMesh, no bodies) that moves with the
+## crate; E promotes one (the player takes it), a spill promotes all (with the crate's velocity), a hit on the crate
+## below the spill energy goes to the stock's impact rule (disturb_energy). Also on when the level's PsxSceneState has
+## look_only_stock.
+@export var look_only: bool = false
+## The look-only bottles (null with real frozen bottles).
+var look: PsxLookStock
 ## Tests and code: the bottle GLB to use instead of the manifest lookup (null = PsxCrate.bottle_source).
 var bottle_scene: PackedScene
 ## The slots: [{"name", "xf" (body space), "bottle" (PsxProp or null), "kind" (psx_slot_bottle)}].
@@ -172,6 +179,22 @@ func _find_slots() -> void:
 
 func _stock() -> void:
 	var n := slots.size() if fill < 0 else mini(fill, slots.size())
+	if PsxLookStock.wanted(look_only) and bottle_scene == null and n > 0:
+		look = PsxLookStock.new()
+		look.name = "LookBottles"
+		look.wake_area = false               # the bottles move with the crate; the crate spills them itself
+		add_child(look)
+		look.promote_parent = get_parent()
+		look.set_holder(self)
+		for i in n:
+			var src := PsxCrate.bottle_source(String(slots[i]["kind"]))
+			if src.is_empty():
+				continue
+			look.add_item(src["asset"], bottle_variant, String(src["form"]), slots[i]["xf"], {"fill_state": 1 if bottles_full else 0})
+		look.build()
+		look.slide_out_local = Vector3(0, _slot_lift(), 0)      # up out of the slot (playtest 1)
+		look.promoted.connect(_on_look_promoted)
+		return
 	for i in n:
 		var b := _make_bottle(slots[i])
 		if b != null:
@@ -237,6 +260,9 @@ func stack_clearance() -> float:
 		var b = s["bottle"]
 		if b != null and is_instance_valid(b):
 			top = maxf(top, (s["xf"] as Transform3D).origin.y + (b as PsxProp)._local_box().end.y)
+	if look != null:
+		for it in look.items:
+			top = maxf(top, (it["aabb"] as AABB).end.y)
 	if top == -INF:
 		return NAN
 	return float(stack["pitch"]) + base_bottom - top
@@ -253,7 +279,12 @@ func bottles() -> Array[PsxProp]:
 
 
 func has_bottles() -> bool:
-	return not bottles().is_empty()
+	return bottle_count() > 0
+
+
+## Bottles in the crate: real frozen ones + look-only ones.
+func bottle_count() -> int:
+	return bottles().size() + (look.alive_count() if look != null else 0)
 
 
 ## Mass = empty + the bottles in the slots.
@@ -261,7 +292,19 @@ func update_mass() -> void:
 	var m := mass_empty
 	for b in bottles():
 		m += b.mass
+	if look != null:
+		m += look.alive_mass()
 	mass = maxf(m, 0.01)
+
+
+## A look-only bottle became a real prop (the player took it, or a disturb): it is out of the crate.
+func _on_look_promoted(p: PsxProp, _i: int) -> void:
+	add_collision_exception_with(p)            # it starts inside the crate's cell: no kick from the walls
+	p.add_collision_exception_with(self)
+	get_tree().create_timer(0.8).timeout.connect(_unexcept.bind(p))
+	if not _spilling:
+		bottle_taken.emit(p)
+	update_mass()
 
 
 ## Not carried at crate_carry_max or more (player hook).
@@ -273,12 +316,17 @@ func hover_name() -> String:
 	var base := super.hover_name()
 	if base == "":
 		return ""
-	var n := bottles().size()
+	var n := bottle_count()
 	return "%s  (%d bottle%s)" % [base, n, "" if n == 1 else "s"] if n > 0 else "%s  (empty)" % base
 
 
 ## Free one bottle from its slot (the player took it: E). It joins the crate's parent where it is.
 func release(b: PsxProp) -> void:
+	if b.held and b.slide_out == Vector3.ZERO:
+		b.slide_out = global_basis.y.normalized() * _slot_lift()     # up out of the slot first (playtest 1)
+		b._slide_from = b.global_position
+		b._slide_t0 = Time.get_ticks_msec()
+		get_tree().create_timer(0.8).timeout.connect(_unexcept.bind(b))     # no kick from the walls on the way out
 	bottle_taken.emit(b)
 	_free(b, false)
 	update_mass()
@@ -291,8 +339,9 @@ func _free(b: PsxProp, wake: bool) -> void:
 			s["bottle"] = null
 	b.crate = null
 	var gx := b.global_transform
-	remove_collision_exception_with(b)
-	b.remove_collision_exception_with(self)
+	if wake or not b.held:
+		remove_collision_exception_with(b)
+		b.remove_collision_exception_with(self)
 	for e in b.get_collision_exceptions():       # the stacked crates it was excepted from (_except_foreign_bottles)
 		if e is PsxCrate:
 			b.remove_collision_exception_with(e)
@@ -312,11 +361,21 @@ func spill() -> int:
 	var bs := bottles()
 	for b in bs:
 		_free(b, true)
+	var n := bs.size()
+	if look != null:
+		_spilling = true
+		for p in look.promote_all(linear_velocity):
+			p.angular_velocity = angular_velocity
+			n += 1
+		_spilling = false
 	update_mass()
 	set_physics_process(false)
-	if not bs.is_empty():
-		spilled.emit(bs.size())
-	return bs.size()
+	if n > 0:
+		spilled.emit(n)
+	return n
+
+
+var _spilling := false
 
 
 ## Tilted past crate_spill_tilt (deg from upright).
@@ -338,6 +397,8 @@ func _physics_process(delta: float) -> void:
 	if tilt_deg() > PsxImpact.settings().f("crate_spill_tilt"):
 		spill()
 		return
+	if bottles().is_empty():
+		return                                  # look-only bottles: nothing to re-place
 	# keep the frozen bottles exactly in their slots (a kinematic child's synced state lags its moving parent).
 	# Step 10b: Jolt keeps a dynamic body awake while it touches an awake kinematic body (the frozen bottles are
 	# awake from creation), so a stack of full crates (each touching its neighbour's bottles) never slept and
@@ -388,3 +449,19 @@ func take_impact(h: Dictionary) -> bool:
 		spill.call_deferred()
 		return true
 	return false
+
+
+## How far a bottle lifts to clear its slot: the wall top (stack pitch) above the slot base + 2 cm.
+func _slot_lift() -> float:
+	var pitch := float(stack.get("pitch", 0.3))
+	var base := 0.0
+	if not slots.is_empty():
+		base = (slots[0]["xf"] as Transform3D).origin.y
+	return maxf(0.05, pitch - base + 0.02)
+
+
+## The collision exception of a bottle on its way out of a slot ends (a method: a timer outliving the crate is dropped).
+func _unexcept(b) -> void:
+	if is_instance_valid(b):
+		(b as PhysicsBody3D).remove_collision_exception_with(self)
+		remove_collision_exception_with(b)

@@ -9,7 +9,15 @@ const ORANGE := Color(1.0, 0.6, 0.15)
 const RED := Color(0.95, 0.25, 0.2)
 const SIGN := Color(0.95, 0.93, 0.85)
 
-static var _grid_mat: StandardMaterial3D
+static var _grid_mat: Material
+## Template surface textures (physics QA A8: res://textures/surfaces/, data in surfaces.json).
+const SURFACES := "res://textures/surfaces/surfaces.json"
+static var _surfaces: Dictionary = {}
+static var _surface_mats: Dictionary = {}
+## Walls at the edge of an auto floor: physics layer 1 (the player and props), never seen.
+const FLOOR_KERB_H := 0.12
+const FLOOR_KERB_W := 0.2
+const FLOOR_WALL_H := 3.0
 static var _vehicles: Dictionary = {}
 static var _glb_info: Dictionary = {}
 
@@ -349,12 +357,22 @@ static func label(parent: Node, text: String, pos: Vector3, size: int = 48, colo
 	return l
 
 
-static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: bool = true) -> Node3D:
+## A box (a StaticBody3D with a box shape, or only the mesh). `surface`: a template surface texture of
+## res://textures/surfaces/ (surface_material: world triplanar, 1 tile = its tile size, normal map + ORM through the
+## material library); its tint is `color` only for tint textures (gym_board_tint) or when `tint_surface` is set,
+## else white. Without a surface: the flat colour, per vertex (as before).
+static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: bool = true, surface: String = "", tint_surface: bool = false) -> Node3D:
 	var mi := MeshInstance3D.new()
 	var m := BoxMesh.new(); m.size = size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	var mat: Material = null
+	if surface != "" and PsxKit.has_surface(surface):
+		var tinted := tint_surface or bool(PsxKit.surfaces().get(surface, {}).get("tint", false))
+		mat = PsxKit.surface_material(surface, color if tinted else Color.WHITE)
+	else:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = color
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		mat = sm
 	m.material = mat
 	mi.mesh = m
 	if not solid:
@@ -371,32 +389,212 @@ static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: 
 	return sb
 
 
+## The template surface textures (surfaces.json: name -> type, types, bump, specular, tint, tile_m, res).
+static func surfaces() -> Dictionary:
+	if _surfaces.is_empty() and FileAccess.file_exists(SURFACES):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(SURFACES))
+		if d is Dictionary:
+			_surfaces = d.get("textures", {})
+	return _surfaces
+
+
+static func has_surface(surface: String) -> bool:
+	var info: Dictionary = PsxKit.surfaces().get(surface, {})
+	return not info.is_empty() and ResourceLoader.exists(String(info.get("res", {}).get("colour", "")))
+
+
+## A template surface material (cached per surface and tint): albedo (tinted), normal map (normal_scale = psx_bump,
+## live through PsxMaterialLibrary: bump, roughness, metallic and specular of its types, deterioration), the ORM map
+## (G roughness, B metallic) for mixed types, world triplanar with one tile per tile_m (kerb: 1 x 0.25 m), Nearest
+## mipmaps, per-pixel shading (the normal map). Unknown surface: a flat per-vertex colour.
+static func surface_material(surface: String, tint: Color = Color.WHITE, mode: String = "hybrid") -> Material:
+	var key := "%s|%s|%s" % [surface, tint.to_html(), mode]
+	if _surface_mats.has(key):
+		return _surface_mats[key]
+	var info: Dictionary = PsxKit.surfaces().get(surface, {})
+	var res: Dictionary = info.get("res", {})
+	if info.is_empty() or not ResourceLoader.exists(String(res.get("colour", ""))):
+		var flat := StandardMaterial3D.new()
+		flat.albedo_color = tint
+		flat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_surface_mats[key] = flat
+		return flat
+	var src := StandardMaterial3D.new()
+	src.resource_name = surface
+	src.albedo_texture = load(String(res["colour"])) as Texture2D
+	src.albedo_color = tint
+	if ResourceLoader.exists(String(res.get("normal", ""))):
+		src.normal_enabled = true
+		src.normal_texture = load(String(res["normal"])) as Texture2D
+		src.normal_scale = float(info.get("bump", 1.0))
+	if ResourceLoader.exists(String(res.get("orm", ""))):
+		var orm := load(String(res["orm"])) as Texture2D
+		src.roughness_texture = orm
+		src.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		src.metallic_texture = orm
+		src.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		src.roughness = 1.0
+		src.metallic = 1.0
+	var types: Array = info.get("types", [info.get("type", "")])
+	var ex := {"psx_material_types": types, "psx_bump": float(info.get("bump", 1.0))}
+	if types.size() == 1:
+		ex["psx_material_type"] = String(types[0])
+	src.set_meta("extras", ex)
+	var d := src.duplicate() as StandardMaterial3D
+	d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	d.texture_repeat = true
+	d.uv1_triplanar = true
+	d.uv1_world_triplanar = true
+	var tile: Array = info.get("tile_m", [1.0, 1.0])
+	d.uv1_scale = Vector3(1.0 / float(tile[0]), 1.0 / float(tile[1]), 1.0 / float(tile[0]))
+	d.metallic_specular = float(info.get("specular", 0.2))
+	d.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if src.normal_enabled else BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	if mode == "painted":
+		d.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if PsxMaterialLibrary.setup(d, src, mode).is_empty():
+		d.roughness = 1.0
+	_surface_mats[key] = d
+	return d
+
+
 ## Floor with a 1 m grid (scale reference) and a collision box. Top at y = 0.
-## The 1 m grid floor: a square of `size` metres centred on `center` (only x and z are used).
+## The 1 m grid floor: a square of `size` metres centred on `center` (only x and z are used). Since physics QA run B
+## it wears the template concrete (tpl_floor_concrete_64: its saw-cut joints are the 1 m grid); the old code-made
+## grid without the texture file.
 static func ground(parent: Node, size: float = 40.0, center: Vector3 = Vector3.ZERO) -> void:
+	PsxKit.ground_rect(parent, Rect2(center.x - size / 2.0, center.z - size / 2.0, size, size))
+
+
+## The ground over a rectangle (x, z) of the floor plane, top at y = 0 (a StaticBody3D "Ground" with a box shape).
+static func ground_rect(parent: Node, rect: Rect2) -> StaticBody3D:
+	if _grid_mat == null and PsxKit.has_surface("tpl_floor_concrete_64"):
+		_grid_mat = PsxKit.surface_material("tpl_floor_concrete_64")
 	if _grid_mat == null:
 		var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
 		img.fill(Color(0.33, 0.32, 0.30))
 		for i in 32:
 			img.set_pixel(i, 0, Color(0.5, 0.48, 0.45)); img.set_pixel(0, i, Color(0.5, 0.48, 0.45))
-		_grid_mat = StandardMaterial3D.new()
-		_grid_mat.albedo_texture = ImageTexture.create_from_image(img)
-		_grid_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		_grid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		_grid_mat.uv1_triplanar = true                 # one grid cell = 1 m, whatever the floor size
-		_grid_mat.uv1_world_triplanar = true
+		var gm := StandardMaterial3D.new()
+		gm.albedo_texture = ImageTexture.create_from_image(img)
+		gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		gm.uv1_triplanar = true                 # one grid cell = 1 m, whatever the floor size
+		gm.uv1_world_triplanar = true
+		_grid_mat = gm
 	var sb := StaticBody3D.new()
+	sb.name = "Ground"
 	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new(); bs.size = Vector3(size, 0.2, size)
+	var bs := BoxShape3D.new(); bs.size = Vector3(rect.size.x, 0.2, rect.size.y)
 	cs.shape = bs; cs.position = Vector3(0, -0.1, 0)
 	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = Vector2(size, size); pm.material = _grid_mat
+	var pm := PlaneMesh.new(); pm.size = rect.size; pm.material = _grid_mat
 	mi.mesh = pm
 	sb.add_child(cs); sb.add_child(mi)
-	sb.position = Vector3(center.x, 0, center.z)
+	sb.position = Vector3(rect.get_center().x, 0, rect.get_center().y)
 	parent.add_child(sb)
+	return sb
 
 
+## The bounds (x, z) of everything under `parent` that is drawn (VisualInstance3D: meshes, labels, MultiMeshes;
+## lights and the nodes in `skip` and below them left out), in parent space. Rect2() if nothing.
+static func content_rect(parent: Node3D, skip: Array = []) -> Rect2:
+	var out := Rect2()
+	var first := true
+	var inv := parent.global_transform.affine_inverse()
+	for n in parent.find_children("*", "VisualInstance3D", true, false):
+		if n is Light3D or n is ReflectionProbe or n is GPUParticles3D or n is CPUParticles3D:
+			continue
+		var skipped := false
+		for s in skip:
+			if s != null and is_instance_valid(s) and (s == n or (s as Node).is_ancestor_of(n)):
+				skipped = true
+				break
+		if skipped or not (n as Node3D).is_visible_in_tree():
+			continue
+		var b := (inv * (n as VisualInstance3D).global_transform) * (n as VisualInstance3D).get_aabb()
+		if b.size.length() > 500.0:
+			continue
+		var r := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		out = r if first else out.merge(r)
+		first = false
+	return out
+
+
+## A walkable floor sized to fit its content (physics QA A6 / Q8): the ground over `content` (x, z, parent space)
+## grown by `margin` (2 m), low kerbs along its edge (tpl_kerb_concrete_64x16, FLOOR_KERB_H high, inside the edge) and
+## invisible walls just outside it (FLOOR_WALL_H high). The rect is kept as the parent's meta "psx_floor_rect"
+## (on_floor() and the QA check read it). Returns the floor rect.
+static func auto_floor(parent: Node3D, content: Rect2, margin: float = 2.0, kerbs: bool = true) -> Rect2:
+	var r := content.grow(margin)
+	r.position = r.position.floor()
+	r.end = r.end.ceil()
+	PsxKit.ground_rect(parent, r)
+	var c := r.get_center()
+	if kerbs:
+		var k := Node3D.new()
+		k.name = "FloorKerbs"
+		parent.add_child(k)
+		var h := FLOOR_KERB_H; var w := FLOOR_KERB_W
+		for e in [[Vector3(r.size.x, h, w), Vector3(c.x, h / 2.0, r.position.y + w / 2.0)],
+				[Vector3(r.size.x, h, w), Vector3(c.x, h / 2.0, r.end.y - w / 2.0)],
+				[Vector3(w, h, r.size.y - 2.0 * w), Vector3(r.position.x + w / 2.0, h / 2.0, c.y)],
+				[Vector3(w, h, r.size.y - 2.0 * w), Vector3(r.end.x - w / 2.0, h / 2.0, c.y)]]:
+			PsxKit.box(k, e[0], e[1], Color(0.62, 0.6, 0.56), true, "tpl_kerb_concrete_64x16")
+	var walls := StaticBody3D.new()
+	walls.name = "FloorWalls"
+	parent.add_child(walls)
+	var t := 0.4
+	var wh := FLOOR_WALL_H
+	for e in [[Vector3(r.size.x + 2.0 * t, wh, t), Vector3(c.x, wh / 2.0, r.position.y - t / 2.0)],
+			[Vector3(r.size.x + 2.0 * t, wh, t), Vector3(c.x, wh / 2.0, r.end.y + t / 2.0)],
+			[Vector3(t, wh, r.size.y), Vector3(r.position.x - t / 2.0, wh / 2.0, c.y)],
+			[Vector3(t, wh, r.size.y), Vector3(r.end.x + t / 2.0, wh / 2.0, c.y)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = e[0]
+		cs.shape = bs; cs.position = e[1]
+		walls.add_child(cs)
+	parent.set_meta("psx_floor_rect", r)
+	return r
+
+
+## The things of a level that must stand on its floor (props, fixtures, shelving, buildings, poles, counters,
+## vending machines) whose origin (x, z, level space) lies outside its floor rect (meta psx_floor_rect), or below the
+## floor plane by more than 5 cm. [] when every one stands on it (QA, smoke).
+static func off_floor(level: Node3D) -> Array:
+	var out: Array = []
+	if not level.has_meta("psx_floor_rect"):
+		return [level]
+	var r: Rect2 = level.get_meta("psx_floor_rect")
+	var inv := level.global_transform.affine_inverse()
+	for n in level.find_children("*", "Node3D", true, false):
+		if not (n is PsxProp or n is PsxFixture or n is PsxGondola or n is PsxBuilding or n is PsxPole or n is PsxCounter):
+			continue
+		if n is PsxProp and ((n as PsxProp).main_body != null or (n as PsxProp).get_parent() is PsxProp):
+			continue
+		var p := inv * (n as Node3D).global_position
+		if not r.has_point(Vector2(p.x, p.z)) or p.y < -0.05:
+			out.append(n)
+	return out
+
+
+## A reflection probe over a box (parent space): the metal of the props (bare_metal metallic 1) reflects the level
+## instead of black (physics QA A4 / Q5). Updated once.
+static func reflection_probe(parent: Node, centre: Vector3, size: Vector3, interior: bool = false) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.name = "Reflection"
+	probe.size = size
+	probe.position = centre
+	probe.interior = interior
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.max_distance = maxf(size.length(), 10.0)
+	probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+	parent.add_child(probe)
+	return probe
+
+
+## The level light: a flat dark background with a colour ambient, the SUN (a DirectionalLight3D, no shadows), and
+## since physics QA run B a sky that only the reflections see (reflected_light_source sky: metal reflects a sky and
+## its sun instead of black; reflection probes per room add the level around it: reflection_probe()).
 static func environment(parent: Node, ambient: float = 0.45, sun: float = 1.0) -> Array:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -404,6 +602,8 @@ static func environment(parent: Node, ambient: float = 0.45, sun: float = 1.0) -
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.8, 0.8, 0.9)
 	env.ambient_light_energy = ambient
+	env.sky = PsxKit.reflection_sky()
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var we := WorldEnvironment.new(); we.environment = env
 	parent.add_child(we)
 	var dl := DirectionalLight3D.new()
@@ -412,6 +612,20 @@ static func environment(parent: Node, ambient: float = 0.45, sun: float = 1.0) -
 	dl.shadow_enabled = false            # the PS1 had no real-time shadows
 	parent.add_child(dl)
 	return [env, dl]
+
+
+## A muted procedural sky for reflections only (the background stays a flat colour).
+static func reflection_sky(top: Color = Color(0.42, 0.5, 0.62), horizon: Color = Color(0.62, 0.62, 0.6), ground_c: Color = Color(0.25, 0.24, 0.22)) -> Sky:
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = top
+	sm.sky_horizon_color = horizon
+	sm.ground_bottom_color = ground_c
+	sm.ground_horizon_color = horizon
+	sm.sun_angle_max = 30.0
+	var sky := Sky.new()
+	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	return sky
 
 
 ## Scale reference: a 1.75 m person (grey capsule) with a label.

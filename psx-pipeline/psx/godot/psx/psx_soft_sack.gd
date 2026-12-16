@@ -19,7 +19,6 @@ const DENT_MIN_SPEED := 0.6       ## below this change of speed (m/s), no dent
 
 @export var preset: PsxSoftSackPreset
 
-var held := false
 ## The skin mesh and the knot mesh (null if missing).
 var skin: MeshInstance3D
 var knot: MeshInstance3D

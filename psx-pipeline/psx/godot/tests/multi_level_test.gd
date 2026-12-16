@@ -102,27 +102,33 @@ func _run() -> void:
 		"interior fixtures: 4 fittings, the L-counter (%d modules), the fridge, the wall switch; services breaker box; pole + 3 cables" % (counter.fixtures.size() if counter else 0))
 	var stock := 0
 	var forms := {}
+	var look_only := true
 	for g in lv.gondolas:
-		stock += g.cans.size()
+		stock += g.stock_count()
+		look_only = look_only and g.look != null and g.cans.is_empty()
 		for it in g.cans:
 			if is_instance_valid(it) and it.form != "":
 				forms[it.form] = true
+		if g.look != null:
+			for it in g.look.items:
+				if String(it["form"]) != "":
+					forms[String(it["form"])] = true
 	_check(lv.gondolas.size() == 3 and lv.gondolas[0].bays == 3 and lv.gondolas[0].double_sided and lv.gondolas[2].bays == 4 and not lv.gondolas[2].double_sided
-		and stock > 500 and forms.has("Bottle_Large") and forms.has("Bottle_Beer") and forms.has("Bottle_Small"),
-		"gondolas: 2 double-sided islands of 3 bays + a 4-bay wall run, %d frozen stock items, bottles of every size %s" % [stock, forms.keys()])
+		and stock > 500 and forms.has("Bottle_Large") and forms.has("Bottle_Beer") and forms.has("Bottle_Small") and look_only, "gondolas: 2 double-sided islands of 3 bays + a 4-bay wall run, %d LOOK-ONLY stock items (PsxLookStock, no bodies), bottles of every size %s" % [stock, forms.keys()])
 	var low_ok := true
 	for g in lv.gondolas:
-		for it in g.cans:
-			if is_instance_valid(it) and it.form == "Bottle_Large":
-				low_ok = low_ok and (g.to_local(it.global_position).y < 0.2)
+		if g.look != null:
+			for it in g.look.items:
+				if String(it["form"]) == "Bottle_Large":
+					low_ok = low_ok and (it["xf"] as Transform3D).origin.y < 0.2
 	_check(low_ok, "liquor-shop stocking: the 1.8 L bottles stand on the base decks (lowest level)")
 	var crates := 0
 	var full := true
 	for st in lv.crate_stacks:
 		for c in st:
 			crates += 1
-			full = full and (c as PsxCrate).bottles().size() == (c as PsxCrate).slots.size() and (c as PsxCrate).slots.size() > 0
-	_check(lv.crate_stacks.size() == 4 and crates == 14 and full, "4 crate stacks per the photo (3 + 4 + 2 + 5 = %d crates), all FULL" % crates)
+			full = full and (c as PsxCrate).bottle_count() == (c as PsxCrate).slots.size() and (c as PsxCrate).slots.size() > 0 and (c as PsxCrate).look != null
+	_check(lv.crate_stacks.size() == 4 and crates == 14 and full, "4 crate stacks per the photo (3 + 4 + 2 + 5 = %d crates), all FULL, bottles look-only" % crates)
 	var hose := lv.get_node_or_null("HoseCoil")
 	var umbrellas := lv.find_children("Umbrella*", "", false, false).size()
 	var bucket_n: PsxProp = lv.buckets[1] if lv.buckets.size() > 1 else null
@@ -180,7 +186,7 @@ func _run() -> void:
 			var cr := c as PsxCrate
 			drift = maxf(drift, cr.global_position.distance_to(start[c]))
 			tilt = maxf(tilt, cr.tilt_deg())
-			spilt += cr.slots.size() - cr.bottles().size()
+			spilt += cr.slots.size() - cr.bottle_count()
 	_check(drift < 0.03 and tilt < 3.0 and spilt == 0, "after 10 s every crate stack stands: drift %.4f m, tilt %.2f deg, %d bottles spilt" % [drift, tilt, spilt])
 	var low := INF
 	var low_name := ""

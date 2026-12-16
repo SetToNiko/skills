@@ -23,7 +23,10 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxFlicker` (Node) | reusable light flicker; child of any Light3D; `glow_meshes` / `glow_materials` in sync |
 | `PsxStock` | shelf stock: `tag(item, price, title)`, waking (`wake`, `bump`, `touching`), `preset_for(pos)`, `money(cents)` |
 | `PsxStockPreset` | how easily stock wakes (single values, no `_decrepit`, not blended); default `stock_physics.tres` |
-| `PsxLookStock` (Node3D) | look-only stock (B0 benchmark variant 2, NOT used by the levels yet): one MultiMeshInstance3D per (asset, variant, form) and mesh part, no body or node per item; `add_item`, `build`, `aim_item(from, to)`, `highlight(i)`, `promote(i)` (the real PsxProp at the item's transform), `promote_in(box, from, vel, min_speed)`, a wake Area3D; group `psx_look_stock` (the player's aim and E) |
+| `PsxLookStock` (Node3D) | look-only stock (B0 variant 2; THE STOCK MODEL of the levels since run B: `PsxSceneState.look_only_stock`, static `level_default`): one MultiMeshInstance3D per (asset, variant, form, fill) and mesh part, no body or node per item; `add_item(a, variant, form, xf, info)`, `build`, `aim_item(from, to)`, `highlight(i)`, `promote(i)`, `promote_in(...)`, a wake Area3D (`wake_area`), `takeable`, `slide_out_local`; the container wake rule (`set_holder`, `disturb`, `promote_area`, `promote_all`, `would_fall`, `threshold`, `radius_for`; events `stock_disturbed`, `promoted`); group `psx_look_stock` |
+| `PsxContentsWake` (Node) | the container wake rule for REAL contents (vending lanes, counter baskets, PsxContainer props, the trolley deck): same API / events / preset as PsxLookStock; `attach(host, source, on_promote)` |
+| `PsxBreakPieces` (Node) | pre-cut break pieces (bottles: `psx_pieces`): seeded connected chunk grouping (`plan`, `regroup`), `break_into`; built by PsxProp (`prop.pieces`, `break_seed`) |
+| `PsxClothChain` (Node) + `PsxClothPreset` | a cloth panel as a chain of segments pushed AWAY by bodies (the noren panels); `push`, `hem_offset`; events `pushed`, `settled`; default `cloth.tres` |
 | `PsxPlayerPreset` | the player (physics QA pass): reach 2.2, `assist_radius` 0.25, `assist_max_size` 0.6, walk 3.0, sprint x1.8 (`sprint_carry_max` 8 kg), heavy carry (`slow_from_kg` 4, `slow_full_kg` 12, `slow_min` 0.6), stand / crouch eye and capsule (1.6 / 1.75, 0.95 / 1.1), crouch speed x0.5, `crouch_ease_s` 0.15, `release_delay_s` 0.5; twins equal; default `player.tres` |
 | `PsxStoreArea` (Node3D) | a box (`size`) whose `stock_preset` rules the stock inside it and whose `layout` rules the gondolas inside it |
 | `PsxStoreLayout` | facings and fill of the shelves (single values, not blended); default `store_layout.tres` |
@@ -322,6 +325,90 @@ contract, not only an effect. A future game must be able to react to it and trig
 - Q14 (`_update_shield` each physics frame and at once on pick-up / drop / grab / let go): an exception for every body of `attached_bodies()`; a body no longer attached keeps it until `release_delay_s` has passed AND it no longer overlaps the capsule (`overlaps()`: a shape query; queries ignore exceptions). `shielded(b)`.
 - Measured (player_qa_test): a can 1.5 m in front on the floor is 2.15 m from the eye (taken), 2.0 m (2.53) not; assist at 0.20 m beside a can yes, 0.32 no; 3.00 / 5.40 m/s walk / sprint; register 12 kg 1.80 m/s, full bucket 10.5 kg 2.02 m/s; crouch eye 0.95 after 9 frames (frame 3 at 1.38); every manifest prop held + turned 180 deg, both vehicles grabbed from 3 places, office chair / full keg pushed: the player moves 0.0000 m.
 
+## Physics & collision QA stage (after every engine step; the lead's placement layer 2)
+- Each engine step ends with its own automated physics checks in its test (no separate QA agent), run with the whole
+  suite (`psx-godot.sh test <pack>`), plus a Gym / Museum station and a 5-minute feel checklist (`<pack>/qa/
+  playtest_checklist.md`). The checks every behaviour must pass when it applies: no interpenetration at rest (< 1 cm),
+  no bounce on soft / heavy / crumpling props (rise < 1.5 cm), held / carried / pushed bodies never move the player,
+  doors never clip walls and collide in every position, small props never pass through thin parts at throw speed,
+  every exhibit on its level's floor (`PsxKit.off_floor`), shards / chunks match their source (colour, pieces),
+  carried assemblies stay joined, container contents follow the one wake rule, every deterioration prop in view from
+  the lever, events + API + EVENTS.md for every rule. The reference tests: `physics_qa_test.gd` (A) and
+  `physics_qa_b_test.gd` (B).
+
+## Container wake rule (physics QA run B, user rule 2026-12-16: ONE rule for every container)
+- Containers: gondola and wall shelves, fridge lanes, crate bottles (look-only: PsxLookStock), vending lanes, counter
+  baskets (PsxFixture holders), PsxContainer props (bucket, bike basket) and the trolley deck (real contents frozen or
+  asleep at rest: PsxContentsWake). Their contents cost nothing at rest.
+- Rule: a hit on the CONTENTS (a body moving into look-only items faster than wake_speed_prop / _player: the wake
+  area; a hit on a frozen / sleeping content) or a registered impact on the HOLDER (PsxImpact.hit offers every hit to
+  the nodes in the meta `psx_look_stocks` of the hit body and each ancestor; `set_holder(body)` registers) with energy
+  along the normal >= `disturb_energy` (PsxStockPreset, pristine 4 J / decrepit 2 J) promotes the items within
+  `disturb_radius` x sqrt(E / disturb_energy) (0.15 m, max `disturb_radius_max` 0.6 m) and the ones that would fall
+  (`would_fall`: standing on a promoted item, or leaning on it within the same facing), pushed along the hitter's
+  travel (`disturb_push`). Below the threshold: nothing, no event. Pick-up (E) promotes one item.
+- Glass-fronted holders (fridge, vending) protect their contents while the glass is intact and the door shut (the
+  glass box stops the hitter; the receivers see the glass first); an impact on the BODY over the threshold counts.
+- Events (node + PsxEvents): `stock_disturbed(point, energy, promoted)` once per hit at / over the threshold,
+  `promoted(item, index)` per item (index -1 for real contents). API: `disturb(point, energy, dir)` (the same path as a
+  hit), `promote_area(point, radius, push)`, `promote_all(velocity)`, `threshold()`, `radius_for(e)`.
+- Stock model per level: `PsxSceneState.look_only_stock` (multi, Gym, Zoo on; off = frozen real props, the old tests'
+  default); a node's own `look_only` forces it. PsxGondola (`look`, `stock_count()`; hook bags stay real), PsxLanes
+  (`look`, `takeable` = door open or glass broken, `stock_count()`), PsxCrate (`look`, `bottle_count()`; mass = empty +
+  look-only bottle masses; spill = promote_all with the crate's velocity; bottles promoted get a 0.8 s exception with
+  the crate). Measured (multi): 1034 shelf items + 240 crate bottles + 72 lanes look-only, physics tick 5.7 ms (was
+  7-12 ms frozen).
+- Pick-up from tight spots (playtest 1): `PsxProp.slide_out` (global offset): on pick-up the prop first goes along it,
+  then to the hand (`hold_target`); look stocks set it from `slide_out_local` (crate: up by the wall height above the
+  slot + 2 cm; fridge lanes: (0, 0.01, 0.18) forward); a real crate bottle (release) the same.
+- Test: `tests/physics_qa_b_test.gd` `_containers()` (one parametrised check over every container type, the fridge
+  shut / open throw, the fridge forward slide) and `_stock_rule()`.
+
+## Bottle break pieces (physics QA run B, job 5; Q6/Q7)
+- Contract: under the form node a `Bottle_<Form>_Pieces` node (`psx_pieces` 8, `psx_break_chunks` [3, 6],
+  `psx_hidden` true, `psx_hidden_until` "break") with 8 closed piece meshes (`psx_piece_index`, `psx_neighbours`,
+  original UVs). PsxProp hides every `psx_hidden` node at build; `_local_box`, the neck code, the look-only MultiMesh
+  skip hidden meshes.
+- `PsxBreakPieces` groups the pieces at creation into min..max random CONNECTED chunks (n seed pieces grow into their
+  unassigned neighbours) from `PsxProp.break_seed` (0 = random, then stored: same bottle = same break). At the break:
+  each chunk a loose PsxProp (merged meshes, convex hull, empty mass x its piece share, the prop's cell_offset /
+  tint), `bits_min`..`bits_max` (8..12) small bits (shatter_box count override) in `PsxProp.glass_colour()`
+  (psx_glass_colour, else tint, else the most common texel of the variant's UV region), the splash; `neck` = the
+  highest chunk; event `broke_into(chunk_props, bits)`. Preset impact.tres "Break pieces" (chunks_min / max, bits_min /
+  max, chunk_speed 0.8). Reusable for the pot, bowl and later breakables (a `psx_pieces` node).
+
+## Held props never break (playtest 1, I021)
+- `PsxProp.held` (on_pickup .. on_drop): `_new_contact` measures nothing while held (no break of the prop, nothing it
+  bumps breaks); the break key goes through the impact API; dropped or thrown, it measures again. Subclasses (soft
+  bag, cap, sack, drape, umbrella, hose nozzle) use the inherited `held` (their own declarations removed).
+
+## Cloth chains (physics QA run B, job 6; Q9): the noren panels
+- Contract: each panel `psx_cloth` "chain", `psx_chain_segments` 4, `psx_chain_rows_z` (Blender z of the row edges =
+  Godot local y, top 0 down to -0.9), hanging in its local x / y plane. `PsxBuildingPiece` adds `PsxClothChain` and a
+  NOT partable `PsxClothWind` (the GPU wind sway on top) to each panel kid.
+- One swing angle per segment (about local x) + a sideways part per row; vertices follow their row (interpolated); the
+  panel's own ArrayMesh is rewritten only while it moves. An Area3D sees the player and loose props; each is a
+  vertical capsule (collision bounds); a row it reaches goes to its FAR side along its travel (standing still: away
+  from where it stands), a row whose max angle (80 deg) cannot clear it swings back once the body's back has passed.
+  Never toward the body, no collision (never slows the player). Back: damped springs (stiffness 28, coupling 40,
+  damping 9; decrepit limper). Events `pushed(by, amount)`, `settled()` (source = the panel mesh). Measured: the player
+  walks through at 3.0 m/s (not slowed), hem out up to 1.2 m, toward him 0.000 m, idle again within 5 s.
+
+## Levels: sun, probes, floors, surfaces (physics QA run B, A4 / A6 / A8)
+- `PsxKit.environment` adds a reflection-only sky (`reflection_sky()`, `reflected_light_source` SKY; the background
+  stays a flat colour); `PsxKit.reflection_probe(parent, centre, size)` (UPDATE_ONCE): one over the Zoo floor, one per
+  Gym station, one per Museum room, Hub, multi street + shop. bare_metal stays metallic 1.0 (Q5).
+- `PsxKit.auto_floor(parent, content_rect, margin 2)`: the ground (`ground_rect`) over the content bounds
+  (`content_rect`: every visible VisualInstance3D) + margin, kerbs (tpl_kerb_concrete_64x16, 0.12 m) inside the edge,
+  invisible 3 m walls outside; meta `psx_floor_rect`; `PsxKit.off_floor(level)` lists props / fixtures / shelving /
+  buildings / poles / counters outside it (QA). Zoo, Gym and Museum build it at the end of `_ready`.
+- Template surfaces (`res://textures/surfaces/`, data `surfaces.json` from qa/template_textures_A / B.json):
+  `PsxKit.surface_material(name, tint)` (albedo + normal map + ORM through PsxMaterialLibrary: live bump / roughness,
+  world triplanar at tile_m, Nearest mipmaps, per pixel), `PsxKit.box(..., surface, tint_surface)`; the ground, Zoo
+  stands, PsxButton posts, Hub doors, Gym racks / boards / walls / ledge / ramp / rubber floors / kerbs / drop box,
+  Museum plinths / shelf boards. `sync --code` copies `textures/`.
+- Pitfall: StandardMaterial3D's specular is `metallic_specular` (`specular` is a Godot 3 name: a warning per material).
+
 ## Game events bus (physics QA pass job 1, 2026-12-16)
 - Autoload `PsxEvents` (`res://psx/psx_events.gd`, class `PsxEventBus`; the template `project.godot` has it,
   `psx-godot.sh sync --code` adds it to older projects). `event(name, source, data)`; `log` (last 256), `counts`,
@@ -377,7 +464,24 @@ contract, not only an effect. A future game must be able to react to it and trig
   solver; a jointed dynamic handle would fight it) and cabinet / wardrobe doors (no asset yet; PsxJointDoor is the
   component to use: anchor = the cabinet's PsxProp body).
 
-## Crumple zones (physics QA pass job 3, agreed design Q1-Q3)
+## Crumple zones (physics QA pass job 3, agreed design Q1-Q3; GATED + JAGGED since playtest 1)
+- GATED (I019): 3 stages per zone (1 dented, 2 crushed, 3 pancaked / flattened), each with a load threshold (kg/m^2)
+  and an impact threshold (J/m^2) per profile (`<p>_load_t1..3`, `<p>_impact_t1..3`), x full_factor when full, x
+  (`<p>_size_ref` / the largest size) ^ `size_exp` (0.5: a small box is stiffer). `stage[]` = the zone stages (int),
+  `damage[]` = the shown stage snapping to it at one stage per `snap_s` (0.1 s); under a LOAD a box gives way at most
+  `collapse_speed` (0.2 m/s of height) so the stack settles instead of free-falling (Jolt otherwise sank the stack into
+  the floor and spilled the crate). An impact moves each hit zone (its contact footprint) ONE stage when it passes the
+  next threshold; a load snaps the zones under it (and neighbours by load_spread) to the highest stage passed.
+  Defaults: box load 25 / 55 / 120, impact 140 / 530 / 2000; keg x10 (max stage 2); can load 1000 / 2000 / 4000, impact
+  400 / 1550 / 6000; decrepit x0.6.
+- JAGGED (I020): every stage step adds a fold pattern seeded per prop (`fold_seed`; 0 = random at setup): a triangle
+  wave across the face at a random angle and phase (`fold_creases` 2 per zone width; depth `<p>_fold` x stage / 3 of
+  the half size: box 0.12), inward only on the top and bottom faces (the load never rises, the bottom never sinks);
+  deformed meshes are FLAT shaded (`flat_arrays`: one normal per triangle). Works with any density: the box export now
+  has 6 x 6 quads per face (`psx_crumple_subdiv` 2, `psx_crumple_profile` "box").
+- Pitfall (measured): a ConvexPolygonShape3D's default margin 0.04 (Jolt's convex radius) let a pancaked box sit 2.4 cm
+  in the floor under a full crate; the crumple hull uses margin 0.002 (0.4 cm at rest).
+- (Before playtest 1:)
 - Contract (glTF extras, re-exported 2026-12-16): `psx_physics` "crumple", `psx_crumple_zones` [3, 3] (the mesh grid;
   the engine's zone count is the preset `zones`, live), optional `psx_crumple_zone_map` "cyl_angle_z" (keg, cans) with
   `psx_crumple_band_z` [z0, z1] (Blender z = body y) and `psx_crumple_segments`; boxes default to "box_face_grid".
@@ -433,6 +537,19 @@ contract, not only an effect. A future game must be able to react to it and trig
 - Pitfalls: headless (dummy renderer) keeps no MultiMesh instance data (`get_instance_transform` returns nothing useful): test the item's `alive` flag. A held prop pulled out of a look-only row promotes the stock its path runs into (approach speed >= wake_speed_prop, as `PsxStock.touching`); the bench has no shelf boards above items, so a pick from a middle shelf promotes up to ~10.
 
 ## Tests
+- Run the whole suite with `psx-godot.sh test <pack>` (parallel; see psx-pipeline:godot-project). A test that writes a
+  preset FILE uses `PsxTuning.sandbox(path)` (its own copy in `PsxTuning.test_out()`, the env PSX_TEST_OUT); a timing
+  benchmark is tagged `## psx:serial` in its first 30 lines.
+- `tests/physics_qa_b_test.gd` (physics QA run B, part B): bottle pieces (hidden, 40 seeds 3..6 connected chunks, same
+  seed same plan, the break: chunks + 8..12 bits in the bottle colour, broke_into); the player through the noren
+  (pushed away, never toward, not slowed, settles); the stock rule (threshold, event values, radius sqrt(E), push,
+  promote_area / promote_all, apply_impact on the shelf body, decrepit threshold, would_fall); the container wake rule
+  over gondola / crate / fridge lanes / vending lanes / counter basket / bucket / trolley deck; the fridge shut (glass
+  protects) and open (a thrown can promotes and they fall), fridge forward slide; jagged crumple (seeded, spread,
+  flat shaded); a held bottle swung into a wall stays whole, thrown it breaks; a crate bottle lifts out first; cans at
+  6.5 m/s stop at an open sliding leaf (both sides) and the threshold; Zoo / Gym / Museum floors (nothing off them),
+  probes, sky, textured ground; Museum normals room (pairs, ON copies with maps, circling lights, N) and deterioration
+  room (every prop in the view from the lever, the readout).
 - `tests/physics_qa_test.gd` (physics QA run A, part A): the PsxEvents autoload; store-room leaves (latched, motor to 100 deg, the stop holds when pushed, set_open == use, close + latch events, the player stopped by a latched door, a door swinging into the player stalls and moves him < 2 cm, a 120 kg box stalls it), a sliding leaf on its SliderJoint3D, the fridge spring and latch, the breaker lid; crumple (zones live 3 -> 2 -> 3, apply_crumple events, a crate on 3 boxes pancakes the top one without bounce or sinking, hull height, a thrown box vs apply_impact, hits add up, the keg max stage, a can stood on flattens); the bail carry (joints, grip, pivot, swing < 60 deg, water kept, the player still, drop); events + APIs of impacts, containers, power, deterioration, pick-up / drop / throw, vehicle grab, crate bottle, umbrella.
 - `tests/player_qa_test.gd` (physics QA job 1): reach, aim assist (in / beyond the radius, frozen props and vehicles never offered), sprint and its no-sprint cases, the full-bucket slowdown, crouch (eye ease, capsule, speed, reach from the lowered eye, blocked under a 1.25 m overhang, stands when out), Q14 for every manifest prop, both vehicles from 3 places, heavy props pushed, the release rules. Pitfalls met: a PsxProp's mass is set by `build()` in `_ready` (check `carryable` after add_child); teleporting the player while he holds a prop drops it (> 0.5 m from the hand); aim the camera level before `_pickup_or_drop` in tests (a ray on the register's drawer toggles it instead of lifting).
 - `tests/bench_physics_stock.gd`: the B0 bench in auto mode (table) + honesty checks (same counts, no bodies in variant 2, promotion at the exact transform, aim + E, a thrown can promotes only what it hits and its neighbours).

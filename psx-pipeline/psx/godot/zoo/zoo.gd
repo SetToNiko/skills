@@ -49,8 +49,8 @@ func _ready() -> void:
 	env = e[0]; sun = e[1]
 	state = PsxSceneState.new()
 	state.name = "SceneState"
+	state.look_only_stock = true        # the stock model (physics QA run B): shelf stock, fridge lanes, crate bottles look-only
 	add_child(state)
-	PsxKit.ground(self, 90.0)
 	var assets := PsxKit.assets()
 	for a in assets:
 		if str(a.get("kit")) == "building":
@@ -121,6 +121,10 @@ func _ready() -> void:
 	_materials_exhibit(Vector3(-9.0, 0, 0.5))
 	if assets.is_empty():
 		PsxKit.label(self, "No assets in the manifest yet. Export an asset, then run psx-godot.sh sync.", Vector3(-1, 2, 0), 48, PsxKit.RED)
+	# the walkable floor fits everything placed (physics QA A6 / Q8): 2 m margin, kerbs, invisible walls; the
+	# reflection probe over it (A4 / Q5: metal reflects the Zoo)
+	var fr := PsxKit.auto_floor(self, PsxKit.content_rect(self).merge(Rect2(-2.0, -1.0, 4.0, 4.0)), 2.0)
+	PsxKit.reflection_probe(self, Vector3(fr.get_center().x, 3.0, fr.get_center().y), Vector3(fr.size.x, 6.0, fr.size.y))
 	back_light = OmniLight3D.new(); back_light.position = Vector3(1, 1.8, 1.5); back_light.omni_range = 5
 	back_light.light_color = Color(1.0, 0.8, 0.55); back_light.shadow_enabled = false; back_light.visible = false
 	add_child(back_light)
@@ -141,7 +145,7 @@ func _exhibit(a: Dictionary, pos: Vector3, variant: String = "", form: String = 
 	var machine := bool(a.get("vending", false))     # machines stand on the floor, full of cans, look only
 	var base_h := 0.0 if machine else COUNTER_H
 	if not machine:
-		PsxKit.box(self, Vector3(0.6, COUNTER_H, 0.6), pos + Vector3(0, COUNTER_H / 2.0, 0), Color(0.42, 0.4, 0.38))
+		PsxKit.box(self, Vector3(0.6, COUNTER_H, 0.6), pos + Vector3(0, COUNTER_H / 2.0, 0), Color(0.42, 0.4, 0.38), true, "tpl_stand_metal_64")
 	var p := PsxKit.prop(a, true, variant, form)      # frozen: the zoo shows, the gym tests
 	p.interactive = false
 	add_child(p)
@@ -277,7 +281,7 @@ func _fixture_exhibit(a: Dictionary, pos: Vector3) -> void:
 		sw.name = "%s_%s" % [a["name"], sw_name]
 		sw.position = pos + Vector3(0.45, 1.2, -0.3)
 		add_child(sw)
-		PsxKit.box(self, Vector3(0.25, 1.4, 0.05), sw.position + Vector3(0.035, -0.5, -0.026), Color(0.42, 0.4, 0.38))
+		PsxKit.box(self, Vector3(0.25, 1.4, 0.05), sw.position + Vector3(0.035, -0.5, -0.026), Color(0.42, 0.4, 0.38), true, "tpl_stand_metal_64")
 		PsxKit.label(self, "%s (wall switch: E switches the fittings)" % sw_name, sw.position + Vector3(0, 0.35, 0.05), 12, PsxKit.SIGN, true, 0.0, 0.6)
 	var fb := f.footprint_box()
 	var o := f.position + fb.position
