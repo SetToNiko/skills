@@ -151,6 +151,24 @@ Adopted after a trial on the test-room `multi` scene: tokens per new asset fell 
   view, events + API), the whole suite run with `psx-godot.sh test <pack>` (parallel; report its PASS / FAIL table),
   and new lines in `<pack>/qa/playtest_checklist.md` with the Gym / Museum station to try them.
 - **Game events and APIs (user rule, 2026-12-16):** every item and system rule is exposed as signals (plus the `PsxEvents` bus) and a public API, documented in `res://psx/EVENTS.md` and tested (psx-pipeline:godot-behaviours). Put it in every engine-dev brief; the setup physics-type question also records which events the prop raises.
+- **Engine track trial (since 2026-12-16; from the QA pass benchmark: engine = 89% of agent time, runs A and B were
+  independent but serial for 128 min). Evaluate with the stage log after the next engine-heavy batch:**
+  1. **Parallel engine-devs in git worktrees.** When a batch has 2+ engine jobs with separate scopes (different
+     behaviours / levels), split them: each engine-dev gets its own worktree of the skill repo
+     (`git -C ~/skills worktree add ../skills-wt-<job> -b qa/<job>`), its own Godot project copy
+     (`psx-godot.sh init` into `~/godot-projects/<pack>-<job>`, `PSX_HOME=<worktree>/psx-pipeline/psx`), and a
+     written scope (files it may change). Shared files (player.gd, psx_kit.gd, psx_events.gd, EVENTS.md, CHANGELOG,
+     skill docs) belong to ONE job; the other asks the lead. The lead merges the branches into main one at a time,
+     then ONE engine-dev re-test run (resume the smaller one) syncs main and runs the full suite. Max 3 at once
+     (memory: the parallel test runner also uses it). Never for jobs that share a behaviour.
+  2. **Automate playtest finds.** Every issue the user finds in a playtest that a test could catch gets a regression
+     test in the same fix run (issues.csv `detectable_by` = auto). The plan step adds a check per physics type
+     (setup 5c): stacking, wake-on-hit, held contact, pickup from containers, doors vs props, frame/threshold collision.
+  3. **Smaller test runs.** During work, engine-dev runs only the touched tests (`psx-godot.sh test <pack> <name> ...`);
+     the full parallel suite once at the end of each job and before the report. Log the number of full-suite runs in
+     the handoff note.
+  4. **No snapshot pauses.** Commit/push at the end of a run (the lead, from the handoff), never pause a running
+     track for it.
 - **Unattended runs** (the user is away and says to take the recommended options): log every review choice as `AUTO: <decision>` in the tracker, at most 2 fix rounds per issue, never commit, delete, change user config or publish; write a morning report with the benchmark comparison.
 
 ## 3b. Token savings (no loss of quality)

@@ -33,3 +33,10 @@ What you built (files), the preset settings and defaults, the test results (each
 
 ## Game events and APIs (user rule)
 Every item rule you build or change emits typed signals (also on the `PsxEvents` bus) and has a public query/drive API with preset thresholds; document it in `res://psx/EVENTS.md` and test it. See psx-pipeline:godot-behaviours, "Game events and APIs". Not done without it.
+
+## Trial: worktrees and smaller test runs (since 2026-12-16)
+- If the brief gives you a worktree and a Godot project copy, work ONLY there (PSX_HOME points at the worktree), stay
+  inside your written scope, and ask the lead before touching a shared file it did not give you. Never merge yourself.
+- During work run only the touched tests (`psx-godot.sh test <pack> <test name> ...`); run the full parallel suite at
+  the end of each job and before your report. Write the number of full-suite runs in handoff.md.
+- Every playtest issue you fix that a test could catch gets a regression test in the same run.

@@ -352,3 +352,8 @@
 ## 2026-12-16 — game events and APIs (user rule)
 - Every item/system rule is a game-facing contract: typed signals (+ `PsxEvents` bus), a public query/drive API with
   preset thresholds, documented in `res://psx/EVENTS.md`, tested. godot-behaviours, engine-dev, lead skill, setup 5c.
+
+## 2026-12-16 — trial: engine track efficiency
+- Parallel engine-devs in git worktrees (own Godot project copy, written scope, one owner per shared file, lead merges,
+  one re-test run); regression tests for every automatable playtest find + per-physics-type plan checks; touched tests
+  during work, full parallel suite per job end; commits at run end instead of snapshot pauses. Lead SKILL.md + engine-dev.
