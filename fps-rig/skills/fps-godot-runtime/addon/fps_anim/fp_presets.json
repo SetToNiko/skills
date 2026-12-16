@@ -1,0 +1,299 @@
+{
+  "_doc": "Shared by Blender (fpslib.load_presets) and Godot (FpRig). Each block: f (Hz), zeta (damping), r (initial response); method 'clamp' (cheap) or 'pzm' (pole-zero matching, accurate for fast motion). Starting points \u2014 tune with the step-response previews.",
+  "default": {
+    "sway_pos": {
+      "f": 3.5,
+      "zeta": 0.55,
+      "r": 0.5
+    },
+    "sway_rot": {
+      "f": 3.0,
+      "zeta": 0.5,
+      "r": 1.0
+    },
+    "sway": {
+      "pos_gain": 0.02,
+      "rot_gain": 0.6,
+      "roll_gain": 0.4
+    },
+    "bob": {
+      "f": 6.0,
+      "zeta": 0.8,
+      "r": 0.0,
+      "ref_speed": 5.0,
+      "steps_per_m": 0.45,
+      "amp_x": 0.008,
+      "amp_y": 0.006
+    },
+    "landing": {
+      "f": 4.0,
+      "zeta": 0.4,
+      "r": 0.0,
+      "dip": 0.03
+    },
+    "recoil_pos": {
+      "f": 9.0,
+      "zeta": 0.35,
+      "r": 2.0,
+      "method": "pzm"
+    },
+    "recoil_rot": {
+      "f": 7.0,
+      "zeta": 0.3,
+      "r": 2.0,
+      "method": "pzm"
+    },
+    "recoil_scale": 1.0,
+    "ads": {
+      "f": 5.0,
+      "zeta": 1.0,
+      "r": 0.0
+    },
+    "ik_blend": {
+      "f": 8.0,
+      "zeta": 1.0,
+      "r": 0.0
+    },
+    "hold_blend": {
+      "f": 3.0,
+      "zeta": 0.8,
+      "r": 0.5
+    },
+    "impacts": {
+      "_doc": "view space: pos metres (z toward camera), rot degrees (x muzzle up). Fed into the recoil spring.",
+      "footstep": {
+        "pos": [
+          0,
+          -0.004,
+          0
+        ],
+        "rot": [
+          -0.6,
+          0,
+          0
+        ]
+      },
+      "land_hard": {
+        "pos": [
+          0,
+          -0.03,
+          0.01
+        ],
+        "rot": [
+          -3,
+          0,
+          0
+        ]
+      },
+      "mag_detach": {
+        "pos": [
+          0,
+          -0.006,
+          0
+        ],
+        "rot": [
+          -1.5,
+          0,
+          0.5
+        ]
+      },
+      "mag_attach": {
+        "pos": [
+          0,
+          0.012,
+          0.004
+        ],
+        "rot": [
+          3,
+          0,
+          -0.8
+        ]
+      },
+      "chamber": {
+        "pos": [
+          0,
+          0,
+          0.01
+        ],
+        "rot": [
+          1.5,
+          0.5,
+          0
+        ]
+      },
+      "melee_hit": {
+        "pos": [
+          0,
+          0,
+          0.03
+        ],
+        "rot": [
+          -4,
+          2,
+          1
+        ]
+      },
+      "open": {
+        "pos": [
+          0,
+          0.003,
+          0
+        ],
+        "rot": [
+          1,
+          0,
+          0
+        ]
+      },
+      "bite": {
+        "pos": [
+          0,
+          -0.002,
+          0.004
+        ],
+        "rot": [
+          -0.8,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "archetypes": {
+    "pistol": {
+      "recoil_pos": {
+        "f": 10.0
+      },
+      "recoil_rot": {
+        "f": 8.0,
+        "zeta": 0.35
+      }
+    },
+    "rifle": {
+      "sway_pos": {
+        "f": 2.8,
+        "zeta": 0.6
+      },
+      "sway_rot": {
+        "f": 2.5
+      },
+      "recoil_rot": {
+        "f": 9.0,
+        "zeta": 0.45,
+        "r": 1.5
+      }
+    },
+    "smg": {
+      "recoil_pos": {
+        "f": 12.0,
+        "zeta": 0.45
+      },
+      "recoil_rot": {
+        "f": 11.0,
+        "zeta": 0.5
+      }
+    },
+    "shotgun": {
+      "recoil_pos": {
+        "f": 6.0,
+        "zeta": 0.3
+      },
+      "recoil_rot": {
+        "f": 5.0,
+        "zeta": 0.25,
+        "r": 2.5
+      },
+      "recoil_scale": 1.6
+    },
+    "bolt_action": {
+      "sway_pos": {
+        "f": 2.4
+      },
+      "recoil_rot": {
+        "f": 5.5,
+        "zeta": 0.3
+      }
+    },
+    "revolver": {
+      "recoil_rot": {
+        "f": 6.5,
+        "zeta": 0.3,
+        "r": 2.5
+      }
+    },
+    "lmg": {
+      "sway_pos": {
+        "f": 2.0,
+        "zeta": 0.7
+      },
+      "sway_rot": {
+        "f": 1.8,
+        "zeta": 0.7
+      },
+      "bob": {
+        "amp_y": 0.009
+      }
+    },
+    "melee": {
+      "sway_pos": {
+        "f": 2.5,
+        "zeta": 0.45,
+        "r": 1.0
+      },
+      "sway": {
+        "pos_gain": 0.03,
+        "rot_gain": 0.9
+      }
+    },
+    "throwable": {
+      "sway_pos": {
+        "f": 3.0,
+        "zeta": 0.5
+      }
+    },
+    "utility": {
+      "sway_pos": {
+        "f": 3.0,
+        "zeta": 0.7
+      }
+    },
+    "consumable": {
+      "sway_pos": {
+        "f": 2.5,
+        "zeta": 0.8,
+        "r": 0.0
+      },
+      "sway_rot": {
+        "f": 2.2,
+        "zeta": 0.8,
+        "r": 0.0
+      },
+      "bob": {
+        "amp_y": 0.004
+      }
+    }
+  },
+  "states": {
+    "_doc": "Gameplay modulation (FpRig.set_modulation): multipliers for f, zeta, r applied to every block.",
+    "exhausted": [
+      0.6,
+      0.7,
+      1.0
+    ],
+    "injured": [
+      0.8,
+      0.6,
+      1.2
+    ],
+    "focused": [
+      1.3,
+      1.2,
+      0.8
+    ],
+    "panicked": [
+      1.4,
+      0.5,
+      1.5
+    ]
+  }
+}

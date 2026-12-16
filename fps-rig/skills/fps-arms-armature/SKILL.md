@@ -61,3 +61,6 @@ Course rules:
   model first (fps-setup) or build both sides manually with the same names.
 - Two-handed melee, throws and sprint poses need shoulder movement: add `clavicle_L/R` up front;
   retrofitting later breaks existing animations.
+
+## Sources & alternatives
+Row 1 in `../../knowledge/process-map.md`; original: `knowledge/sources/stenfors-fps-course.md` (V7).

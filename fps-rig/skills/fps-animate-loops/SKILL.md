@@ -1,16 +1,21 @@
 ---
 name: fps-animate-loops
-description: Animate looping first-person clips (idle_loop, walk_loop, sprint_loop, ads_idle_loop, held-item idles) in Blender via Blender MCP with cyclic F-curves and offset channels for weight. Use after fps-poses.
+description: OPTIONAL in the hybrid pipeline — animate authored looping clips (idle_loop, walk_loop, sprint_loop, ads_idle_loop) in Blender via Blender MCP with cyclic F-curves and offset channels, for holds where the runtime pose + bob/sway isn't characterful enough. Use after fps-poses when the user asks for an authored loop.
 ---
 
-# fps-animate-loops — idle / walk / sprint
+# fps-animate-loops — idle / walk / sprint (optional)
+
+**Hybrid default:** holds are poses and motion comes from the runtime (FpRig bob driven by distance
+travelled — Rosen's surveyor wheel — plus sway and impacts). Make an authored loop only when the user
+wants that hold to have character the runtime can't give (process-map row 8). An authored loop plays
+as a stage clip with `loop` on; keep it starting and ending on its hold pose (`F.apply_pose`).
 
 Course V18 (idle) and V19 (walk), generalised. Loops are animated mostly on **`weapon_socket`**
 (the course animated `gun_root`; the socket is its replacement) — the hands follow automatically.
 Requires fpslib. Timing defaults: `../fps-animate-actions/references/timing.md`.
 
 ## Recipe (all loops)
-1. New pair from the idle pose: `F.set_pair(arms, it, item, "idle_loop", create=True, from_clip="idle_pose")`.
+1. New pair from the idle pose: `F.set_pair(arms, it, item, "idle_loop", create=True, from_clip="pose_idle")`.
    Loop clip names end with `_loop`. Range 1..N+1 where N = loop length (first key = last key).
 2. Key the base pose on frame 1 and N+1 (`F.copy_keys(arms, 1, N+1)`), add the in-between keys, move
    them (`F.set_key` / `F.pose_and_key`), then make every channel cyclic: `F.make_cyclic(arms)` (and item
@@ -36,12 +41,12 @@ Requires fpslib. Timing defaults: `../fps-animate-actions/references/timing.md`.
 - Polish options: finger shifts, slight arm motion.
 
 ## sprint_loop — 16–20 frames
-Base: `sprint_pose`. Bigger, faster version of walk: lateral sway + strong Z bob on steps, socket Z
+Base: `pose_sprint`. Bigger, faster version of walk: lateral sway + strong Z bob on steps, socket Z
 rotation (roll) swings with steps; for melee/items arms pump. Camera bone: small Z bob (≤ 1 cm) only
 if the user wants it — many games add sprint bob in code.
 
 ## ads_idle_loop — 60–90 frames
-From `ads_pose`. Tiny breathing only (≤ 2 mm, ≤ 0.3°) — the sight must stay near the centre. Re-run
+From `pose_ads`. Tiny breathing only (≤ 2 mm, ≤ 0.3°) — the sight must stay near the centre. Re-run
 `F.align_sight` on frame 1/N+1 if the base drifted.
 
 ## Held-item idles (consumables, utility, throwables)
@@ -51,3 +56,7 @@ Same as idle_loop; for a lit molotov or flashlight add slight independent hand d
 - First and last keys identical, cyclic modifiers on all animated channels.
 - No flat dead segments for the whole loop (course: perfectly flat = stiff).
 - `F.validate(item, f"{item}_rig")`. Fake user on. Save.
+
+## Sources & alternatives
+Row 8 in `../../knowledge/process-map.md`; originals in `knowledge/sources/stenfors-fps-course.md`
+(V18–V19) and `knowledge/sources/rosen-indie-procedural.md` (distance-driven gait).

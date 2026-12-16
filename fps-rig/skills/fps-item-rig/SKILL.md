@@ -11,7 +11,8 @@ Generalises course V5–V6 (pistol: root / slide / mag) to every archetype in
 ## 0. Plan the parts (show the user before building)
 From the archetype row + the reference images, list for each moving part:
 `name | motion (slide/hinge/spin/detach/hide) | pivot location | axis | travel/angle range`,
-plus the helper markers (`grip_R`, `grip_L`, `sight_point`, `<part>_grip`). Ask the user to confirm
+plus the IK target bones (`ik_grip_R`, `ik_grip_L`, `ik_sight`, `ik_<part>_grip`) — exported, so
+the Godot runtime IK can aim the hands at them. Ask the user to confirm
 anything ambiguous (e.g. "does the bolt rotate before sliding?").
 If parts are one mesh, check `F.parts_report(mesh)` — separate islands make rigid skinning trivial.
 If a moving part is fused to the body (not a loose island), ask the user (or the PSX agent) to split it;
@@ -30,10 +31,13 @@ rig = F.new_armature("pistol_rig"); F.set_mode(rig, "EDIT")
 F.add_bone(rig, "item_root", head=(0,0,0), tail=(0,-0.08,0), deform=True, align_z=(0,0,1))
 F.add_bone(rig, "slide", head=(0,-0.02,0.03), tail=(0,-0.10,0.03), parent="item_root", align_z=(0,0,1))
 F.add_bone(rig, "mag", head=(0,0.01,-0.02), tail=(0,0.02,-0.09), parent="item_root", align_z=(0,1,0))
-# helper markers (Deform OFF) — exported? no; used by hands/ADS in Blender only
-F.add_bone(rig, "grip_R", head=(0,0.02,-0.03), tail=(0,-0.02,-0.03), parent="item_root", deform=False)
-F.add_bone(rig, "grip_L", ..., parent="mag", deform=False)          # support hand rides the mag (course)
-F.add_bone(rig, "sight_point", head=(0,0.06,0.045), tail=(0,-0.02,0.045), parent="item_root", deform=False)
+# IK target bones: Deform ON (exported to Godot), never weighted. Rough placement now;
+# fps-item-link snaps ik_grip_* to the posed hands so orientation matches exactly.
+F.add_bone(rig, "ik_grip_R", head=(0,0.02,-0.03), tail=(0,-0.02,-0.03), parent="item_root")
+F.add_bone(rig, "ik_grip_L", ..., parent="item_root")                # support grip (handguard/under the gun)
+F.add_bone(rig, "ik_mag_grip", ..., parent="mag")                     # where L grabs the mag (reloads)
+F.add_bone(rig, "ik_sight", head=(0,0.06,0.045), tail=(0,-0.02,0.045), parent="item_root", align_z=(0,0,1))
+#   ik_sight: head at the rear sight / optic centre, pointing forward, Z up (runtime ADS uses its axes)
 F.set_mode(rig, "POSE"); F.set_rotation_mode(rig, "XYZ"); print(F.bone_report(rig))
 ```
 Rules from the course that generalise:
@@ -62,7 +66,7 @@ according to where the bone points, then verify. Detach parts get no limits.
 mesh = F.obj("pistol_mesh")
 print(F.parts_report(mesh))                        # islands with centres
 r = F.rigid_skin(mesh, rig, mode="parts",
-                 exclude=("grip_R","grip_L","sight_point"), part_overrides={3: "item_root"})
+                 part_overrides={3: "item_root"})       # ik_* bones are skipped automatically
 print(r, F.skin_report(mesh))                      # every vertex in exactly one deform group
 ```
 Everything that doesn't move goes to `item_root`. Re-check `skin_report`: `n_unweighted` must be 0,
@@ -73,8 +77,8 @@ Everything that doesn't move goes to `item_root`. Re-check `skin_report`: `n_unw
   hinge/spin parts (only the useful channel stays free).
 - Custom shapes: `item_root` → `F.make_shape("rings","shape_item_root")` scale ~10×bone,
   parts → cube shapes fitted to the part (edit the shape mesh to hug it; wireframe on),
-  markers → `diamond`, small. One shape object per distinct fit: `shape_<item>_<part>`.
-- `F.bone_collection(rig, "PARTS", parts, palette=F.YELLOW)`, `F.bone_collection(rig, "MARKERS", markers, visible=False)`, then `F.clear_default_collection(rig)`.
+  ik_* bones → `diamond`, small. One shape object per distinct fit: `shape_<item>_<part>`.
+- `F.bone_collection(rig, "PARTS", parts, palette=F.YELLOW)`, `F.bone_collection(rig, "IK", ik_bones, visible=False)`, then `F.clear_default_collection(rig)`.
 - `F.finish_display(rig)`; `F.hide_shapes()`.
 
 ## 6. Verify & report
@@ -85,5 +89,8 @@ Report: bones table (`F.bone_report`), limits, skin report. Next: `fps-item-link
 ## Mag/part variants (user decision)
 One animation drives every variant of a detachable part: the engine swaps the mesh attached to the
 part. So: **variant meshes share the part's origin at the seat point** (top of the mag where it
-locks in), and export each variant mesh separately. Long/odd variants (drum, extended) can carry a
-`<part>_grip` offset the engine uses for hand IK correction; very different handling = own clip.
+locks in), and export each variant mesh separately. Long/odd variants (drum, extended) carry their own
+`ik_<part>_grip` placement; the Godot runtime IK re-aims the hand at it (fps-godot-runtime); very different handling = own clip.
+
+## Sources & alternatives
+Row 4 in `../../knowledge/process-map.md`; original: `knowledge/sources/stenfors-fps-course.md` (V5–V6).

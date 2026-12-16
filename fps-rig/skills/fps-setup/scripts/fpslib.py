@@ -357,7 +357,7 @@ def rigid_skin(me_obj, arm, mode="parts", exclude=("root", "camera", "weapon_soc
     mode='parts'    -> each loose island goes to the nearest bone (segmented blocky arms / items)
     mode='vertices' -> each vertex to nearest bone (continuous low-poly mesh)
     part_overrides  -> {part_index: bone_name} to fix wrong guesses (see parts_report)."""
-    segs = deform_segments(arm, exclude, only)
+    segs = {k: v for k, v in deform_segments(arm, exclude, only).items() if not k.startswith(IK_PREFIX)}
     bind_mesh(me_obj, arm)
     for vg in list(me_obj.vertex_groups):
         if vg.name not in segs:
@@ -619,9 +619,9 @@ def switch_parent(arm, bone, to_name, frame, key=True):
     return (arm.matrix_world @ pb.matrix).translation - world.translation  # should be ~0
 
 # ---------------------------------------------------------------- ADS
-def align_sight(arms, item, sight_bone="sight_point", distance=0.12, frame=None, key=True,
+def align_sight(arms, item, sight_bone="ik_sight", distance=0.12, frame=None, key=True,
                 socket="weapon_socket", cam=CAMERA_OBJ):
-    """Pose weapon_socket so the item's sight_point (bone HEAD) sits on the camera's centre line,
+    """Pose weapon_socket so the item's ik_sight (bone HEAD) sits on the camera's centre line,
     `distance` metres ahead, with the item's axes matched to the view
     (item forward -Y -> view forward, item up +Z -> view up, item right -X -> view right)."""
     if frame is not None:
@@ -860,6 +860,8 @@ def validate(item_name=None, item_rig_name=None, item_mesh_name=None):
         elif not b.use_deform:
             issues.append(f"{n} must be Deform (it is exported)")
     for b in arms.data.bones:
+        if b.name.startswith(IK_PREFIX) and not b.use_deform:
+            issues.append(f"{b.name}: ik_* bones must be Deform so the .glb carries them")
         if ("_CTRL" in b.name or b.name.startswith("pole_target")) and b.use_deform:
             issues.append(f"{b.name} is a controller but Deform is ON")
     for me in [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() is not None]:
@@ -903,4 +905,281 @@ def validate(item_name=None, item_rig_name=None, item_mesh_name=None):
             issues.append(f"{item_rig_name} is not bone-parented to arms_rig/weapon_socket")
         if ir and "item_root" not in ir.data.bones:
             issues.append(f"{item_rig_name} has no item_root bone")
+        if ir:
+            for n in ("ik_grip_R", "ik_grip_L"):
+                b = ir.data.bones.get(n)
+                if b is None:
+                    notes.append(f"{item_rig_name}: no {n} (Godot runtime IK can't aim that hand)")
+                elif not b.use_deform:
+                    issues.append(f"{item_rig_name}/{n} must be Deform (exported)")
+    for n in ("ik_pole_L", "ik_pole_R"):
+        if n not in arms.data.bones:
+            notes.append(f"arms_rig: no {n} (run F.add_pole_bones for the Godot runtime IK)")
     return {"issues": issues, "notes": notes, "ok": not issues}
+
+# ================================================================ second-order dynamics (t3ssel8r)
+# y + k1*y' + k2*y'' = x + k3*x'     f = natural frequency (Hz), zeta = damping, r = initial response
+# Same maths as the Godot runtime (SecondOrderDynamics.gd) so Blender previews match the game.
+
+class SOD:
+    """Second-order dynamics on a scalar or a tuple. Semi-implicit Euler, k2 clamped for stability
+    (method='clamp'), or pole-zero matching per step (method='pzm', more accurate for fast motion)."""
+
+    def __init__(self, f, zeta, r, x0, method="clamp"):
+        self.f, self.z, self.r = float(f), float(zeta), float(r)
+        self.k1 = self.z / (math.pi * self.f)
+        self.k2 = 1.0 / ((2 * math.pi * self.f) ** 2)
+        self.k3 = self.r * self.z / (2 * math.pi * self.f)
+        self.w = 2 * math.pi * self.f
+        self.d = self.w * math.sqrt(abs(self.z * self.z - 1))
+        self.method = method
+        self.scalar = not isinstance(x0, (tuple, list, Vector))
+        v = [x0] if self.scalar else list(x0)
+        self.xp, self.y, self.yd = v[:], v[:], [0.0] * len(v)
+
+    def t_crit(self):
+        return math.sqrt(4 * self.k2 + self.k1 * self.k1) - self.k1
+
+    def _ks(self, T):
+        if self.method == "pzm" and self.w * T >= self.z:
+            t1 = math.exp(-self.z * self.w * T)
+            a = 2 * t1 * (math.cos(T * self.d) if self.z <= 1 else math.cosh(T * self.d))
+            b = t1 * t1
+            t2 = T / (1 + b - a)
+            return (1 - b) * t2, T * t2
+        return self.k1, max(self.k2, T * T / 2 + T * self.k1 / 2, T * self.k1)
+
+    def update(self, T, x, xd=None):
+        xv = [x] if self.scalar else list(x)
+        if xd is None:
+            xdv = [(a - b) / T for a, b in zip(xv, self.xp)]
+        else:
+            xdv = [xd] if self.scalar else list(xd)
+        self.xp = xv[:]
+        k1, k2 = self._ks(T)
+        for i in range(len(xv)):
+            self.y[i] += T * self.yd[i]
+            self.yd[i] += T * (xv[i] + self.k3 * xdv[i] - self.y[i] - k1 * self.yd[i]) / k2
+        return self.y[0] if self.scalar else tuple(self.y)
+
+
+def step_response(f, zeta, r, seconds=1.0, rate=60, method="pzm"):
+    """Samples of the output for an input jumping 0 -> 1 at t=0 (the video's standard plot)."""
+    s = SOD(f, zeta, r, 0.0, method)
+    T = 1.0 / rate
+    out = [0.0]
+    for _ in range(int(seconds * rate)):
+        out.append(s.update(T, 1.0))
+    return out
+
+
+def plot_step_response(f, zeta, r, name=None, seconds=1.0, origin=(0, 0, 3), scale=(2.0, 1.0), rate=60):
+    """Draw the step response as a polyline object (collection 'previews') so the user SEES the
+    parameter set in the viewport. Also draws the input step for reference. Returns stats."""
+    ys = step_response(f, zeta, r, seconds, rate)
+    name = name or f"step_f{f}_z{zeta}_r{r}"
+    pts = [Vector((origin[0] + scale[0] * i / (len(ys) - 1), origin[1], origin[2] + scale[1] * y))
+           for i, y in enumerate(ys)]
+    step = [Vector((origin[0], origin[1], origin[2])), Vector((origin[0], origin[1], origin[2] + scale[1])),
+            Vector((origin[0] + scale[0], origin[1], origin[2] + scale[1]))]
+    for nm, p in ((name, pts), (name + "_input", step)):
+        old = bpy.data.objects.get(nm)
+        if old:
+            bpy.data.objects.remove(old)
+        cu = bpy.data.curves.new(nm, "CURVE")
+        cu.dimensions = "3D"
+        cu.bevel_depth = 0.01 if nm == name else 0.004
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(p) - 1)
+        for i, v in enumerate(p):
+            sp.points[i].co = (v.x, v.y, v.z, 1)
+        o = bpy.data.objects.new(nm, cu)
+        collection("previews").objects.link(o)
+    peak = max(ys)
+    settle = next((i for i in range(len(ys)) if all(abs(y - 1) < 0.02 for y in ys[i:])), None)
+    return {"overshoot_pct": round((peak - 1) * 100, 1), "min": round(min(ys), 3),
+            "settle_s": None if settle is None else round(settle / rate, 3)}
+
+
+def _sample_channels(o, bone, prop, frames):
+    n = 4 if prop == "rotation_quaternion" else 3
+    fcs = [find_fc(o, bone, prop, i) for i in range(n)]
+    pb = o.pose.bones[bone]
+    rest = list(getattr(pb, prop))
+    return [[fc.evaluate(f) if fc else rest[i] for i, fc in enumerate(fcs)] for f in frames], n
+
+
+def sod_pass(o, bone, prop, f, zeta, r, start=None, end=None, fps=AUTHOR_FPS, mode="replace",
+             amount=1.0, cyclic=False, method="pzm"):
+    """Procedural in-betweening: run the channel's current curve through second-order dynamics and
+    write the result back as one key per frame (Bezier/auto-clamped).
+    Block rough poses (even stepped), then let f/zeta/r add inertia, overshoot or anticipation.
+      mode='replace' -> output replaces the curve;  mode='add' -> (output - input)*amount added on top
+      cyclic=True    -> runs 3 loops and keeps the last one so idle/walk loops stay seamless."""
+    kr = key_range(o)
+    s = int(start if start is not None else kr[0])
+    e = int(end if end is not None else kr[1])
+    frames = list(range(s, e + 1))
+    loops = 3 if cyclic else 1
+    seq = frames * loops
+    samples, n = _sample_channels(o, bone, prop, seq)
+    sod = SOD(f, zeta, r, tuple(samples[0]), method)
+    T = 1.0 / fps
+    outs = [sod.update(T, tuple(x)) for x in samples]
+    outs = outs[-len(frames):]
+    ins = samples[-len(frames):]
+    for i in range(n):
+        fc = find_fc(o, bone, prop, i)
+        if fc is None:
+            o.pose.bones[bone].keyframe_insert(prop, index=i, frame=s, group=bone)
+            fc = find_fc(o, bone, prop, i)
+        for k in list(fc.keyframe_points):
+            if s - 1e-4 <= k.co.x <= e + 1e-4:
+                fc.keyframe_points.remove(k)
+        for fr, xin, yout in zip(frames, ins, outs):
+            v = yout[i] if mode == "replace" else xin[i] + (yout[i] - xin[i]) * amount
+            kp = fc.keyframe_points.insert(fr, v, options={"FAST"})
+            kp.interpolation = "BEZIER"
+            kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+        fc.update()
+    return {"frames": (s, e), "t_crit_s": round(sod.t_crit(), 4), "dt": round(T, 4)}
+
+
+def lag_follow(o, src_bone, src_prop, src_index, dst_bone, dst_prop, dst_index, gain, f, zeta, r,
+               start=None, end=None, fps=AUTHOR_FPS):
+    """Secondary motion from primary motion: dst += gain * SOD(src velocity-ish) — e.g. socket X
+    rotation lagging socket Z location (course: 'offset the rotation curve so it follows the bob'),
+    camera pitch following recoil. Writes keys on dst (adds to existing curve)."""
+    kr = key_range(o)
+    s = int(start if start is not None else kr[0]); e = int(end if end is not None else kr[1])
+    frames = list(range(s, e + 1))
+    sfc = find_fc(o, src_bone, src_prop, src_index)
+    base = sfc.evaluate(s)
+    sod = SOD(f, zeta, r, 0.0, "pzm")
+    T = 1.0 / fps
+    vals = [sod.update(T, sfc.evaluate(fr) - base) for fr in frames]
+    pb = o.pose.bones[dst_bone]
+    dfc = find_fc(o, dst_bone, dst_prop, dst_index)
+    rest = getattr(pb, dst_prop)[dst_index]
+    cur = [dfc.evaluate(fr) if dfc else rest for fr in frames]
+    for fr, c, v in zip(frames, cur, vals):
+        set_key(o, dst_bone, dst_prop, dst_index, fr, c + gain * v)
+    return {"frames": (s, e), "peak": round(max(abs(v) for v in vals) * abs(gain), 5)}
+
+
+def recoil_pass(o, bone, frame, kick_loc=(0, 0.04, 0.01), kick_rot_deg=(6, 0, 0),
+                loc_preset=(9.0, 0.35, 2.0), rot_preset=(7.0, 0.3, 2.0), seconds=0.6, fps=AUTHOR_FPS):
+    """Procedural recoil on top of the current clip: an impulse (input jumps by the kick for one
+    frame, then returns) through second-order dynamics -> kick + damped settle. Presets (f, zeta, r)."""
+    frames = list(range(int(frame) - 1, int(frame + seconds * fps) + 1))
+    res = {}
+    for prop, kick, (f, z, r) in (("location", kick_loc, loc_preset),
+                                  ("rotation_euler", [math.radians(a) for a in kick_rot_deg], rot_preset)):
+        sod = SOD(f, z, r, (0.0, 0.0, 0.0), "pzm")
+        T = 1.0 / fps
+        offs = []
+        for fr in frames:
+            x = tuple(kick) if fr in (frame, frame + 1) else (0.0, 0.0, 0.0)
+            offs.append(sod.update(T, x))
+        for i in range(3):
+            fc = find_fc(o, bone, prop, i)
+            rest = getattr(o.pose.bones[bone], prop)[i]
+            cur = [fc.evaluate(fr) if fc else rest for fr in frames]
+            for fr, c, off in zip(frames, cur, offs):
+                set_key(o, bone, prop, i, fr, c + off[i])
+        res[prop] = [round(max(abs(v[i]) for v in offs), 4) for i in range(3)]
+    return res
+
+
+def load_presets(path):
+    with open(bpy.path.abspath(path)) as fh:
+        return json.load(fh)
+
+
+# ================================================================ runtime IK targets (Godot)
+IK_PREFIX = "ik_"
+
+def snap_marker_to_bone(marker_rig, marker, target_rig, target_bone, parent=None, length=None):
+    """EDIT-mode bone `marker` on marker_rig gets exactly the evaluated world matrix of
+    target_rig/target_bone (head, direction, roll). Used for ik_grip_* = hand pose when gripping,
+    so Godot's CopyTransformModifier3D gives the hand the right orientation."""
+    upd()
+    tw = target_rig.matrix_world @ target_rig.pose.bones[target_bone].matrix
+    ln = length or target_rig.data.bones[target_bone].length
+    local = marker_rig.matrix_world.inverted() @ tw
+    set_mode(marker_rig, "EDIT")
+    eb = marker_rig.data.edit_bones.get(marker) or marker_rig.data.edit_bones.new(marker)
+    eb.matrix = local          # sets head, tail direction and roll in one go
+    eb.length = ln
+    if parent:
+        eb.parent = marker_rig.data.edit_bones[parent]
+    eb.use_deform = True       # exported; never weighted (rigid_skin skips ik_* bones)
+    bpy.ops.object.mode_set(mode="POSE")
+    return marker
+
+def add_pole_bones(arms):
+    """ik_pole_L/R: exported copies of the Blender pole targets (children of root, follow
+    pole_target_* so their baked motion matches what the animator did)."""
+    set_mode(arms, "EDIT")
+    E = arms.data.edit_bones
+    for s in "LR":
+        src = E[f"pole_target_{s}"]
+        eb = E.get(f"ik_pole_{s}") or E.new(f"ik_pole_{s}")
+        eb.head, eb.tail, eb.roll = src.head.copy(), src.tail.copy(), src.roll
+        eb.parent = E["root"]
+        eb.use_deform = True
+    bpy.ops.object.mode_set(mode="POSE")
+    for s in "LR":
+        con(arms, f"ik_pole_{s}", "COPY_TRANSFORMS", "follow_pole", target=arms, subtarget=f"pole_target_{s}")
+    return ["ik_pole_L", "ik_pole_R"]
+
+
+# ================================================================ hybrid: poses + stage clips (Rosen)
+def apply_pose(arms, item_rig, item_name, pose, frame, key=True):
+    """Copy the pose pair FP_<item>_pose_<pose> / <item>_pose_<pose> (frame 1) onto the ACTIVE actions
+    at `frame` — so every stage clip starts/ends exactly on a hold pose (no pop at the joins)."""
+    n = 0
+    for o, act_name in ((arms, f"FP_{item_name}_pose_{pose}"), (item_rig, f"{item_name}_pose_{pose}")):
+        src = bpy.data.actions.get(act_name)
+        if src is None:
+            raise KeyError(act_name)
+        for sfc in fcurves_of_action(src):
+            v = sfc.evaluate(1)
+            if not sfc.data_path.startswith("pose.bones"):
+                continue
+            bone = sfc.data_path.split('"')[1]
+            prop = sfc.data_path.rsplit(".", 1)[1]
+            if key:
+                set_key(o, bone, prop, sfc.array_index, frame, v)
+                n += 1
+    return n
+
+
+def stage_pose_error(item_name, stage_a, stage_b, arms=None, item_rig=None):
+    """Max channel difference between the last frame of stage A and the first frame of stage B
+    (both rigs). ~0 = seamless join; large = pop (fix with apply_pose on both ends)."""
+    worst = (0.0, None)
+    for pre in (f"FP_{item_name}_", f"{item_name}_"):
+        A, B = bpy.data.actions.get(pre + stage_a), bpy.data.actions.get(pre + stage_b)
+        if not (A and B):
+            continue
+        ea, sb = A.frame_range[1], B.frame_range[0]
+        fb = {(fc.data_path, fc.array_index): fc for fc in fcurves_of_action(B)}
+        for fc in fcurves_of_action(A):
+            other = fb.get((fc.data_path, fc.array_index))
+            if other is None or "influence" in fc.data_path:
+                continue
+            d = abs(fc.evaluate(ea) - other.evaluate(sb))
+            if d > worst[0]:
+                worst = (d, f"{pre}{stage_a}->{stage_b} {fc.data_path}[{fc.array_index}]")
+    return {"max_diff": round(worst[0], 5), "where": worst[1]}
+
+
+def runlog(project_dir, **entry):
+    """Append one evidence line to <project>/fps_runlog.jsonl (knowledge/runlog-schema.md)."""
+    import datetime
+    entry.setdefault("ts", datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
+    path = os.path.join(bpy.path.abspath(project_dir), "fps_runlog.jsonl")
+    with open(path, "a") as fh:
+        fh.write(json.dumps(entry) + "\n")
+    return path

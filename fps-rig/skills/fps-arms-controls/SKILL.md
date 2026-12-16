@@ -82,3 +82,6 @@ Select overlapping bones from the outliner/by name, not by clicking. Then `F.hid
 ## 6. Test
 Move each hand_CTRL (arm bends at the elbow, pole swings the elbow), rotate finger CTRLs on X
 (curls), then `F.reset_pose(arms)`. Save + backup. Next: `fps-arms-skin`.
+
+## Sources & alternatives
+Row 2 in `../../knowledge/process-map.md`; original: `knowledge/sources/stenfors-fps-course.md` (V8–V11). For DRIVEN items the runtime IK (`knowledge/sources/lucky-godot46-ik.md`) does the hand work.

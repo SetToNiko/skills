@@ -1,6 +1,6 @@
 ---
 name: fps-animate-actions
-description: Animate one-shot first-person clips (fire, reload, draw, holster, inspect, melee attacks, grenade pin/throw, item use, eat/drink/open) for an arms + item bundle in Blender via Blender MCP — block key poses, animate item parts, switch hand targets, polish curves with offsets/overshoot, camera shake, and gameplay event markers. Use after fps-poses.
+description: Animate one-shot first-person STAGE clips (fire, reload stages, draw, holster, inspect, melee, pin/throw, use, open/eat/drink) for an arms + item bundle in Blender via Blender MCP — short interruptible stages that start/end on hold poses, item part motion, hand-target switches, curve polish, camera shake, gameplay/IK events, random variants. Use after fps-poses.
 ---
 
 # fps-animate-actions — one-shot clips
@@ -11,7 +11,7 @@ Requires fpslib. Frame counts/beats: `references/timing.md`. Parts/hands/events 
 
 ## Principles (course V15, apply to every clip)
 - **Action = animation.** Each clip is a pair: `FP_<item>_<clip>` + `<item>_<clip>`, duplicated from
-  `idle_pose`, fake user on. Both rigs need their own action even if one barely moves.
+  `pose_idle` (or the stage's start pose), fake user on. Both rigs need their own action even if one barely moves.
 - **Pose-to-pose for complex clips** (reload, throw): block the key poses first, check timing, then
   in-betweens and polish. Straight-ahead is fine for short clips (fire). Spline (Bezier) throughout;
   never Linear; Constant only while blocking.
@@ -28,10 +28,25 @@ Requires fpslib. Frame counts/beats: `references/timing.md`. Parts/hands/events 
 - **Never block the screen centre** (crosshair).
 - Take breaks between iterations; ask the user for fresh-eyes review on renders.
 
+## Stages, not monoliths (hybrid, Rosen's Receiver)
+Hand-on-item choreography stays keyframed, but each action is split into **stages** of one intent
+each (`reload_mag_out`, `reload_mag_in`, `reload_chamber`; `pull_pin`, `throw`; `open`, `drink`,
+`finish`). Each stage:
+- starts and ends ON a hold or hub pose: `F.apply_pose(arms, it, item, "reload_hub", 1)` and at the
+  last frame (or `"idle"` for the final stage). Check joins: `F.stage_pose_error(item, "reload_mag_out",
+  "reload_mag_in")` → `max_diff` ≈ 0.
+- is interruptible: the runtime can cut to a hold at any frame and springs carry the hand-off.
+- may have variants `_a/_b` (stuck round, fumble, spin) that FpRig picks at random.
+- Tactical vs empty reload = different stage lists, not different clips
+  (`[mag_out, mag_in]` vs `[mag_out, mag_in, chamber]`).
+Simple stages (2–3 key poses, no hand-off) can be left to the runtime spring instead (process-map
+row 10) — ask the user.
+Record the stage lists per action in `fps_brief.md` (the game code calls `FpRig.play_sequence`).
+
 ## Workflow
 ```python
 import fpslib as F, bpy; arms, it = F.obj("arms_rig"), F.obj("pistol_rig")
-F.set_pair(arms, it, "pistol", "reload", create=True, from_clip="idle_pose")
+F.set_pair(arms, it, "pistol", "reload_mag_out", create=True, from_clip="pose_idle")
 bpy.context.scene.frame_end = 100           # working range; set_pair re-fits it later
 ```
 1. **Plan beats** from timing.md + the user's reference video: write a beat table
@@ -44,9 +59,16 @@ bpy.context.scene.frame_end = 100           # working range; set_pair re-fits it
 4. **Hand target switches** at contact frames: `F.switch_parent(arms, "hand_CTRL_L", "follow_mag", f)`,
    and back to `"follow_grip"` after re-seating. Grenades/throws: R hand stays on the socket; the socket
    itself flies to the release point; after `evt:release` switch R to `"free"` if it continues.
-5. **Events**: `F.event(arms, f, "mag_detach")` etc. at the exact gameplay frames (fire on the recoil
+5. **Impact events**: `evt:mag_detach`, `evt:mag_attach`, `evt:chamber`, `evt:open`, `evt:bite`… also kick
+   the runtime impact spring (fp_presets `impacts`), so keep baked camera shake/recoil on those frames
+   modest — they stack.
+   **Runtime IK events** (Godot): when a hand leaves its `ik_grip_*` (reaching off-screen, grabbing
+   a part), add `F.event(arms, f, "ik_L=off")` / `"ik_L=ik_mag_grip"` and `"ik_L=on"` when it returns,
+   or the runtime IK will pull the hand back to the grip.
+   **Gameplay events**: `F.event(arms, f, "mag_detach")` etc. at the exact gameplay frames (fire on the recoil
    frame, release on the last contact frame, hit_start/hit_end around the strike).
-6. **Polish** in the curves: offsets, overshoot/settle, retime sections
+6. **Polish** in the curves (or let fps-procedural's `F.sod_pass` / `F.lag_follow` / `F.recoil_pass`
+   generate inertia, secondary lag and recoil from f/ζ/r): offsets, overshoot/settle, retime sections
    (`F.retime(rig, start, end, 1.2)` — course slowed the mag-out section by 1.2), remove redundant keys.
 7. **Fingers**: trigger finger off the trigger during reloads/inspect (course), grip changes on contact,
    thumb reacting a frame later. Fix finger clipping by keying them out of the way.
@@ -63,7 +85,8 @@ bpy.context.scene.frame_end = 100           # working range; set_pair re-fits it
   pressed f3, hold 2 frames, release by f8. Camera pitch kick ~f4. `evt:fire` on f2 or f3.
 - **fire_last / reload_empty**: same, slide stays back (keep the limit max held); reload_empty ends with
   slide release / charging handle (`evt:chamber`).
-- **reload (C)**: idle → mag-out pose (raised, canted, still off-centre) → mag out along its axis (gun dips,
+- **reload (C)** — split into `reload_mag_out` (idle → hub, mag out, drop below frame) /
+  `reload_mag_in` (hub → mag in, seat) / `reload_chamber` (empty only) — beats unchanged: idle → mag-out pose (raised, canted, still off-centre) → mag out along its axis (gun dips,
   rotation lags 1 frame) → mag dropped below frame, hold → mag-in pose (different from mag-out) → mag
   approaches, held 1–2 frames, snaps in over 1–2 frames (gun bumps up the next frame) → back to idle
   with forward-then-back settle. Left hand: switch to `follow_mag` before mag-out, grab pose; palm-push
@@ -88,3 +111,9 @@ from numbers alone — always get a human pass before export.
 ## Checks
 `F.validate(item, f"{item}_rig")`: pairs complete, start frame 1, fake users, no stray stepped keys.
 Save + backup. Next: export skills.
+
+## Sources & alternatives
+Rows 10–13, 17 in `../../knowledge/process-map.md`. Originals: `knowledge/sources/stenfors-fps-course.md`
+(V20–V21 fire/reload craft), `knowledge/sources/rosen-indie-procedural.md` (stages, springs, variants),
+`knowledge/sources/t3ssel8r-second-order-dynamics.md` (procedural passes). Log every stage with its
+iterations and the user's verdict to `fps_runlog.jsonl` (`F.runlog`).

@@ -1,12 +1,15 @@
 ---
 name: fps-poses
-description: Create the reference pose and the per-item idle (hold) pose for an FPS arms + item bundle in Blender via Blender MCP, keyed on frame 1 as paired actions with fake users. Also ADS and other base holds. Use after fps-item-link and before any animation clip.
+description: Create the reference pose and the per-item HOLD POSE LIBRARY (idle, ads, sprint, crouch, low_ready, item-specific holds) for an FPS arms + item bundle in Blender via Blender MCP, as 1-frame paired actions the Godot runtime blends with springs (hybrid, Rosen). Use after fps-item-link and before any clip.
 ---
 
-# fps-poses — reference + idle (base) poses
+# fps-poses — reference pose + hold pose library
 
-Course V17. Every clip is later duplicated from the item's idle pose, so this pose is the most
-reused thing in the pipeline. Requires fpslib. Judge **only** through the FP camera.
+Course V17 (reference/idle poses) + Rosen (holds are poses, springs do the motion between them).
+In the hybrid pipeline a hold is NOT a loop: it is one pose `pose_<name>`, exported as a 1-frame clip;
+FpPoseModifier3D blends between holds with `hold_blend` springs and FpRig adds bob/sway/impacts.
+Stage clips (fps-animate-actions) start and end on these poses, so the library is the hub of
+everything. Process-map rows 7, 9. Requires fpslib. Judge **only** through the FP camera.
 
 ## 1. Which channels get keyed (course V17)
 | rig | bones | channels |
@@ -32,9 +35,9 @@ for b, props in ITEM_KEYS.items():  F.key_bones(it, [b], 1, props)
 Frame **1** (the course keyed frame 0 and had to shift everything later). Fake user is set by
 `set_action`. This pose is the "restore defaults" source when something gets messed up.
 
-## 3. Idle pose
+## 3. Idle hold (`pose_idle`)
 ```python
-F.set_pair(arms, it, "pistol", "idle_pose", create=True, from_clip="ref_pose")
+F.set_pair(arms, it, "pistol", "pose_idle", create=True, from_clip="ref_pose")
 bpy.context.scene.tool_settings.use_keyframe_insert_auto = True   # course keeps Auto Key on
 ```
 Pose on frame 1 only (stray keys on other frames = mess):
@@ -48,14 +51,23 @@ Pose on frame 1 only (stray keys on other frames = mess):
 Use `F.pose_and_key(arms, 1, {"weapon_socket": {"location": (...), "rotation_euler": (...)}})`
 for numeric posing; read back with `F.curve_dump(arms)`.
 
-## 4. Other base holds (per archetype, same method, each its own pair)
-- `ads_pose` (firearms): duplicate idle_pose, then `F.align_sight(arms, it, distance=…, frame=1)`,
-  re-seat hands, key.
-- `sprint_pose`: item lowered/canted, arms relaxed — base for sprint_loop.
-- Melee: `idle_pose` with the weapon raised/ready; throwables: grenade held near chest.
-- Consumables: `idle_pose` = item held low in R hand.
-Show each to the user before moving on.
+## 4. Other holds (per archetype, same method, each its own 1-frame pair `pose_<name>`)
+Minimum set: `pose_idle`, `pose_sprint`, `pose_low_ready` (+ `pose_ads` for sighted items,
+`pose_crouch` if crouching changes the hold). Item-specific hub poses for stage joins:
+`pose_reload_hub` (item raised for mag work), `pose_inspect`, `pose_mouth` (consumables), `pose_windup`
+(throwables). Keep the library small — Rosen ran all of Overgrowth's locomotion on 13 poses.
+- `pose_ads` (firearms): duplicate pose_idle, then `F.align_sight(arms, it, distance=…, frame=1)`,
+  re-seat hands, key. (Runtime ADS can also do this live; an authored pose wins on character.)
+- `pose_sprint`: item lowered/canted, arms relaxed.
+- Melee: `pose_idle` with the weapon raised/ready; throwables: grenade held near chest.
+- Consumables: `pose_idle` = item held low in R hand.
+Show each to the user before moving on. Variants of a hold for a different item shape (Rosen:
+small ball / big ball) are separate poses blended by the runtime, not IK tricks.
 
 ## 5. Checks
 `F.validate("pistol", "pistol_rig")` — no issues about start frames / fake users. Save + backup.
-Next: `fps-animate-loops`, `fps-animate-actions`.
+Next: `fps-animate-actions` (stage clips); `fps-animate-loops` only if a hold needs authored motion.
+
+## Sources & alternatives
+Rows 7 and 9 in `../../knowledge/process-map.md`. Originals: `knowledge/sources/stenfors-fps-course.md`
+(V17), `knowledge/sources/rosen-indie-procedural.md`. Log each pose's iterations to `fps_runlog.jsonl`.

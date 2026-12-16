@@ -6,7 +6,7 @@ description: First step of the FPS arms/item rigging pipeline in Blender via Ble
 # fps-setup — intake, scene prep, fpslib bootstrap
 
 Source workflow: David Stenfors, *Blender FPS Rigging & Animation* (V1–5, V12, V18, V23) plus the
-pack's own fixes (frame 1 start, Blender 4.x, Godot/Unity targets). Conventions every later skill
+pack's own fixes (frame 1 start, Blender 4.x, Godot 4.6 target). Conventions every later skill
 relies on are in `references/conventions.md` — read it once per session.
 
 ## 1. Intake (ask, don't guess)
@@ -16,12 +16,17 @@ Ask the user in ONE message (skip what they already said):
 2. **Reference images / clips** of how the item is held and used (reload video, eating, throwing…).
    Ask for them explicitly; describe what you'd look for if none are given (grip, hand placement,
    which hand does what, which parts move).
-3. **Target engine(s)**: Godot, Unity or both. Default export rate 60 samples/s (configurable).
+3. **Godot 4.6 runtime layer**: IK mode per item (CORRECT = baked clips + IK correction, DRIVEN =
+   only the item is animated) and which motions are runtime-procedural (sway, bob, recoil, ADS,
+   landing). Default export rate 60 samples/s (configurable).
 4. **Models**: path to the arms model and item model (.blend/.fbx/.glb/.obj). If an item doesn't
    exist yet, hand off to the PSX asset pipeline first (`psx-asset-artist`) and come back.
-5. **Clip list** to produce now (default from the archetype table) and which ones loop.
+5. **Holds and stages**: hold poses to author, actions split into stages + sequences (tactical /
+   empty reload…), which motions stay runtime-procedural; default from the archetype table.
+   Authored loops only on request (hybrid, see `knowledge/process-map.md`).
 
-Record answers in `fps_brief.md` next to the .blend (the orchestrator keeps it updated).
+Record answers in `fps_brief.md` next to the .blend (the orchestrator keeps it updated), and start
+`fps_runlog.jsonl` there (`F.runlog(dir, agent=..., skill="fps-setup", step="intake", ...)`).
 
 ## 2. Bootstrap fpslib (every Blender session)
 `execute_blender_code` runs each call in a fresh namespace, so install the helpers as a real module:
@@ -49,7 +54,7 @@ print(F.scene_defaults())            # 30 fps, frame_start 1, metres, cursor at 
   `arms_mesh`, `<item>_mesh` (plus extra part meshes `<item>_<part>_mesh` if the item is split).
 - **Scale**: arms ~0.6–0.75 m shoulder-to-fingertip, a pistol ~0.2 m, soda can ~0.12 m tall. Fix
   scale *now* (scale object, then `F.apply_transforms(o)`). Never fix scale after animating —
-  the course's 0.01 Unity hack came from skipping this.
+  the course's 0.01 engine-scale hack came from skipping this.
 - Orientation: arms point forward along **-Y**, up **+Z**; item's muzzle/front along **-Y**.
 - `F.apply_transforms(o)` on every mesh; report `F.transform_report()`.
 - Collections: `arms`, `<item>`, later `custom_bone_shapes`, `motion_reference`.
@@ -64,3 +69,6 @@ Next skills: `fps-arms-armature` (if arms aren't rigged yet) and `fps-item-rig`.
   colour palette). Use fpslib, not 2.9 menus.
 - Right-click-select vs left-click is irrelevant to scripting; ignore that part of the course.
 - Keep Auto Keying OFF until `fps-poses`.
+
+## Sources & alternatives
+Rows 1–19 overview in `../../knowledge/process-map.md`; decision history in `../../knowledge/decisions.md`.

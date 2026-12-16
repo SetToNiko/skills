@@ -15,8 +15,7 @@ cam = F.setup_fp_camera(arms, fov_deg=90)   # Lens unit = FOV, 90 (games 90-95; 
 ```
 - Camera object `FP_camera` looks down -Y, rotation (90°, 0°, 180°), follows the deform bone
   `camera` with a Child Of constraint. The **bone** is exported; the camera object is Blender-only.
-  In-engine, the game camera goes under the `camera` bone (Godot BoneAttachment3D / Unity child
-  transform) so it sees exactly what Blender shows.
+  In-engine, the game camera goes under the `camera` bone (Godot BoneAttachment3D) so it sees exactly what Blender shows.
 - Make the camera unselectable (`cam.hide_select = True`) so only the bone is animated; lock its scale.
 - Ask the user's in-game FOV and use the same value here — poses tuned at 90 look different at 70.
 
@@ -44,3 +43,6 @@ Material Preview (Z menu) to see textures.
 ## 5. Check & save
 Render one still through the camera: `F.render_fp_preview("//previews", [1])` and show it to the user.
 Save + backup. Next: `fps-item-link`.
+
+## Sources & alternatives
+Original: `knowledge/sources/stenfors-fps-course.md` (V12, V16).

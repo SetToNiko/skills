@@ -1,45 +1,48 @@
-# FPS Rig & Animation pack (Claude Code + Blender MCP)
+# fps-rig — FPS arms + item rigging, animation and Godot 4.6 runtime (Claude Code plugin)
 
 Turns low-poly first-person arms + items (firearms, melee, throwables, utility items, consumables)
-into rigged, animated bundles for **Godot** and **Unity**. Workflow extracted from David Stenfors'
-*Blender FPS Rigging & Animation* (YouTube playlist, 24 videos used; Unreal part skipped) and extended
-after a limitations pass. Companion to the PSX asset pack (items can come straight from it).
+into rigged, animated bundles for **Godot 4.6**, with a runtime layer for IK and procedural motion.
+Sources (one file each in `knowledge/sources/`):
+- David Stenfors — *Blender FPS Rigging & Animation* (24 videos; Unreal/Unity parts dropped)
+- Lucky — Godot 4.6 inverse kinematics walkthrough
+- t3ssel8r — *Giving Personality to Procedural Animations using Math* (second-order dynamics)
+- David Rosen (Wolfire) — *An Indie Approach to Procedural Animation* (GDC)
+Companion to the PSX asset plugin (items can come straight from it).
 
-## Install (self-contained plugin)
-Put this folder at `~/.claude/skills/fps-rig/` — Claude Code auto-loads a plugin kept in the skills
-directory (as `fps-rig@skills-dir`). Or load it per session with `claude --plugin-dir ~/path/fps-rig`.
-Update it in place (git repo recommended) and bump `version` in `.claude-plugin/plugin.json`.
-Plugin skills/agents are namespaced: `/fps-rig:fps-setup`, agent `fps-rig:fps-rig-director`.
- Requires Blender 4.2+ with the
-Blender MCP add-on connected to Claude Code (tools `execute_blender_code`, `get_scene_info`,
-`get_object_info`, `get_viewport_screenshot`).
-
-Start with the orchestrator as the main agent so it can delegate:
-```
-claude --agent fps-rig-director
-```
+## Install
+Put this folder at `~/.claude/skills/fps-rig/` (auto-loads as `fps-rig@skills-dir`), or
+`claude --plugin-dir ~/path/fps-rig`. Keep it in git; bump `version` in `.claude-plugin/plugin.json`.
+Namespaced: `/fps-rig:fps-setup`, agent `fps-rig:fps-rig-director`.
+Needs Blender 4.2+ with Blender MCP, and Godot 4.6 for the runtime layer.
 
 ## Layout
-- `agents/` — `fps-rig-director` (orchestrator) → `fps-rigger`, `fps-animator`, `fps-exporter`
-- `skills/` (13):
+- `agents/` — `fps-rig-director` (orchestrator) → `fps-rigger`, `fps-animator`, `fps-exporter`;
+  `fps-process-reviewer` (QA: reviews and tweaks the skills from evidence)
+- `skills/` (15):
   setup → arms-armature → arms-controls → arms-skin → scene-setup → item-rig → item-link →
-  poses → animate-loops → animate-actions → validate → export-godot / export-unity
-- `skills/fps-setup/scripts/fpslib.py` — shared Blender helpers (bootstrapped as a module once per session)
-- `skills/fps-setup/references/conventions.md` — names, axes, clip/action pairing (read first)
-- `skills/fps-item-rig/references/archetypes.md` — parts, hand targets, clips, events per item type
-- `skills/fps-animate-actions/references/timing.md` — frame/beat starting points
-- `skills/fps-export-*/engine/` — Godot import script + signal relay; Unity AssetPostprocessor + event receiver
-- `docs/source-notes/` — per-video notes and the decisions made in chat
+  poses (hold library) → animate-actions (stages) (+ procedural, + optional animate-loops) → validate →
+  export-godot → godot-runtime; **process-review**
+- `knowledge/` — `sources/` (one file per video/talk), `process-map.md` (step → technique → source →
+  alternatives → switch triggers), `decisions.md`, `review-log.md`, `runlog-schema.md`
+- `skills/fps-setup/scripts/fpslib.py` — Blender helpers, incl. `SOD` second-order dynamics,
+  step-response plots, `sod_pass` / `lag_follow` / `recoil_pass`, IK target bones
+- `skills/fps-godot-runtime/addon/fps_anim/` — Godot addon: `SecondOrderDynamics`, `FpPoseModifier3D`,
+  `FpSocketModifier3D`, `FpRig` (holds, stage sequencer, impacts, IK, monitors), import script + event
+  relay, `fp_presets.json` (shared with Blender)
+- references: `conventions.md`, `archetypes.md`, `timing.md`
 
-## Key decisions vs. the course
-- `weapon_socket` deform bone carries the item; item rig is bone-parented to it; hands follow the
-  item via switchable Child Of targets (no-pop switch helper). Handles throws, hand-offs, left-hand items.
-- `prop_L/prop_R` bones + `evt:*` markers → events manifest → engine Call Method tracks / AnimationEvents.
-- Blender 4.x Bone Collections; frame 1 start; 30 fps authoring; export stretched + baked at 60 samples/s.
-- One .blend per item bundle; arms from a master file.
-- Godot: one .glb per item, one AnimationPlayer drives arms + item. Unity: `SK_FP_<item>.fbx` +
-  `SK_FP_<item>@<clip>.fbx`, one Animator drives both.
+## Key decisions (full log: knowledge/decisions.md)
+- Hybrid (Rosen): holds are single poses blended by springs; hand-on-item actions are short
+  interruptible stage clips with random variants; one impact spring accents events; IK corrects.
+- `weapon_socket` carries the item; item rig bone-parented to it; hands follow the item.
+- IK mode C per item: CORRECT (baked clips + runtime IK keeps hands on `ik_grip_*`) or DRIVEN
+  (only the item is animated, arms always IK-solved). Clip events `ik_L=off/on/<bone>` steer hands.
+- Procedural sway / bob / landing / recoil / ADS via f-ζ-r second-order dynamics, stable under lag
+  spikes (k2 clamp; pole-zero matching optional). Same maths and presets in Blender and Godot.
+- Performance monitors (`fps_anim/...`) ready for the future performance-tracking skill.
+- Blender 4.x Bone Collections; frame 1 start; 30 fps authoring; baked at 60 samples/s on export.
 
 ## Status
-Written against Blender 4.2–5.x Python API and **not yet run in a live Blender session**. Expect a
-shakedown pass: run the pistol path end to end first and fix what breaks.
+Blender + Godot code written against Blender 4.2–5.x and Godot 4.6 APIs; Python syntax-checked and
+the SOD maths unit-tested, but **not yet run in live Blender/Godot**. Godot IK node settings are
+configured in the inspector (exact 4.6 scripting API not relied on).

@@ -37,3 +37,6 @@ print(r); print(F.skin_report(m))
 ## 3. Clean up
 Deform bones live in the hidden `DEF` collection; controllers visible; In Front off. Save + backup.
 Next: `fps-scene-setup`.
+
+## Sources & alternatives
+Row 3 in `../../knowledge/process-map.md`; original: `knowledge/sources/stenfors-fps-course.md` (V4, V13).

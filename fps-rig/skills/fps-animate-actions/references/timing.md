@@ -14,6 +14,7 @@ Course-derived numbers are marked (C). Everything else is a starting point to tu
 | fire (pump shotgun) | 30–40 | recoil 1–8, pump back 10–16, forward 17–22, settle |
 | fire_cycle (bolt) | 35–45 | lift 6–10, back 11–16, forward 17–22, down 23–26 |
 | dry_fire | 8–10 | trigger press, tiny socket twitch, `evt:dry_click` |
+| **stages (hybrid)** | | reload (C) splits ≈ mag_out 1–20 · mag_in 1–20 · chamber 1–12 (+ return to idle 10–15 inside the last stage); each starts/ends on a pose |
 | reload (pistol) (C) | ~60–75 (C: 71) | to mag-out pose @6, mag out @~10–14 (gun dips), mag drops below frame @~16, hold off-screen ~8–10 f, mag-in pose ~@26, mag held "stuck" 1–2 f, seated @~33 (gun bumps up next frame), back to idle ~55–71 with settle wiggle |
 | reload_empty | reload + 12–20 | + slide release / charging handle at the end |
 | reload (rifle) | 70–95 | + left hand travels handguard → mag → handguard |

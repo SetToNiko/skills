@@ -11,6 +11,10 @@ Motion types → bone setup (all parts are children of `item_root` unless noted)
 
 Hand plan notation: R = right hand (dominant), L = left. "→" = Child Of target switches
 (`F.switch_parent`). Default: `hand_CTRL_R` follows `weapon_socket`; `hand_CTRL_L` follows a grip.
+Markers in the tables (grip_R, grip_L, sight_point, <part>_grip) are built as exported IK bones
+named `ik_grip_R`, `ik_grip_L`, `ik_sight`, `ik_<part>_grip` — the Godot runtime aims hands at them
+(clip events `ik_L=ik_<part>_grip` switch targets). Suggested runtime IK mode per archetype:
+firearms/melee/throwables CORRECT; utility/consumables DRIVEN is often enough.
 
 Clip frame counts are @30 fps starting points — see `../../fps-animate-actions/references/timing.md`.
 
@@ -26,8 +30,10 @@ Clip frame counts are @30 fps starting points — see `../../fps-animate-actions
 | Revolver | cylinder_crane (hinge out), cylinder (spin, child of crane), ejector (slide), hammer, trigger, speedloader (detach, opt) | grip_R, grip_L, sight_point | grip → cylinder → prop_L (speedloader) | reload (swing out, eject, load, close) |
 | LMG (box/belt) | feed_cover (hinge), box (detach), belt (hide segments), charging_handle, bipod (hinge, opt) | grip_R, grip_L, sight_point | handguard → cover → box → handguard | reload (long, 120–180 f) |
 
-Firearm base clips: `idle_loop`, `walk_loop`, `sprint_loop`, `draw`, `holster`, `fire`, `fire_ads`,
-`ads_in`, `ads_idle_loop`, `ads_out`, `dry_fire`, `reload`, `reload_empty`, `inspect`.
+Firearm holds (poses): `pose_idle`, `pose_ads`, `pose_sprint`, `pose_low_ready`, `pose_reload_hub`, `pose_inspect`.
+Firearm stages: `draw`, `holster`, `fire`, `fire_ads`, `dry_fire`, `reload_mag_out`, `reload_mag_in`,
+`reload_chamber` (+ `_a/_b` variants), `inspect`. Sequences: tactical = [reload_mag_out, reload_mag_in],
+empty = [+ reload_chamber]. (v0.1 monolithic names `reload`, `idle_loop`… remain valid for authored loops.)
 Events: `fire`, `shell_eject`, `mag_detach`, `mag_attach` (also `mag_spawn` when the hidden mag
 is swapped for a full one), `slide_release`, `chamber`, `shell_insert`, `dry_click`.
 
@@ -67,6 +73,6 @@ arm follow-through continues after. Clavicles strongly recommended.
 | Chip bag | bag_body, top_flap_L/R (hinge, tear open), contents_hide (hide) | grip_L (bag), grip_R | L holds bag; R reaches in → prop_R (single chip prop) | open (`tear`), eat_loop (`crunch`), finish (`consume`) |
 | Canned food | lid (hinge, pull-ring tab first: ring (hinge) → lid (hinge)), contents_hide | grip_L, ring_grip | L holds; R pulls ring | open (`open`), eat_loop (spoon/fork as prop_R), finish |
 | Chocolate / granola bar | wrapper_flap_01..n (hinge), bite_01..n (hide), wrapper (hide at end) | grip_R, flap_grip | R holds; L peels flaps | unwrap (`unwrap`), bite (×n, each hides next bite bone: `bite`), finish (`consume`) |
-Consumable base clips: `draw`, `idle_loop`, `walk_loop`, `use` (= open + consume, or split as
-above), `holster`. Bites/drinks repeat → make them separate short clips the game can repeat.
+Consumable holds: `pose_idle`, `pose_mouth`. Stages: `draw`, `open`, `drink`/`bite` (repeatable,
+start/end on pose_mouth or pose_idle), `finish`, `holster`. Often IK mode DRIVEN for prototypes.
 Soft packaging (chip bag) stays rigid low-poly: use 2–4 hinge flaps instead of cloth.

@@ -31,12 +31,13 @@ glTF export (`NLA_TRACKS`, deform bones only, forced sampling, no animation opti
 zero, no cameras) → reopen the original. `dropped_options` lists exporter options this Blender
 version didn't know (normally empty; mention them if not).
 
-Exported: arms mesh + `arms_rig` (deform bones incl. `root`, `camera`, `weapon_socket`, `prop_L/R`),
+Exported: arms mesh + `arms_rig` (deform bones incl. `root`, `camera`, `weapon_socket`, `prop_L/R`, `ik_pole_L/R`),
+item `ik_*` bones (grips, sight, part grips) for the runtime IK,
 item rig + meshes (item node is a child of the `weapon_socket` bone → Godot makes a BoneAttachment3D).
 Not exported: controllers, markers, FP_camera, shapes, motion reference.
 
 ## 2. Godot side (tell the user, once per project)
-1. Copy `engine/fps_post_import.gd` and `engine/fps_event_relay.gd` to `res://addons/fps_anim/`.
+1. Install the addon once (fps-godot-runtime §1: `addon/fps_anim/` → `res://addons/fps_anim/`).
 2. Select `pistol_fp.glb` → Import dock → Scene → **Import Script** = `fps_post_import.gd` → Reimport.
    It sets loop modes and adds a Call Method track per clip that calls `on_fps_event(name)` on the root,
    which re-emits the `fps_event(name)` signal.
@@ -46,9 +47,14 @@ Not exported: controllers, markers, FP_camera, shapes, motion reference.
 4. Play clips through the bundle's single AnimationPlayer: `$pistol_fp/AnimationPlayer.play("pistol_reload")`.
 5. Spare props: add meshes under BoneAttachment3Ds on `prop_L` / `prop_R`, show/hide them from events.
 6. Variant parts (mags): swap the mesh under the part's bone (all variants share the seat origin).
+7. Runtime IK + procedural layer: continue with **fps-godot-runtime**. If `fp_presets.json` was tuned
+   in Blender, copy it over `res://addons/fps_anim/fp_presets.json`.
 
 ## 3. Verify
 Ask the user to open the .glb in Godot and play each clip; compare with a Blender preview render of
 the same frames. Typical problems: wrong loop flag (rename clip / fix manifest), hands lagging the
 item (a constraint wasn't baked — re-run, check arms baked before item), tiny scale (scale fixed after
 animating — fix in fps-setup and re-export).
+
+## Sources & alternatives
+Row 18 in `../../knowledge/process-map.md`; original: `knowledge/sources/stenfors-fps-course.md` (V23) adapted to glTF. Hold poses export as 1-frame clips; stage clips export like any other pair.
