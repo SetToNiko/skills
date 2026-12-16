@@ -99,6 +99,9 @@ contract, not only an effect. A future game must be able to react to it and trig
   call gives the same result as the physical action.
 - A new behaviour is not done until its events and API exist, are documented and are tested.
 
+## Material relief in code (user rule, 2026-12-16)
+Surfaces made in code (template floors, kerbs, stands, walls) get relief geometry like the kit assets (psx-pipeline:detailing, Material relief): `PsxBrickWall` builds per-brick geometry from the texture's brick layout (mortar cut in, outer face on the grid, collision a plain box), with relief helpers for floor joints, chamfered kerbs and stands. Events/API per the rule above where they change state.
+
 ## Rules
 1. **Tunable numbers are presets.** A new behaviour gets a `PsxPreset` subclass (`@export_group` per topic, `@export_range` with a `##` doc line, a `_decrepit` twin per setting) and a default `.tres` in `psx/presets/` (only the script reference; defaults live in the script). Nodes take `@export var preset` and fall back to `PsxTuning.live("res://psx/presets/<name>.tres")`. Read values each frame with `preset.f()` so edits and deterioration apply live.
 2. **Reusable components are nodes** that drive their parent (like `PsxFlicker`), so they work on any compatible node and on hand-placed scenes. Code-built assets add the same node themselves.

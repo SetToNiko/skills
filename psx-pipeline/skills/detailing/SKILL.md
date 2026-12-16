@@ -49,3 +49,27 @@ Follow `plan.setup.container` (psx-pipeline:setup section 5b):
 
 ## Verify
 `stats` is within the plan's tri budget (closure tris apart). **Each part is closed:** `psx_job.open_edges(bm)` returns (0, 0) for each object, except the parts in `plan.open_parts`. Each sheet-like part is at least `psx_job.min_thickness` thick. Report the boundary-edge count and the thinnest part. Take a screenshot (solid) of the silhouette from 2 angles, and one from below. Then `psx_job.mark(path, "detailing", "done", "<tris>")`.
+
+## Material relief (user rule, 2026-12-16): environment geometry follows its material
+Environment and modular kit assets (walls, facades, openings, storerooms, services, ground, poles, and the template
+level surfaces) get real geometry that matches what they are made of. The texture and the normal map then REINFORCE
+that shape (mortar lines exactly on the cuts); they never replace it. Props and fixtures are not included unless the
+plan says so.
+- **Relief is cut INTO the surface, never added outward.** The outer face stays on the 0.25 m grid, so snapping,
+  sockets and decals still line up.
+- **Depth per material** (plan.relief, from the pack `materials` library where set):
+  | Material | Relief |
+  |---|---|
+  | brick / block mortar | 8–10 mm joints, per-brick faces (bond pattern from the texture) |
+  | tile grout | 3 mm |
+  | paving gaps | 10 mm, slabs slightly uneven (±2 mm) |
+  | corrugated sheet | 15–20 mm ribs |
+  | plaster / render | 2–4 mm waviness, chipped edges and corners |
+  | concrete cast | form-tie holes, chamfered edges 10–20 mm |
+  | metal sheet / panels | seams, raised ribs, bolt heads as 1–2 small prisms |
+- **Collision stays simple** (flat boxes / the existing psx_collision), so physics and walking do not change.
+- **Tri budget:** kit pieces may use up to 4× their size-class budget for relief (a 0.6 m brick bay about 150 tris).
+- **Order:** modeler cuts the relief → surface artist lays the UVs and repaints the base, height and material layers to
+  the real geometry (the height layer adds only what is smaller than the geometry) → exporter. Template surfaces made
+  in code use the Godot generator `PsxBrickWall` / relief helpers (psx-pipeline:godot-behaviours), fed by the same
+  texture layout.

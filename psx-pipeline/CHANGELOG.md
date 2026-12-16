@@ -358,3 +358,8 @@
 - Parallel engine-devs in git worktrees (own Godot project copy, written scope, one owner per shared file, lead merges,
   one re-test run); regression tests for every automatable playtest find + per-physics-type plan checks; touched tests
   during work, full parallel suite per job end; commits at run end instead of snapshot pauses. Lead SKILL.md + engine-dev.
+
+## 2026-12-16 — material relief (user rule)
+- Environment and kit geometry follows its material (mortar, grout, paving gaps, ribs, chips) cut inward, outer face on
+  the grid, collision unchanged, up to 4× tris; textures and normal maps reinforce the real cuts. detailing (table),
+  texture-base, plan (plan.relief), godot-behaviours (PsxBrickWall and relief helpers for code-made surfaces).

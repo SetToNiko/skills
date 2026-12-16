@@ -59,6 +59,8 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
     - collision: for `setup.export.collision = "primitive"`, choose the shape and its size from the silhouette: `{"shape": "cylinder", "size": [radius, height], "offset": [x, y, z]}` in `setup.export.shape`. Use a cylinder for cans and bottles, a box for boxes and furniture, a capsule for long round things
 11. **Materials and lights:** standard / emission (strength, inner glow) / alpha clip. Any lights that belong to the asset (inside lamps, shadow off, parented).
 
+**Environment and kit assets:** add `plan.relief` (material per surface, depth, pattern; psx-pipeline:detailing, Material relief), with the tri budget up to 4× for the relief and the collision unchanged.
+
 ## plan.json template
 ```json
 {

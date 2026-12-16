@@ -63,3 +63,6 @@ For assets that come in versions (door 1 and door 2), put the painting in a func
 
 ## Hand-off
 The texture now has bases only. Pass the same script state, or re-run it, to psx-pipeline:pixel-details. Keep the paint script in `<asset dir>/job/paint.py`. It's the editable "layered PSD" source.
+
+## Material relief (user rule, 2026-12-16)
+On environment and kit assets the geometry carries the material's shape (psx-pipeline:detailing, Material relief). Paint the colour, height and material layers to match the real cuts exactly (mortar, grout, gaps, ribs on the modelled lines); the height layer only adds detail smaller than the geometry. Never paint a joint where there is no cut, or skip one where there is.
