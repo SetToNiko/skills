@@ -169,6 +169,22 @@ Adopted after a trial on the test-room `multi` scene: tokens per new asset fell 
      the handoff note.
   4. **No snapshot pauses.** Commit/push at the end of a run (the lead, from the handoff), never pause a running
      track for it.
+- **Blender track trial (since 2026-12-16; from the relief benchmark: Blender track = critical path, busy 71%, a
+  19.7 min gap while waiting on review). Evaluate with the stage log after the next 2+ asset pass:**
+  1. **Asynchronous review.** As soon as a surface artist finishes a batch and the texture review stop is shown to the
+     user, start the NEXT batch's modeler in Blender (one agent in Blender at a time; the user's review is not an
+     agent). The approved batch's export queues after that modeler run (or is folded into the next exporter batch).
+     A rejected texture goes back to its surface artist after the current Blender run ends.
+  2. **Resume until ~300k context.** Resume the same specialist for the next asset/batch while its cumulative tokens
+     are under about 300k (resumed runs cost ~half per tool use); go fresh above that. Cap batches at about 3 assets
+     (batch of 3 vs 2 differed by only 2.4% per asset; the gain is from 1 → 2+).
+  3. **Sonnet for repaint passes.** Surface passes that only re-paint or re-bake to existing UVs/geometry (relief
+     repaint, height flattening, re-bakes, swatch fixes) run with `model: "sonnet"`. New textures, hand lettering and
+     anything the user flags as look-critical stay on opus. Track fix rounds and review rejections per model.
+  4. **Logging:** one stage-log row per agent run (a batch is one row with all its assets), never per-asset
+     placeholders; a run cut by a usage limit gets its own row with the time the limit hit; engine-dev reports
+     `suite_runs` in its handoff. The benchmark analyst cannot write files: it returns the report text and the lead
+     writes `bench/report_<date>.md`.
 - **Unattended runs** (the user is away and says to take the recommended options): log every review choice as `AUTO: <decision>` in the tracker, at most 2 fix rounds per issue, never commit, delete, change user config or publish; write a morning report with the benchmark comparison.
 
 ## 3b. Token savings (no loss of quality)

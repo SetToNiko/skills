@@ -55,3 +55,6 @@ For a batch, write one note per asset folder. The lead names these notes in the 
 - the paths of paint.py, the UV guides, and the 8x preview
 - each issue for the modeler (e.g. "need a separate face for the dial")
 - each logo or text area that needs a hand-drawn layer
+
+## Trial: Sonnet for repaint passes (since 2026-12-16)
+The lead may run you on Sonnet for passes that only re-paint or re-bake to existing UVs and geometry (relief repaints, height flattening, re-bakes, swatch fixes). New textures and hand lettering stay on Opus. If a repaint pass turns out to need new painting or layout decisions, say so in your report instead of guessing.

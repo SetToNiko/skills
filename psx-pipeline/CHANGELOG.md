@@ -365,3 +365,8 @@
 - Environment and kit geometry follows its material (mortar, grout, paving gaps, ribs, chips) cut inward, outer face on
   the grid, collision unchanged, up to 4× tris; textures and normal maps reinforce the real cuts. detailing (table),
   texture-base, plan (plan.relief), godot-behaviours (PsxBrickWall and relief helpers for code-made surfaces).
+
+## 2026-12-16 — trial: Blender track efficiency (relief benchmark)
+- Asynchronous texture review (next modeler batch starts while the user reviews), resume specialists up to ~300k
+  context with batches of ~3, Sonnet for repaint/re-bake surface passes, one stage-log row per run (batch), the
+  analyst returns text and the lead writes the report.
