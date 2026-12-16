@@ -19,9 +19,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	var post := MeshInstance3D.new()
-	var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.9, 0.3); post.mesh = pm
+	post.mesh = PsxKit.relief_mesh("tpl_stand_metal_64", Vector3(0.3, 0.9, 0.3), Color(0.8, 0.8, 0.8))   # material relief: a stand
+	if post.mesh == null:
+		var pm := BoxMesh.new(); pm.size = Vector3(0.3, 0.9, 0.3); post.mesh = pm
+		post.material_override = PsxKit.surface_material("tpl_stand_metal_64", Color(0.8, 0.8, 0.8))     # template surface (QA A8)
 	post.position = Vector3(0, 0.45, 0)
-	post.material_override = PsxKit.surface_material("tpl_stand_metal_64", Color(0.8, 0.8, 0.8))     # template surface (QA A8)
 	add_child(post)
 	_cap = MeshInstance3D.new()
 	var cm := CylinderMesh.new(); cm.top_radius = 0.09; cm.bottom_radius = 0.1; cm.height = 0.05; cm.radial_segments = 8

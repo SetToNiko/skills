@@ -716,7 +716,7 @@ func _levels() -> void:
 		if ground != null:
 			for c in ground.get_children():
 				if c is MeshInstance3D:
-					gm = ((c as MeshInstance3D).mesh as PlaneMesh).material
+					gm = (c as MeshInstance3D).mesh.surface_get_material(0)      # a PlaneMesh, or the relief slab floor (ArrayMesh)
 		var kerbs := lv.find_child("FloorKerbs", true, false)
 		var walls := lv.find_child("FloorWalls", true, false)
 		_check(lv.has_meta("psx_floor_rect") and off.is_empty() and kerbs != null and walls != null and probes >= 1
@@ -757,6 +757,16 @@ func _museum(m: Node3D) -> void:
 	await _frames(20)
 	var l2: Vector3 = (pairs[0][0] as OmniLight3D).position if not pairs.is_empty() else Vector3.ZERO
 	_check(l0.distance_to(l1) > 0.01 and l1.distance_to(l2) < 0.001, "the lights circle; N fixes them (moved %.2f m, then %.3f m)" % [l0.distance_to(l1), l1.distance_to(l2)])
+	# material relief (2026-12-16): a flat / relief pair with the same textures under its own circling light
+	var flat := m.find_child("ReliefPair_flat", true, false)
+	var rel := m.find_child("ReliefPair_relief", true, false)
+	var lit := false
+	for e in pairs:
+		if rel != null and (e[1] as Vector3).distance_to((rel as Node3D).position) < 3.0:
+			lit = true
+	_check(flat != null and rel != null and flat.find_children("*", "PsxBrickWall", true, false).is_empty()
+		and rel.find_children("*", "PsxBrickWall", true, false).size() == 1 and lit,
+		"normals room: the material relief pair (flat boxes / relief: block wall, stand, kerb) under a circling light")
 	# deterioration room: every affected prop seen from the lever
 	var pl: PsxPlayer = m.get("player")
 	m.call("_go", 8)

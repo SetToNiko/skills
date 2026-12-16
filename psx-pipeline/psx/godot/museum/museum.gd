@@ -400,6 +400,35 @@ func _normals(o: Vector3) -> void:
 		add_child(l)
 		normal_lights.append([l, ctr])
 		x += pw + 0.5
+	# material relief (2026-12-16): the same textures as flat boxes (left) and as relief (right), one more row back
+	z -= maxf(row_depth, 0.6) + 1.6
+	_relief_pair(o + Vector3(-BIG_ROOM.x / 2.0 + 1.0, 0, z))
+
+
+## Material relief before / after: a block wall, a stand and a kerb as plain boxes (FLAT) and with their relief cut in
+## (RELIEF: PsxBrickWall mortar, chamfers and bolt heads, chamfered kerb), same textures and normal maps, under one
+## circling light. The floor under them is the relief slab floor.
+func _relief_pair(at: Vector3) -> void:
+	var ctr := at + Vector3(2.9, 0, 0)
+	for k in 2:
+		var g := Node3D.new()
+		g.name = "ReliefPair_%s" % ["flat", "relief"][k]
+		add_child(g)
+		g.position = at + Vector3(1.0 + k * 3.4, 0, 0)
+		var mode := "none" if k == 0 else "auto"
+		PsxKit.box(g, Vector3(1.6, 1.0, 0.2), Vector3(0, 0.5, -0.4), Color.GRAY, true, "gym_block_wall", false, mode)
+		PsxKit.box(g, Vector3(0.5, 0.6, 0.5), Vector3(-0.5, 0.3, 0.3), Color.GRAY, true, "tpl_stand_metal_64", false, mode)
+		PsxKit.box(g, Vector3(1.4, 0.12, 0.2), Vector3(0.2, 0.06, 0.9), Color.GRAY, true, "tpl_kerb_concrete_64x16", false, mode)
+	PsxKit.label(self, "MATERIAL RELIEF: left FLAT boxes, right RELIEF (same textures and normal maps).\nMortar cut 8-10 mm in (PsxBrickWall, layout read from the texture), chamfers and bolt heads, chamfered kerb; the floor slabs have 10 mm joints. Collision: the same plain boxes.",
+		at + Vector3(0, 1.6, -0.6), 12, PsxKit.SIGN, false, 0.0, 7.0)
+	var l := OmniLight3D.new()
+	l.omni_range = 4.0
+	l.light_energy = 1.6
+	l.light_color = Color(1.0, 0.93, 0.82)
+	l.shadow_enabled = false
+	l.position = ctr + Vector3(0.9, 1.2, 0)
+	add_child(l)
+	normal_lights.append([l, ctr])
 
 
 # ------------------------------------------------------------------------------------------------ 9 deterioration

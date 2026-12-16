@@ -14,6 +14,8 @@ static var _grid_mat: Material
 const SURFACES := "res://textures/surfaces/surfaces.json"
 static var _surfaces: Dictionary = {}
 static var _surface_mats: Dictionary = {}
+## Relief meshes per kind, surface, size, tint and deterioration (relief_mesh).
+static var _relief_meshes: Dictionary = {}
 ## Walls at the edge of an auto floor: physics layer 1 (the player and props), never seen.
 const FLOOR_KERB_H := 0.12
 const FLOOR_KERB_W := 0.2
@@ -361,19 +363,35 @@ static func label(parent: Node, text: String, pos: Vector3, size: int = 48, colo
 ## res://textures/surfaces/ (surface_material: world triplanar, 1 tile = its tile size, normal map + ORM through the
 ## material library); its tint is `color` only for tint textures (gym_board_tint) or when `tint_surface` is set,
 ## else white. Without a surface: the flat colour, per vertex (as before).
-static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: bool = true, surface: String = "", tint_surface: bool = false) -> Node3D:
+## Material relief (2026-12-16): a surface with a relief kind in surfaces.json gets relief geometry cut into the box
+## (`relief` "auto"; "none" = the plain box; the collision is the plain box either way): "bricks" -> a PsxBrickWall
+## (the returned node), "kerb" -> chamfered long top edges, "stand" -> chamfered edges + bolt heads, "ribs" -> the tread
+## ribs of the ramp plate (PsxKit.relief_mesh). Off with relief.tres `enabled`.
+static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: bool = true, surface: String = "", tint_surface: bool = false, relief: String = "auto") -> Node3D:
 	var mi := MeshInstance3D.new()
-	var m := BoxMesh.new(); m.size = size
-	var mat: Material = null
-	if surface != "" and PsxKit.has_surface(surface):
-		var tinted := tint_surface or bool(PsxKit.surfaces().get(surface, {}).get("tint", false))
-		mat = PsxKit.surface_material(surface, color if tinted else Color.WHITE)
-	else:
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = color
-		sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		mat = sm
-	m.material = mat
+	var m: Mesh = null
+	var has := surface != "" and PsxKit.has_surface(surface)
+	var tint := Color.WHITE
+	if has and (tint_surface or bool(PsxKit.surfaces().get(surface, {}).get("tint", false))):
+		tint = color
+	var kind := (PsxKit.relief_kind(surface) if relief == "auto" else relief) if has and PsxRelief.preset().enabled else ""
+	if kind == "bricks" and solid:
+		var bw := PsxKit.brick_wall(parent, size, pos, surface, absi(hash(pos)) | 1, tint)
+		return bw
+	if kind in ["kerb", "stand", "ribs"]:
+		m = PsxKit.relief_mesh(surface, size, tint, kind)
+	if m == null:
+		var bm := BoxMesh.new(); bm.size = size
+		var mat: Material = null
+		if has:
+			mat = PsxKit.surface_material(surface, tint)
+		else:
+			var sm := StandardMaterial3D.new()
+			sm.albedo_color = color
+			sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+			mat = sm
+		bm.material = mat
+		m = bm
 	mi.mesh = m
 	if not solid:
 		mi.position = pos
@@ -387,6 +405,94 @@ static func box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: 
 	sb.position = pos
 	parent.add_child(sb)
 	return sb
+
+
+## The relief kind of a template surface (surfaces.json "relief": bricks, slabs, kerb, stand, ribs; "" if none).
+static func relief_kind(surface: String) -> String:
+	var r = PsxKit.surfaces().get(surface, {}).get("relief")
+	return String(r.get("kind", "")) if r is Dictionary else ""
+
+
+## A relief mesh for a box of `size` (centred like a BoxMesh) in a template surface: kind "kerb" (chamfered long top
+## edges), "stand" (chamfered edges, bolt heads at the painted bolts), "ribs" (the ramp plate's tread ribs on the top
+## face); "" = the surface's own kind. The material: the surface with the mesh's own UVs (normal map kept). null if
+## the kind does not apply. Collision is the caller's plain box.
+static func relief_mesh(surface: String, size: Vector3, tint: Color = Color.WHITE, kind: String = "") -> ArrayMesh:
+	if kind == "":
+		kind = PsxKit.relief_kind(surface)
+	if not PsxRelief.preset().enabled or not PsxKit.has_surface(surface):
+		return null
+	var key := "%s|%s|%s|%s|%.3f" % [kind, surface, size, tint.to_html(), PsxTuning.deterioration]
+	if _relief_meshes.has(key):
+		return _relief_meshes[key]
+	var m: ArrayMesh = null
+	match kind:
+		"kerb":
+			m = PsxKit.kerb_mesh(size, surface, tint)
+		"stand":
+			m = PsxKit.stand_mesh(size, surface, tint)
+		"ribs":
+			m = PsxKit.ribbed_plate_mesh(size, surface, tint)
+	if m != null:
+		_relief_meshes[key] = m              # equal boxes share one mesh (buttons, plinths)
+	return m
+
+
+static func _tile_of(surface: String) -> Vector2:
+	var t: Array = PsxKit.surfaces().get(surface, {}).get("tile_m", [1.0, 1.0])
+	return Vector2(float(t[0]), float(t[1]))
+
+
+static func _tex_size(surface: String) -> Vector2:
+	var img := PsxRelief.image_of(String(PsxKit.surfaces().get(surface, {}).get("res", {}).get("colour", "")))
+	return Vector2(img.get_width(), img.get_height()) if img != null else Vector2(64, 64)
+
+
+## Relief: a kerb with its two long top edges chamfered (relief.tres kerb_chamfer, 10-20 mm).
+static func kerb_mesh(size: Vector3, surface: String = "tpl_kerb_concrete_64x16", tint: Color = Color.WHITE) -> ArrayMesh:
+	return PsxRelief.kerb(size, PsxKit._tile_of(surface)).commit(PsxKit.surface_material(surface, tint, "hybrid", false))
+
+
+## Relief: a metal stand / plinth / table with every edge chamfered (stand_chamfer) and the bolts painted in the
+## texture (surfaces.json relief.bolts_px) as square heads flush with the face in a recess (bolt_height).
+static func stand_mesh(size: Vector3, surface: String = "tpl_stand_metal_64", tint: Color = Color.WHITE) -> ArrayMesh:
+	var r = PsxKit.surfaces().get(surface, {}).get("relief", {})
+	var bolts: Array = r.get("bolts_px", []) if r is Dictionary else []
+	return PsxRelief.stand(size, PsxKit._tile_of(surface), PsxKit._tex_size(surface), bolts).commit(PsxKit.surface_material(surface, tint, "hybrid", false))
+
+
+## Relief: the Gym ramp plate (gym_ramp_plate): the tread ribs painted in the texture (surfaces.json relief.ribs_px)
+## as rib_height prisms whose tops are the box top, the plate face that far below it.
+static func ribbed_plate_mesh(size: Vector3, surface: String = "gym_ramp_plate", tint: Color = Color.WHITE) -> ArrayMesh:
+	var r = PsxKit.surfaces().get(surface, {}).get("relief", {})
+	var ribs: Array = r.get("ribs_px", []) if r is Dictionary else []
+	var rw := float(r.get("rib_width_px", 1.0)) if r is Dictionary else 1.0
+	return PsxRelief.ribbed_plate(size, PsxKit._tile_of(surface), PsxKit._tex_size(surface), ribs, rw).commit(PsxKit.surface_material(surface, tint, "hybrid", false))
+
+
+## Relief: a floor of 1 m slabs over rect (x, z in the parent's space) with the texture's joints cut in
+## (floor_joint_width / _depth), slabs slightly uneven (slab_variation, seeded), `thickness` deep, top at y = 0,
+## centred on the rect centre (place the node there). UVs = parent-space (x, z) / tile.
+static func slab_floor_mesh(rect: Rect2, surface: String = "tpl_floor_concrete_64", seed_v: int = 1, thickness: float = 0.2) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var tex := String(PsxKit.surfaces().get(surface, {}).get("res", {}).get("colour", ""))
+	return PsxRelief.slab_floor(rect, tex, PsxKit._tile_of(surface), rng, thickness).commit(PsxKit.surface_material(surface, Color.WHITE, "hybrid", false))
+
+
+## Relief: a brick / block wall (PsxBrickWall: per-brick geometry from the texture's layout, mortar cut in, the
+## collision a plain box), centred at pos like box().
+static func brick_wall(parent: Node, size: Vector3, pos: Vector3, surface: String = "gym_block_wall", seed_v: int = 1, tint: Color = Color.WHITE, bond: PsxBrickWall.Bond = PsxBrickWall.Bond.TEXTURE) -> PsxBrickWall:
+	var w := PsxBrickWall.new()
+	w.name = "BrickWall"
+	w.size = size
+	w.surface = surface
+	w.seed = seed_v
+	w.tint = tint
+	w.bond = bond
+	w.position = pos
+	parent.add_child(w)
+	return w
 
 
 ## The template surface textures (surfaces.json: name -> type, types, bump, specular, tint, tile_m, res).
@@ -406,9 +512,10 @@ static func has_surface(surface: String) -> bool:
 ## A template surface material (cached per surface and tint): albedo (tinted), normal map (normal_scale = psx_bump,
 ## live through PsxMaterialLibrary: bump, roughness, metallic and specular of its types, deterioration), the ORM map
 ## (G roughness, B metallic) for mixed types, world triplanar with one tile per tile_m (kerb: 1 x 0.25 m), Nearest
-## mipmaps, per-pixel shading (the normal map). Unknown surface: a flat per-vertex colour.
-static func surface_material(surface: String, tint: Color = Color.WHITE, mode: String = "hybrid") -> Material:
-	var key := "%s|%s|%s" % [surface, tint.to_html(), mode]
+## mipmaps, per-pixel shading (the normal map). Unknown surface: a flat per-vertex colour. `triplanar` false: the
+## mesh's own UVs in texture tiles (the relief meshes: PsxRelief, PsxBrickWall).
+static func surface_material(surface: String, tint: Color = Color.WHITE, mode: String = "hybrid", triplanar: bool = true) -> Material:
+	var key := "%s|%s|%s|%s" % [surface, tint.to_html(), mode, triplanar]
 	if _surface_mats.has(key):
 		return _surface_mats[key]
 	var info: Dictionary = PsxKit.surfaces().get(surface, {})
@@ -443,10 +550,11 @@ static func surface_material(surface: String, tint: Color = Color.WHITE, mode: S
 	var d := src.duplicate() as StandardMaterial3D
 	d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	d.texture_repeat = true
-	d.uv1_triplanar = true
-	d.uv1_world_triplanar = true
 	var tile: Array = info.get("tile_m", [1.0, 1.0])
-	d.uv1_scale = Vector3(1.0 / float(tile[0]), 1.0 / float(tile[1]), 1.0 / float(tile[0]))
+	if triplanar:
+		d.uv1_triplanar = true
+		d.uv1_world_triplanar = true
+		d.uv1_scale = Vector3(1.0 / float(tile[0]), 1.0 / float(tile[1]), 1.0 / float(tile[0]))
 	d.metallic_specular = float(info.get("specular", 0.2))
 	d.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if src.normal_enabled else BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	if mode == "painted":
@@ -466,6 +574,7 @@ static func ground(parent: Node, size: float = 40.0, center: Vector3 = Vector3.Z
 
 
 ## The ground over a rectangle (x, z) of the floor plane, top at y = 0 (a StaticBody3D "Ground" with a box shape).
+## Material relief: its mesh is a slab floor (slab_floor_mesh: 1 m slabs, 10 mm joints, 0.2 m deep like the box).
 static func ground_rect(parent: Node, rect: Rect2) -> StaticBody3D:
 	if _grid_mat == null and PsxKit.has_surface("tpl_floor_concrete_64"):
 		_grid_mat = PsxKit.surface_material("tpl_floor_concrete_64")
@@ -487,8 +596,13 @@ static func ground_rect(parent: Node, rect: Rect2) -> StaticBody3D:
 	var bs := BoxShape3D.new(); bs.size = Vector3(rect.size.x, 0.2, rect.size.y)
 	cs.shape = bs; cs.position = Vector3(0, -0.1, 0)
 	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new(); pm.size = rect.size; pm.material = _grid_mat
-	mi.mesh = pm
+	mi.name = "Floor"
+	if PsxKit.relief_kind("tpl_floor_concrete_64") == "slabs" and PsxKit.has_surface("tpl_floor_concrete_64") and PsxRelief.preset().enabled:
+		# material relief: the 1 m slabs with their joints cut in (the collision box is the same)
+		mi.mesh = PsxKit.slab_floor_mesh(rect, "tpl_floor_concrete_64", absi(hash(rect)) | 1)
+	else:
+		var pm := PlaneMesh.new(); pm.size = rect.size; pm.material = _grid_mat
+		mi.mesh = pm
 	sb.add_child(cs); sb.add_child(mi)
 	sb.position = Vector3(rect.get_center().x, 0, rect.get_center().y)
 	parent.add_child(sb)

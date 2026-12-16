@@ -170,6 +170,18 @@ API: `push(point, velocity, radius, height)` (the same path as a body), `hem_off
 API: `PsxTuning.deterioration` (0..1), `PsxSceneState`; `PsxWind.at(pos)`, `current`, `gust`; `PsxBuildingCrank.set_extended(e)`,
 `use()`, `release()`, `wheel(sign)`. Presets `wind.tres`, `building.tres` (Awning).
 
+## Material relief: PsxBrickWall (2026-12-16)
+| Event | Source | Args | When |
+|---|---|---|---|
+| `rebuilt` | PsxBrickWall | bricks | the wall's relief mesh was (re)built: on ready, a property change, a relief.tres change or a deterioration change (once per change) |
+API: `size`, `seed` (0 = random once), `bond` (TEXTURE / RUNNING / STACK), `surface`, `tint`, `layout_override`;
+`get_layout()` (course_px, brick_px, mortar_px, offset_px read from the texture), `set_layout(d)`, `rebuild()`,
+`brick_count()`, `cut_samples()`, `face_samples()`, `mesh()`, `box_shape()`. Helpers (no state, no events):
+`PsxKit.relief_mesh(surface, size, tint, kind)`, `kerb_mesh`, `stand_mesh`, `ribbed_plate_mesh`, `slab_floor_mesh(rect)`,
+`brick_wall(parent, size, pos, ...)`, `PsxRelief.layout_of(texture path)`. Preset `relief.tres` (mortar_depth,
+brick_variation, joint_width, floor_joint_width / _depth, slab_variation, kerb_chamfer, stand_chamfer, bolt_head /
+_recess / _height, rib_height; `enabled`).
+
 ## First-person firearm mechanism (fps_anim addon: FpMechanism, eval fps_glock G1)
 Source = the `FpMechanism` node of the gun. One JSON definition per gun (`res://addons/fps_anim/mechanisms/*.json`;
 skill fps-rig:fps-mechanism). Each signal goes to the bus under its own name; definition names (`emit` fields) arrive

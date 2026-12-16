@@ -560,8 +560,12 @@ func _containers(o: Vector3) -> void:
 		var ramp := StaticBody3D.new()
 		ramp.name = "KegRamp"
 		var rcs := CollisionShape3D.new(); var rbs := BoxShape3D.new(); rbs.size = Vector3(2.0, 0.06, 0.8); rcs.shape = rbs
-		var rmi := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = rbs.size; rmi.mesh = rbm
-		rmi.material_override = PsxKit.surface_material("gym_ramp_plate")
+		var rmi := MeshInstance3D.new()
+		rmi.name = "RampPlate"
+		rmi.mesh = PsxKit.relief_mesh("gym_ramp_plate", rbs.size)      # material relief: the tread ribs (collision: the box)
+		if rmi.mesh == null:
+			var rbm := BoxMesh.new(); rbm.size = rbs.size; rmi.mesh = rbm
+			rmi.material_override = PsxKit.surface_material("gym_ramp_plate")
 		ramp.add_child(rcs); ramp.add_child(rmi)
 		add_child(ramp)
 		ramp.global_transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(10.0)), o + Vector3(2.6, 0.18, -3.2))

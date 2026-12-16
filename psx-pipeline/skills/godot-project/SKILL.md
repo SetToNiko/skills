@@ -195,3 +195,14 @@ An asset can ship extra base-colour textures for the same model in `<asset dir>/
   what is placed (+2 m, kerbs, invisible walls; `PsxKit.auto_floor`); the template surfaces (`res://textures/surfaces/`,
   copied by `sync --code`) on floors, kerbs, stands, Gym walls and boards, Hub doors.
 - Tests: `tests/physics_qa_b_test.gd` (part B); the playtest lines in `<pack>/qa/playtest_checklist.md`.
+
+## Material relief (2026-12-16)
+- The template floors (every `ground_rect`: Hub, Zoo, Gym, Museum, bench) are 1 m concrete slabs with 10 mm joints
+  cut in; the floor kerbs and Gym kerbs are chamfered; stands, plinths, Zoo counters, Gym tables and button posts are
+  chamfered metal with bolt heads; the two Gym block walls (station 10 crush wall, station 12 trolley wall) are
+  `PsxBrickWall`s with the mortar cut in; the Gym keg ramp has real tread ribs. Collision is the same plain boxes.
+  Preset `res://psx/presets/relief.tres` (live; `enabled` off = plain boxes). psx-pipeline:godot-behaviours
+  "Material relief in code".
+- Museum room 8 (key 8), the last row: the MATERIAL RELIEF pair, flat boxes (left) vs relief (right) with the same
+  textures and normal maps (block wall, stand, kerb), under its own circling light.
+- Test: `tests/relief_test.gd`.
