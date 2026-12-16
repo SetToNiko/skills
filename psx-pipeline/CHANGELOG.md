@@ -328,3 +328,7 @@
 ## 1.0.0
 - Plugin layout: lead skill + 14 sub-skills + 3 agents + bundled helpers.
 - Covers tutorial parts 1–3, plus setup/reference intake, families & modular kits, interactive parts, transparency, game export.
+
+## 2026-12-16 — game events and APIs (user rule)
+- Every item/system rule is a game-facing contract: typed signals (+ `PsxEvents` bus), a public query/drive API with
+  preset thresholds, documented in `res://psx/EVENTS.md`, tested. godot-behaviours, engine-dev, lead skill, setup 5c.

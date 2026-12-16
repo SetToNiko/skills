@@ -135,6 +135,8 @@ texturing (inside faces, break colours) and the engine take it into account. Typ
 For each type, write the values the engine needs (masses, thresholds, zone counts, joint limits) or "engine default".
 Never let a held or pushed object move the player.
 
+Also record `plan.setup.physics.events`: the game events this prop raises (e.g. broke, crumpled, spilled, opened) and the API a game uses to drive it; engine-dev implements them as signals + methods (godot-behaviours, Game events and APIs).
+
 ## 6. Game export
 Ask for the target engine (Godot / Unity / Unreal / none) and the format (default GLB for Godot and generic, FBX for Unity and Unreal). Also ask for the collision, and for a naming convention if the project has one. Collision options: none / primitive (box, cylinder, capsule or sphere, recommended for physics props) / simple convex. Record it in `setup.export`. For `primitive`, the plan chooses the shape.
 

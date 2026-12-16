@@ -140,6 +140,7 @@ Adopted after a trial on the test-room `multi` scene: tokens per new asset fell 
   (setup 5c); (2) automated physics checks inside each engine step's own test run (no separate QA agent); (3) after each
   batch, engine-dev prepares a Gym station + a 5-minute feel checklist and the user plays it while the batch's agents
   are still small; (4) one integration pass at level assembly (cross-system, performance, deterioration-room view).
+- **Game events and APIs (user rule, 2026-12-16):** every item and system rule is exposed as signals (plus the `PsxEvents` bus) and a public API, documented in `res://psx/EVENTS.md` and tested (psx-pipeline:godot-behaviours). Put it in every engine-dev brief; the setup physics-type question also records which events the prop raises.
 - **Unattended runs** (the user is away and says to take the recommended options): log every review choice as `AUTO: <decision>` in the tracker, at most 2 fix rounds per issue, never commit, delete, change user config or publish; write a morning report with the benchmark comparison.
 
 ## 3b. Token savings (no loss of quality)

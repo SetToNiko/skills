@@ -30,3 +30,6 @@ For a batch, write one note per asset folder. The lead names these notes in the 
 
 ## Report (≤10 lines)
 What you built (files), the preset settings and defaults, the test results (each FAIL line), assumptions, and anything another specialist must add to the asset.
+
+## Game events and APIs (user rule)
+Every item rule you build or change emits typed signals (also on the `PsxEvents` bus) and has a public query/drive API with preset thresholds; document it in `res://psx/EVENTS.md` and test it. See psx-pipeline:godot-behaviours, "Game events and APIs". Not done without it.

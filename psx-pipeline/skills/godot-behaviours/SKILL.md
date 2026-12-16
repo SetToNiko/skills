@@ -73,6 +73,24 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxUmbrella` (PsxProp) | `psx_swap` folded / open + `psx_wind_open`: `hang_on(body, point)`, E open / close (`use_held`), wind drag when dropped open, tug when held open, group `psx_tools` |
 | `PsxHose` (PsxProp) + `PsxHose.Nozzle` | `psx_hose_length`: coil on the hook under a tap; `pick_target` uncoils into a physical PsxCable to the nozzle; water jet from the nozzle; `coil_back()` |
 
+## Game events and APIs (user rule, 2026-12-16; applies to EVERY behaviour)
+Every rule of an item or system (impact and break thresholds, crumple stages, stock promotion, container fill/spill,
+hinge/door states, power, deterioration, wind, soft dents, vehicle grab, pickup/drop/throw...) is a game-facing
+contract, not only an effect. A future game must be able to react to it and trigger it without editing the behaviour:
+- **Events:** each state change and each threshold crossing emits a typed signal on the node (past tense, snake_case:
+  `broke(cls, energy, point)`, `crumpled(zone, stage, energy)`, `stock_disturbed(point, energy, promoted)`,
+  `promoted(item)`, `filled(amount)`, `spilled(amount)`, `opened()`, `latched()`, `power_changed(on)`...), with the
+  values a game needs (who/what, where, how much). Also re-emit them on the global `PsxEvents` autoload bus as
+  `event(name: StringName, source: Node, data: Dictionary)`, so a game can listen to everything in one place.
+- **APIs:** each rule has public methods to query and drive it: read the state (`get_stage()`, `is_broken()`,
+  `fill_level()`), apply it from code (`apply_impact(energy, point, normal)`, `promote_area(point, radius)`,
+  `set_open(t)`), and the thresholds as preset values (pristine/decrepit), never hard-coded. Player input calls the
+  same API (the break key calls `apply_impact` with a strong energy), so the game and the player share one path.
+- **Docs:** list each behaviour's signals and methods in its section of this skill and in `res://psx/EVENTS.md`
+  (name, arguments, when it fires). Tests assert that the signals fire (once, with the right values) and that the API
+  call gives the same result as the physical action.
+- A new behaviour is not done until its events and API exist, are documented and are tested.
+
 ## Rules
 1. **Tunable numbers are presets.** A new behaviour gets a `PsxPreset` subclass (`@export_group` per topic, `@export_range` with a `##` doc line, a `_decrepit` twin per setting) and a default `.tres` in `psx/presets/` (only the script reference; defaults live in the script). Nodes take `@export var preset` and fall back to `PsxTuning.live("res://psx/presets/<name>.tres")`. Read values each frame with `preset.f()` so edits and deterioration apply live.
 2. **Reusable components are nodes** that drive their parent (like `PsxFlicker`), so they work on any compatible node and on hand-placed scenes. Code-built assets add the same node themselves.
