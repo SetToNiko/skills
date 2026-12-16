@@ -1,15 +1,83 @@
 # psx_job.py — tiny helper so Blender-side code can read/write the shared asset plan (<asset dir>/job/plan.json).
 import json, os
 
+# Portable paths (2026-12-16): plan.json / pack.json / family.json / kit.json store paths RELATIVE TO THE PACK
+# (the folder that holds pack.json), "~/..." for files outside the pack, and "$PSX_HOME/..." for the skill folder.
+# load() resolves them to absolute paths in memory, save() writes them back relative, so callers always see
+# absolute paths and the files work on any machine.
+_PSX_HOME_DEFAULT = "~/.claude/skills/psx-pipeline/psx"
+
+def pack_root(path):
+    """The pack folder of a json file: the nearest folder upward that holds pack.json (None if there is none)."""
+    d = os.path.dirname(os.path.abspath(os.path.expanduser(path)))
+    while True:
+        if os.path.isfile(os.path.join(d, "pack.json")):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+def _psx_home():
+    return os.path.abspath(os.path.expanduser(os.environ.get("PSX_HOME", _PSX_HOME_DEFAULT)))
+
+def _looks_relative_path(s, root):
+    if not s or s.startswith(("/", "~", "$", "res://", "http")) or any(c.isspace() for c in s) or ":" in s:
+        return False
+    head = s.split("/")[0]
+    return "/" in s and os.path.isdir(os.path.join(root, head)) or s == "pack.json"
+
+def _resolve(o, root):
+    if isinstance(o, dict):
+        return {k: _resolve(v, root) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_resolve(v, root) for v in o]
+    if isinstance(o, str):
+        if o.startswith("$PSX_HOME"):
+            return _psx_home() + o[len("$PSX_HOME"):]
+        if o.startswith("~/"):
+            return os.path.expanduser(o)
+        if root and _looks_relative_path(o, root):
+            return os.path.join(root, o)
+    return o
+
+def _relativize(o, root, home, psx):
+    if isinstance(o, dict):
+        return {k: _relativize(v, root, home, psx) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_relativize(v, root, home, psx) for v in o]
+    if isinstance(o, str) and (any(c.isspace() for c in o) or not o.startswith("/")):
+        # free text (notes, logs): mark embedded paths readably; these are never resolved back
+        if root and root + "/" in o:
+            o = o.replace(root + "/", "<pack>/")
+        if psx + "/" in o:
+            o = o.replace(psx + "/", "$PSX_HOME/")
+        return o.replace(home + "/", "~/")
+    if isinstance(o, str) and o.startswith("/"):
+        if root and (o == root or o.startswith(root + "/")):
+            return os.path.relpath(o, root)
+        if o == psx or o.startswith(psx + "/"):
+            return "$PSX_HOME" + o[len(psx):]
+        if o.startswith(home + "/"):
+            return "~/" + o[len(home) + 1:]
+    return o
+
+def resolve(path_or_str, json_path):
+    """Resolve one stored path string (relative to the pack of json_path, ~/..., $PSX_HOME/...) to an absolute path."""
+    return _resolve(path_or_str, pack_root(json_path))
+
 def load(path):
     with open(os.path.expanduser(path)) as f:
-        return json.load(f)
+        data = json.load(f)
+    return _resolve(data, pack_root(path))
 
 def save(path, plan):
     path = os.path.expanduser(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    root = pack_root(path) or os.path.dirname(os.path.abspath(path))
+    data = _relativize(plan, root, os.path.expanduser("~"), _psx_home())
     with open(path, "w") as f:
-        json.dump(plan, f, indent=2)
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
 def rects(plan):
     """UV rect dict {name: (u0,v0,u1,v1)} from the plan."""

@@ -33,7 +33,7 @@ PACK_DIR="$(cd "$PACK_DIR" 2>/dev/null && pwd)" || die "no pack folder: $2"
 PACK_JSON="$PACK_DIR/pack.json"
 [ -f "$PACK_JSON" ] || die "no pack.json in $PACK_DIR"
 PACK="$(jq -r '.pack' "$PACK_JSON")"
-PROJ="$(jq -r --arg d "$ROOT/$PACK" '.godot_project // $d' "$PACK_JSON")"
+PROJ="$(jq -r --arg d "$ROOT/$PACK" '.godot_project // $d' "$PACK_JSON")"; PROJ="${PROJ/#\~/$HOME}"
 
 # Move the Godot window (editor class "Godot", running game class = project name) to its workspace
 # (psx-wm.sh, ~/.config/psx-pipeline/workspaces.conf). Runs in the background and never blocks.
