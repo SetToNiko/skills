@@ -32,6 +32,7 @@ func _init() -> void:
 
 
 func setup(p: PsxBuildingPiece) -> void:
+	PsxEventBus.forward(self)
 	piece = p
 	clear_boxes()
 	for b in p.boxes() + p.kid_boxes():
@@ -90,6 +91,12 @@ func _apply_angle(v: float) -> void:
 		if stream != null:
 			stream.running = on
 		water_toggled.emit(on)
+
+
+## API: turn the water on (true) or off at the tap speed (the same as E).
+func set_running(on: bool) -> void:
+	if on != is_open:
+		use()
 
 
 ## Shut at once (restore hooks: the Gym, the Zoo).

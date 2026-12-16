@@ -18,6 +18,8 @@ extends PsxProp
 ## Preset: PsxImpactPreset "Crates" (res://psx/presets/impact.tres).
 
 signal spilled(count: int)
+## Game event (physics QA job 1): one bottle taken out (E).
+signal bottle_taken(bottle: PsxProp)
 
 ## Bottles at the start: -1 = full (every slot), 0 = empty, n = the first n slots.
 @export var fill: int = -1
@@ -277,6 +279,7 @@ func hover_name() -> String:
 
 ## Free one bottle from its slot (the player took it: E). It joins the crate's parent where it is.
 func release(b: PsxProp) -> void:
+	bottle_taken.emit(b)
 	_free(b, false)
 	update_mass()
 	set_physics_process(has_bottles() and not sleeping)

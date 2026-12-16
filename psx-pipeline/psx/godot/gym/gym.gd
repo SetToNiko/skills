@@ -21,10 +21,14 @@ extends Node3D
 ## is empty, E then stands it on its end); the bicycle parked on its kickstand with a slalom course of cones (E on
 ## the stand toggles it, E grabs the bars: it stays upright and steers with you, E on the bell rings it; let go
 ## without the stand and it falls over) and a can in its basket.
+## Station 13 (Backspace): physics QA (engine-dev run A): physics doors (the store-room pair unlocked, a sliding door, the
+## fridge, the breaker lid: E drives a limited motor, closed doors latch and stop you, a full crate pushed into the swing
+## stalls a door), crumple zones (a box stack with the crate button, cans to stand on, the empty keg to hit with B, a
+## reset button), the full bucket on its bail joints, and a board with the last game events (PsxEvents).
 ## Player metrics: height 1.75 m, eye height 1.6 m, pickup reach 2.2 m (PsxPlayer; live in res://psx/presets/player.tres).
 
 const STATION_NAMES := ["1  REACH HEIGHTS", "2  PICKUP DISTANCE", "3  THROW LANE", "4  STACKING TABLE",
-	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING", "8  SHELVING", "9  SOFT BAGS", "10  SOFT CAP", "11  CONTAINERS, WATER, BOXES", "12  VEHICLES"]
+	"5  OPEN THE BOTTLE", "6  PUSH AND ADJUST", "7  VENDING", "8  SHELVING", "9  SOFT BAGS", "10  SOFT CAP", "11  CONTAINERS, WATER, BOXES", "12  VEHICLES", "13  PHYSICS QA"]
 ## Stations in a grid: GRID_COLS per row, each in a CELL (x, z) metres. The throw lane needs ~11 m of depth.
 const GRID_COLS := 3
 const CELL := Vector2(10.0, 14.0)
@@ -95,6 +99,7 @@ func _ready() -> void:
 	_soft_cap(STATIONS[9][1])
 	_containers(STATIONS[10][1])
 	_vehicles(STATIONS[11][1])
+	_physics_qa(STATIONS[12][1])
 	for s in STATIONS:
 		PsxKit.label(self, String(s[0]), (s[1] as Vector3) + Vector3(-1.2, 2.9, -1.6), 40, PsxKit.ORANGE, false, 0.0, 3.0)
 	player = PsxPlayer.new()
@@ -105,7 +110,7 @@ func _ready() -> void:
 	state_label = PsxKit.hud(self, "")
 	state_label.position = Vector2(8, 1040)
 	_show_state()
-	PsxKit.hud(self, "GYM  |  1-9, 0, -, = stations  |  E pick up / drop / grab a vehicle, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
+	PsxKit.hud(self, "GYM  |  1-9, 0, -, =, Backspace stations  |  E pick up / drop / grab a vehicle, Q open, left mouse throw, walk into heavy props to push, wheel raise / lower, shift+wheel turn  |  Tab hub")
 
 
 func _asset(i: int) -> Dictionary:
@@ -128,7 +133,7 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL, KEY_BACKSPACE].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
 		elif event.physical_keycode == KEY_BRACKETLEFT or event.physical_keycode == KEY_BRACKETRIGHT:
@@ -526,8 +531,8 @@ func _containers(o: Vector3) -> void:
 			var c := PsxKit.prop(crate_a, false, "", "Crate_TallBeer") as PsxCrate
 			var top := stack_at.y
 			for sb in stack:                                 # set down on the stack's top (dropped from higher it topples it)
-				if is_instance_valid(sb) and sb.crush != null:
-					top = maxf(top, sb.global_position.y + sb.crush.top())
+				if is_instance_valid(sb):
+					top = maxf(top, PsxPlayer.body_aabb(sb).end.y)      # its collision top (crumpled boxes are lower)
 			c.position = Vector3(stack_at.x, top + 0.02, stack_at.z)   # before add_child: its bottles fill at the end of the frame
 			add_child(c)
 			dropped[0] = c
@@ -659,3 +664,118 @@ func _vehicles(o: Vector3) -> void:
 		PsxKit.label(self, "Bicycle (%.0f kg): parked on its kickstand (E on the stand toggles it). E on the bars grabs it:\nassisted balance keeps it up, the front steers with your turning; E on the bell rings it. Let go without the\nstand and it falls over. The basket carries what you put in it. Slalom the cones and turn at the green line." % b.mass,
 			o + Vector3(0.6, 2.3, 0.4), 16, PsxKit.SIGN, false, 0.0, 3.4)
 
+
+
+# 13 (Backspace): physics QA, engine-dev run A: physics doors, crumple zones, the bail carry, the event board.
+func _physics_qa(o: Vector3) -> void:
+	PsxKit.label(self, "Doors: E opens / closes (a motor; it stalls on you or a heavy crate). Closed doors latch.\nCrumple: stand on a can, B the keg, the button drops a crate on the boxes.\nBucket: E carries it by the bail (it swings).",
+		o + Vector3(-1.2, 2.4, -1.6), 18, PsxKit.SIGN, false, 0.0, 4.0)
+	var k := PsxBuilding.load_kit("")
+	if k.get("pieces", {}).get("Kit_HingeDoor_125") != null:
+		var b := PsxBuilding.new()
+		b.name = "QaDoors"
+		b.position = o + Vector3(-3.75, 0, -4.0)
+		add_child(b)
+		var door := b.add_piece("Kit_HingeDoor_125")
+		b.add_mounted("Kit_PlankLeaf_0625", door, "left")
+		var lr := b.add_mounted("Kit_PlankLeaf_0625", door, "right")
+		door.locked = false                       # no padlock here
+		lr.set_bar(170.0)                         # the hasp bar flipped: the leaves open
+		for w in [["Kit_WallG_100", Vector3(-0.25, 0, -1.75), -90.0], ["Kit_WallG_050", Vector3(-0.25, 0, -0.75), -90.0],
+				["Kit_WallG_100", Vector3(1.5, 0, -1.75), 90.0], ["Kit_WallG_050", Vector3(1.5, 0, -0.75), 90.0],
+				["Kit_WallG_100", Vector3(1.5, 0, -1.75), 180.0], ["Kit_WallG_050", Vector3(0.5, 0, -1.75), 180.0], ["Kit_WallG_025", Vector3(0.0, 0, -1.75), 180.0]]:
+			if k.get("pieces", {}).get(w[0]) != null:
+				b.add_piece(w[0], Transform3D(Basis(Vector3.UP, deg_to_rad(w[2])), w[1]))
+		if k.get("pieces", {}).get("Kit_SlideDoor_150") != null:
+			var fr := b.add_piece("Kit_SlideDoor_150", Transform3D(Basis(), Vector3(3.0, 0, 0)))
+			b.add_mounted("Kit_DoorLeaf_075", fr, "outer")
+			b.add_mounted("Kit_DoorLeaf_075", fr, "inner")
+		var ca := {}
+		for a in PsxKit.assets():
+			if PsxKit.is_crate(a):
+				ca = a
+		if not ca.is_empty():
+			var c := PsxKit.prop(ca, false, "", "Crate_TallBeer")
+			c.position = o + Vector3(-1.6, 0.002, -2.2)       # push it into the right leaf's swing
+			add_child(c)
+	for f in [["drinks_fridge", Vector3(2.2, 0, -4.2), 0.0], ["breaker_box", Vector3(3.6, 1.2, -4.5), 0.0]]:
+		if not PsxKit.asset(f[0]).is_empty():
+			var fx := PsxKit.fixture(PsxKit.asset(f[0]))
+			fx.position = o + (f[1] as Vector3)
+			add_child(fx)
+	# crumple corner: a box stack and the crate button, cans to stand on, the empty keg (B), a reset button
+	var box_a := PsxKit.asset("cardboard_box")
+	var can_a := PsxKit.asset("soda_can_330")
+	var keg_a := PsxKit.asset("beer_keg")
+	var made: Array = []
+	var stack_at := o + Vector3(1.6, 0, -1.6)
+	var reset := func() -> void:
+		for n in made:
+			if is_instance_valid(n):
+				if n is PsxCrate:
+					for bb in (n as PsxCrate).bottles():
+						bb.queue_free()
+				n.queue_free()
+		made.clear()
+		if not box_a.is_empty():
+			for bi in 3:
+				var bx := PsxKit.prop(box_a, false, PsxKit.variant_at(box_a, bi), "Box_Large")
+				bx.position = stack_at + Vector3(0, bi * 0.401 + 0.002, 0)
+				add_child(bx)
+				made.append(bx)
+		if not can_a.is_empty():
+			for ci in 5:
+				var cn := PsxKit.prop(can_a, false, PsxKit.variant_at(can_a, ci))
+				cn.position = o + Vector3(-0.6 + ci * 0.3, 0.002, -0.6)
+				add_child(cn)
+				made.append(cn)
+		if not keg_a.is_empty():
+			var kg := PsxKit.prop(keg_a)
+			kg.fill_state = 0
+			kg.position = o + Vector3(2.8, 0.002, -0.6)
+			add_child(kg)
+			made.append(kg)
+	reset.call()
+	var b2 := PsxButton.make("New boxes, cans, keg", reset, Color(0.3, 0.6, 0.3))
+	add_child(b2)
+	b2.position = o + Vector3(3.2, 0, 0.4)
+	var crate_a := {}
+	for a in PsxKit.assets():
+		if PsxKit.is_crate(a):
+			crate_a = a
+	if not crate_a.is_empty():
+		var drop := func() -> void:
+			var top := stack_at.y
+			for n in made:
+				if is_instance_valid(n) and n is PsxProp and (n as PsxProp).crumple != null and (n as PsxProp).crumple.profile == "box":
+					top = maxf(top, PsxPlayer.body_aabb(n).end.y)
+			var c := PsxKit.prop(crate_a, false, "", "Crate_TallBeer") as PsxCrate
+			c.position = Vector3(stack_at.x, top + 0.02, stack_at.z)
+			add_child(c)
+			made.append(c)
+		var b1 := PsxButton.make("Full crate onto the boxes", drop, Color(0.2, 0.55, 0.85))
+		add_child(b1)
+		b1.position = o + Vector3(2.4, 0, 0.4)
+	# the full bucket, carried by its bail joints
+	var bucket_a := PsxKit.asset("plastic_bucket")
+	if not bucket_a.is_empty():
+		var bk := PsxKit.prop(bucket_a)
+		bk.name = "QaBucket"
+		bk.position = o + Vector3(-2.6, 0.002, 0.2)
+		add_child(bk)
+		(func() -> void:
+			if is_instance_valid(bk) and bk.container != null:
+				bk.container.add_water(bk.container.capacity_l)).call_deferred()
+	# the event board: the last game events (PsxEvents)
+	var board := PsxKit.label(self, "events", o + Vector3(-4.3, 1.6, -0.5), 16, PsxKit.GREEN, false, 90.0, 3.0)
+	var bus := PsxEventBus.get_bus()
+	if bus != null:
+		bus.event.connect(func(n: StringName, src: Node, d: Dictionary) -> void:
+			if not is_instance_valid(board) or n == &"struck" or n == &"impacted" and not bool(d.get("used", false)):
+				return
+			var lines := board.text.split("\n")
+			var txt := "%s  %s  %s" % [n, src.name if is_instance_valid(src) else "-", str(d).left(70)]
+			lines.append(txt)
+			while lines.size() > 10:
+				lines.remove_at(0)
+			board.text = "\n".join(lines))

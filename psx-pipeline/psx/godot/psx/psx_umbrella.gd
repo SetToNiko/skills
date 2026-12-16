@@ -65,8 +65,14 @@ func is_tool() -> bool:
 	return is_in_group(GROUP_TOOLS)
 
 
+## Game events (physics QA job 1): opened_changed(open) on each swap; hung(body) when it is hung on a hook.
+signal opened_changed(open: bool)
+signal hung(body: Node)
+
+
 ## Open (true) or folded (false): the mesh swap; the collision box of the shown form.
 func set_open(on: bool) -> void:
+	var was := is_open
 	is_open = on and open_node != null
 	if folded_node != null:
 		folded_node.visible = not is_open
@@ -86,6 +92,8 @@ func set_open(on: bool) -> void:
 			bail.on_drop()                    # held open: no pendulum, the canopy points up
 		else:
 			bail.on_pickup()
+	if was != is_open:
+		opened_changed.emit(is_open)
 	sleeping = false
 	_update_process()
 
@@ -108,6 +116,7 @@ func hang_on(body: PhysicsBody3D, point: Vector3) -> void:
 	add_child(hook_joint, false, Node.INTERNAL_MODE_BACK)
 	hook_joint.global_position = point
 	hook_joint.node_a = hook_joint.get_path_to(self)
+	hung.emit(body)
 	if body != null:
 		hook_joint.node_b = hook_joint.get_path_to(body)
 	angular_damp = PsxWind.settings().f("umbrella_hang_damp")

@@ -69,6 +69,12 @@ var neck: PsxProp
 var _pre_v := Vector3.ZERO           # velocity before the last physics step (impact measure)
 var _touching: Dictionary = {}       # contacts of the last step (collider id / shape -> true)
 signal shattered(prop: PsxProp)
+## Game events (physics QA job 1; also on PsxEvents): broke when it shatters (its impact class, the hit energy, the
+## world point); picked_up / dropped / thrown by the player (PsxPlayer emits them on the prop).
+signal broke(cls: String, energy: float, point: Vector3)
+signal picked_up(by: Node)
+signal dropped(by: Node, impulse: Vector3)
+signal thrown(by: Node, velocity: Vector3)
 ## The surface of this prop for sounds (glTF extra psx_surface: "metal" for the keg; "" = none).
 var surface := ""
 ## HOOK (sound later, batch 7b): every measured hit of a prop with a psx_surface (energy in joules, the other body).
@@ -80,6 +86,8 @@ signal struck(energy: float, other: Object)
 ## PsxBail (psx_interact "bail": carried hanging from the hand).
 var container: PsxContainer
 var crush: PsxCrush
+## Crumple zones (physics QA job 3: psx_physics "crumple": boxes, keg, cans); replaces `crush` on those props.
+var crumple: PsxCrumple
 var bail: PsxBail
 ## Grab-and-push vehicle (psx_vehicle: the hand trolley, the bicycle; batch 7c), null if none. It owns every moving
 ## part of the asset (wheels, castors, fork, handle, kickstand, bell: part_role "vehicle", never opened or loose).
@@ -199,6 +207,7 @@ func _finish_build() -> void:
 	_apply_fill()
 	_apply_tint()
 	_build_components()
+	PsxEventBus.forward(self)                 # every signal of the prop (and its subclass) on PsxEvents too
 	if not _casters.is_empty():
 		var pm := PhysicsMaterial.new()
 		pm.friction = CASTER_FRICTION
@@ -312,6 +321,15 @@ func hold_target(hand: Vector3) -> Vector3:
 	return hand - global_basis * _hold_offset
 
 
+## Player hook (physics QA job 4): a prop carried by JOINTS (a bucket by its bail: PsxBail jointed) follows the hand
+## through them; the player calls this each physics frame instead of driving its velocity. Returns the distance from
+## its grip to the hand, or -1 when it is not carried by joints (the player drives it as usual).
+func carry_by_joint(hand: Vector3, delta: float) -> float:
+	if bail != null and bail.jointed and bail.held:
+		return bail.carry(hand, delta)
+	return -1.0
+
+
 ## Player hook: the heaviest this prop may be to be carried (kg). A container with a bail: its preset's carry_max
 ## (a full bucket); else the player's CARRY_MAX.
 func carry_max() -> float:
@@ -329,6 +347,8 @@ func carry_max() -> float:
 ## nozzle. Collision children (crate bottles) are found by the player himself.
 func attached_bodies() -> Array:
 	var out: Array = []
+	if bail != null and bail.bail_body != null and is_instance_valid(bail.bail_body):
+		out.append(bail.bail_body)           # the jointed bail (no collision; listed for completeness)
 	if container != null and is_instance_valid(container):
 		out.append_array(container.contents())
 	if vehicle != null and is_instance_valid(vehicle):
@@ -1068,6 +1088,23 @@ func on_pickup() -> void:
 		bail.on_pickup()
 
 
+## Broken (shattered): the prop is gone (its shards and pieces are in its parent).
+func is_broken() -> bool:
+	return broken
+
+
+## Break it from code the way a hit does (the same path as the player's B: PsxImpact). True if something used it.
+func apply_impact(energy: float, point: Vector3 = Vector3.INF, normal: Vector3 = Vector3.UP) -> bool:
+	var p := global_position if point == Vector3.INF else point
+	return PsxImpact.apply_impact(self, energy, p, normal)
+
+
+## Player hook (PsxPlayer._brush_soft): the player stands on this prop (a crumpling prop takes his weight).
+func stood_on(by: Node = null) -> void:
+	if crumple != null:
+		crumple.stood_on(by)
+
+
 ## Player hook: let go (dropped or thrown).
 func on_drop(_impulse: Vector3 = Vector3.ZERO) -> void:
 	if bail != null:
@@ -1140,7 +1177,7 @@ func _route(h: Dictionary) -> void:
 
 ## This prop takes hits on itself (it has an impact class; PsxCrate always).
 func _wants_impacts() -> bool:
-	return impact_class != "" or crush != null
+	return impact_class != "" or crush != null or crumple != null
 
 
 ## Receiver (PsxImpact.hit): a hit on this prop. A prop frozen in a crate passes it on to the crate (it cannot break
@@ -1155,6 +1192,10 @@ func take_impact(h: Dictionary) -> bool:
 	if bool(h.get("break", false)) and PsxImpactPreset.SHATTER.has(impact_class):
 		shatter(h)
 		return true
+	if crumple != null:
+		var src = h.get("source")
+		var area := -1.0 if bool(h.get("synthetic", false)) or not is_instance_valid(src) else crumple.contact_area(src, h.get("normal", Vector3.UP))
+		return crumple.apply_impact(float(h.get("energy", 0.0)), h.get("point", global_position), h.get("normal", Vector3.UP), area)
 	if crush != null:
 		return crush.on_hit(h)                # a lasting dent (cardboard boxes)
 	return false
@@ -1185,6 +1226,7 @@ func shatter(h: Dictionary = {}) -> void:
 		neck = _make_neck(parent)
 	if PsxProp.extras_value(visual, "psx_soil_z", null) != null:
 		soil = _make_soil(parent, dir)
+	broke.emit(impact_class, float(h.get("energy", 0.0)), h.get("point", global_position))
 	shattered.emit(self)
 	visible = false
 	collision_layer = 0
@@ -1337,7 +1379,12 @@ func _build_components() -> void:
 		container.name = "Container"
 		add_child(container, false, Node.INTERNAL_MODE_BACK)
 		container.setup(self)
-	if bool(PsxProp.extras_value(visual, "psx_crush", false)) and crush == null:
+	if PsxCrumple.wants(visual) and crumple == null:
+		crumple = PsxCrumple.new()
+		crumple.name = "Crumple"
+		add_child(crumple, false, Node.INTERNAL_MODE_BACK)
+		crumple.setup(self)
+	if bool(PsxProp.extras_value(visual, "psx_crush", false)) and crush == null and crumple == null:
 		crush = PsxCrush.new()
 		crush.name = "Crush"
 		add_child(crush, false, Node.INTERNAL_MODE_BACK)

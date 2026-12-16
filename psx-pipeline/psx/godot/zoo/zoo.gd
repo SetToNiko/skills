@@ -507,6 +507,8 @@ func _behaviour_text(p: PsxProp) -> String:
 		if b.container != null:
 			out += "\n%scontainer %.0f L, spills past %.0f deg%s" % [tag, b.container.capacity_l, b.container.spill_deg,
 				", nests (%.2f m)" % b.container.nest_offset if b.container.nests else ""]
+		if b.crumple != null:
+			out += "\n%scrumples (%s, %d zones; load, hard hits)" % [tag, b.crumple.profile, b.crumple.zone_count()]
 		if b.crush != null:
 			out += "\n%scrushes (load, hard hits)  %.1f kg" % [tag, b.mass]
 		if b.bail != null:

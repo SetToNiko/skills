@@ -69,6 +69,7 @@ static func wake(item: PsxProp, vel: Vector3) -> void:
 	if not is_frozen_stock(item) or item.get_meta("psx_stock_waking", false):
 		return
 	item.set_meta("psx_stock_waking", true)
+	PsxEventBus.send(&"stock_woken", item, {"item": item, "velocity": vel, "speed": vel.length()})
 	item.set_deferred("freeze", false)
 	item.set_deferred("linear_velocity", vel)
 	if item.has_method("impact"):

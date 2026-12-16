@@ -27,3 +27,7 @@ store/currency_symbol="$"
 [rendering]
 
 shading/overrides/force_vertex_shading=false
+
+[autoload]
+
+PsxEvents="*res://psx/psx_events.gd"

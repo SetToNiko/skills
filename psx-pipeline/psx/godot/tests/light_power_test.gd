@@ -245,7 +245,7 @@ func _run() -> void:
 		var h := await _press_at(lt, from, lid)
 		await _wait(0.5 + 110.0 / fp.f("hinge_speed"))
 		var c := brk.global_transform.affine_inverse() * (lid.node.global_transform * lid.node.get_aabb().get_center())
-		_check(h == "E open" and absf(lid.angle - 110.0) < 0.01 and lid.state and c.z > 0.15 + 0.1 and not lever.covered(),
+		_check(h == "E open" and absf(lid.angle - 110.0) < 0.3 and lid.state and c.z > 0.15 + 0.1 and not lever.covered(),
 			"E on the lid (hint '%s'): open %.2f deg (want 110), its centre %.3f m out of the wall (box front 0.15), the lever uncovered" % [h, lid.angle, c.z])
 		# dial while powered
 		var dial: Node3D = brk.spinners[0]["node"]

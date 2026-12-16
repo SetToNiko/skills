@@ -15,6 +15,7 @@ var _last := 1.0                    # the last way it turned (the next hold goes
 
 
 func setup(p: PsxBuildingPiece) -> void:
+	PsxEventBus.forward(self)
 	piece = p
 	clear_boxes()
 	var kd := p.kid_info(p.crank_kid())
@@ -41,8 +42,20 @@ func use() -> void:
 	set_physics_process(true)
 
 
+## Game event (physics QA job 1): the awning stopped at `extended` (0 rolled up .. 1 out) after cranking, a wheel step or Q.
+signal extended_changed(extended: float)
+
+
+## API: crank the awning to `e` (0..1) at once (the same as many wheel steps).
+func set_extended(e: float) -> void:
+	piece.extended = clampf(e, 0.0, 1.0)
+	extended_changed.emit(piece.extended)
+
+
 ## E released: stop.
 func release() -> void:
+	if dir != 0.0:
+		extended_changed.emit(piece.extended)
 	dir = 0.0
 	set_physics_process(false)
 
@@ -52,6 +65,7 @@ func wheel(sign: float) -> void:
 	var st := piece.building.settings() if piece.building != null else null
 	var step := st.f("crank_wheel_step") if st != null else 0.05
 	piece.extended = clampf(piece.extended - sign * step, 0.0, 1.0)
+	extended_changed.emit(piece.extended)
 	_last = -signf(sign) if sign != 0.0 else _last
 
 
@@ -65,6 +79,7 @@ func _physics_process(delta: float) -> void:
 	piece.extended = e
 	if (dir < 0.0 and e <= 0.0) or (dir > 0.0 and e >= 1.0):
 		dir = 0.0                         # at the end: stop (E still held does nothing more)
+		extended_changed.emit(e)
 		set_physics_process(false)
 
 

@@ -83,12 +83,14 @@ func _box(form: String, variant: String, at: Vector3) -> PsxProp:
 
 
 func _boxes() -> void:
-	var cst := PsxTuning.live(PsxCrush.DEFAULT_PRESET) as PsxCrushPreset
+	# physics QA job 3: boxes crumple (PsxCrumple, zones) instead of the old PsxCrush squash
+	var cst := PsxTuning.live(PsxCrumple.DEFAULT_PRESET) as PsxCrumplePreset
 	var box := _box("Box_Large", "kooka", O + Vector3(0, 0.002, 0))
 	await _frames(40)
-	var c := box.crush
-	_check(c != null and box.form == "Box_Large" and is_equal_approx(box.mass, 1.0) and not box.full and absf(c.box_height() - 0.4) < 0.001,
-		"box: PsxCrush on Box_Large, empty 1.0 kg (psx_full false: %s kg), collision height %.3f m" % [box.mass, c.box_height() if c else -1.0])
+	var c := box.crumple
+	var h0 := PsxPlayer.body_aabb(box).size.y
+	_check(c != null and box.crush == null and box.form == "Box_Large" and is_equal_approx(box.mass, 1.0) and not box.full and absf(h0 - 0.4) < 0.002,
+		"box: PsxCrumple on Box_Large (no PsxCrush), empty 1.0 kg (psx_full false: %s kg), collision height %.3f m" % [box.mass, h0])
 	# per-instance label: the label surface shifts to the variant's cell, the board keeps its UVs
 	var mi: MeshInstance3D = box.visual.find_children("*", "MeshInstance3D", true, false)[0]
 	var offs: Array = []
@@ -98,13 +100,13 @@ func _boxes() -> void:
 	var want_o = PsxProp.variant_offset(PsxProp.family_meta(box.visual), "kooka")
 	_check(offs == [false, true] and mi.get_instance_shader_parameter("cell_offset") == want_o,
 		"box label variant 'kooka': offset %s on the label surface only (offset_on board / label %s)" % [mi.get_instance_shader_parameter("cell_offset"), offs])
-	# a light box on top: no crush
+	# a light box on top: no crumple
 	var light := _box("Box_Small", "plain", O + Vector3(0, 0.42, 0))
 	await _frames(60)
-	_check(c.squash == 0.0 and c.load_kg < 2.0, "a 0.4 kg box on top: no crush (load %.2f kg, squash %.3f)" % [c.load_kg, c.squash])
+	_check(c.max_stage_now() == 0, "a 0.4 kg box on top: no crumple (stage %d)" % c.max_stage_now())
 	light.queue_free()
 	await _frames(5)
-	# a full crate placed on it: crushed for good, stacks lower
+	# a full crate placed on it: crumpled for good, stacks lower
 	var crate_a := {}
 	for a in PsxKit.assets():
 		if PsxKit.is_crate(a):
@@ -115,25 +117,21 @@ func _boxes() -> void:
 	var crate := PsxKit.prop(crate_a, false, "", "Crate_TallBeer") as PsxCrate
 	crate.position = O + Vector3(0, 0.41, 0)
 	root.add_child(crate)
-	await _frames(120)
-	var want := c.squash_for(crate.mass)
+	await _frames(150)
 	var top := crate.global_position.y - O.y
-	_check(crate.mass > 20.0 and c.squash > 0.1 and absf(c.squash - want) < 0.03 and c.box_height() < 0.4 * (1.0 - 0.1) and top < 0.4 - 0.04,
-		"a full crate (%.1f kg) on the box: load %.1f kg, squash %.3f (want %.3f from %.0f..%.0f kg -> %.2f), collision %.3f m, the crate stands at %.3f m (was 0.400: stacks lower)" % [crate.mass, c.load_kg, c.squash, want, cst.f("load_start_kg"), cst.f("load_full_kg"), cst.f("squash_max"), c.box_height(), top])
-	var mi_s: Vector4 = mi.get_instance_shader_parameter("soft_dent")
-	var dims: Vector4 = mi.get_instance_shader_parameter("soft_dims")
-	_check(is_equal_approx(mi_s.w, c.squash) and is_equal_approx(dims.y, 2.0) and absf(dims.x - 0.4) < 0.001,
-		"the shader squashes the mesh the same (soft_dims box mode %s, squash %.3f)" % [dims, mi_s.w])
-	var sq := c.squash
+	var h1 := PsxPlayer.body_aabb(box).size.y
+	_check(crate.mass > 20.0 and c.max_stage_now() >= 3 and h1 < 0.4 * 0.6 and top < 0.4 - 0.1 and mi.mesh != box.crumple._meshes[0]["src"],
+		"a full crate (%.1f kg) on the box: stage %d (flattened %s), the mesh deformed, collision %.3f m, the crate stands at %.3f m (was 0.400: stacks lower)" % [crate.mass, c.max_stage_now(), c.is_flattened(), h1, top])
+	var dmg := c.damage.duplicate()
 	for bb in crate.bottles():
 		bb.queue_free()
 	crate.queue_free()
 	await _frames(60)
-	_check(is_equal_approx(c.squash, sq) and absf(c.box_height() - 0.4 * (1.0 - sq)) < 0.001, "the crush lasts after the crate is gone (squash %.3f)" % c.squash)
+	_check(c.damage == dmg and absf(PsxPlayer.body_aabb(box).size.y - h1) < 0.003, "the crumple lasts after the crate is gone (height %.3f m)" % PsxPlayer.body_aabb(box).size.y)
 	await _frames(90)
-	_check(box.sleeping and not c.is_physics_processing(), "a resting box runs no crush process (sleeping %s, process %s)" % [box.sleeping, c.is_physics_processing()])
+	_check(box.sleeping and not c.is_physics_processing(), "a resting box runs no crumple process (sleeping %s, process %s)" % [box.sleeping, c.is_physics_processing()])
 	box.queue_free()
-	# a hard throw dents, a gentle one does not
+	# a hard throw crumples the face that hit the wall, a gentle one does not
 	var wall := _wall(O + Vector3(5.0, 0.5, 0), Vector3(0.2, 1.0, 2.0))
 	var res: Array = []
 	for v in [2.0, PsxPlayer.THROW_MAX]:
@@ -141,11 +139,18 @@ func _boxes() -> void:
 		await _frames(2)
 		sb.linear_velocity = Vector3(v, 0, 0)
 		await _frames(40)
-		res.append([v, 0.5 * sb.mass * v * v, sb.crush.dent_depth, sb.crush.dent_dir])
+		var best := 0.0
+		var bz := -1
+		for z in sb.crumple.zone_count():
+			if sb.crumple.damage[z] > best:
+				best = sb.crumple.damage[z]
+				bz = z
+		var n := sb.crumple.n
+		res.append([v, 0.5 * sb.mass * v * v, best, bz / (n * n) if bz >= 0 else -1])
 		sb.queue_free()
 		await _frames(2)
-	_check(res[0][2] == 0.0 and res[1][2] > 0.005 and res[1][3].x < -0.9,
-		"throws at the wall: %.1f m/s (%.1f J) no dent (%.3f m); %.1f m/s (%.1f J, charged throw) dent %.3f m into the box (dir %s: into the face that hit the wall; dent from %.0f J)" % [res[0][0], res[0][1], res[0][2], res[1][0], res[1][1], res[1][2], res[1][3], cst.f("dent_energy")])
+	_check(res[0][2] == 0.0 and res[1][2] >= 1.0 and res[1][3] == 0,
+		"throws at the wall: %.1f m/s (%.1f J) no crumple; %.1f m/s (%.1f J, charged throw) stage %.2f on face %d (+x: the face that hit the wall; stage 1 from %.0f J/m^2)" % [res[0][0], res[0][1], res[1][0], res[1][1], res[1][2], res[1][3], cst.of("box", "impact_stage1")])
 	wall.queue_free()
 
 
@@ -298,24 +303,23 @@ func _ride_along() -> void:
 	bucket.gravity_scale = 0.0
 	bucket.on_pickup()
 	bucket.angular_damp = 8.0
-	var hand0: Vector3 = bucket.global_transform * bucket.bail.grip
+	var hand0: Vector3 = bucket.bail.grip_world()
 	var max_swing := 0.0
 	var max_grip_err := 0.0
 	for f in 150:
 		var t := float(f) / 60.0
 		var hand := hand0 + Vector3(0, minf(0.8, t * 1.6), 0) + Vector3(minf(1.2, t * 1.5) if f < 80 else 1.2, 0, 0)
-		var target := bucket.hold_target(hand)
-		bucket.linear_velocity = ((target - bucket.global_position) * 15.0).limit_length(6.0)
+		_carry(bucket, hand)
 		await physics_frame
 		max_swing = maxf(max_swing, bucket.bail.swing_deg())
 		if f > 100:
-			max_grip_err = maxf(max_grip_err, (bucket.global_transform * bucket.bail.grip).distance_to(hand))
+			max_grip_err = maxf(max_grip_err, bucket.bail.grip_world().distance_to(hand))
 	var drift := 0.0
 	for i in cans.size():
 		drift = maxf(drift, (bucket.global_transform.affine_inverse() * cans[i].global_position).distance_to(rel0[i]))
 	_check(c.contents().size() == 2 and cans.all(func(x): return x.carrier == c and x.freeze) and drift < 0.02,
 		"carried 1.2 m across and 0.8 m up: both cans ride inside (captured %d, frozen, drift %.4f m)" % [c.contents().size(), drift])
-	_check(max_swing > 3.0 and max_grip_err < 0.08 and absf(bucket.mass - (0.5 + cans[0].mass + cans[1].mass)) < 0.001,
+	_check(max_swing > 3.0 and max_swing < 60.0 and max_grip_err < 0.08 and absf(bucket.mass - (0.5 + cans[0].mass + cans[1].mass)) < 0.001,
 		"it hangs by the bail and swings behind the hand (max swing %.1f deg, grip to hand %.3f m after it settles), mass with the cans %.2f kg" % [max_swing, max_grip_err, bucket.mass])
 	# a hard tip throws them out
 	bucket.on_drop()
@@ -329,6 +333,12 @@ func _ride_along() -> void:
 	bucket.queue_free()
 	await _frames(2)
 	_check(cst.f("ride_max_accel") > 0.0, "ride-along preset: capture below %.2f m/s, jolt limit %.0f m/s^2" % [cst.f("ride_capture_speed"), cst.f("ride_max_accel")])
+
+
+## Carry like the player: the joint carry (a bucket's bail, physics QA job 4) or the old velocity drive.
+func _carry(b: PsxProp, hand: Vector3) -> void:
+	if b.carry_by_joint(hand, 1.0 / 60.0) < 0.0:
+		b.linear_velocity = ((b.hold_target(hand) - b.global_position) * 15.0).limit_length(6.0)
 
 
 # ------------------------------------------------------------------ nesting
@@ -350,8 +360,9 @@ func _nesting() -> void:
 	outer.freeze = false
 	outer.gravity_scale = 0.0
 	outer.on_pickup()
+	var h0: Vector3 = outer.bail.grip_world()
 	for f in 60:
-		outer.linear_velocity = Vector3(1.0, 0.5, 0)
+		_carry(outer, h0 + Vector3(1.0, 0.5, 0) * float(f + 1) / 60.0)
 		await physics_frame
 	var dy2 := inner.global_position.y - outer.global_position.y
 	_check(absf(dy2 - 0.14) < 0.01 and inner.carrier == outer.container, "carried, the nested bucket rides along (%.3f m above)" % dy2)

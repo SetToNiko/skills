@@ -110,10 +110,16 @@ func brush(push: Vector3) -> void:
 	press(push.normalized(), preset.f("brush_dent") * preset.f("dent_max"))
 
 
+## Game event (physics QA job 1): dented(amount) when a hit (not a brush) presses the skin in.
+signal dented(amount: float)
+
+
 ## Press the skin in along `world_dir` by `amount` (fraction; it springs back).
 func press(world_dir: Vector3, amount: float) -> void:
 	if skin == null or world_dir.length() < 0.001:
 		return
+	if amount >= 0.08:
+		dented.emit(amount)
 	dent_dir = (skin.global_basis.inverse() * world_dir).normalized()
 	dent = maxf(dent, clampf(amount, 0.0, 0.6))
 	_dent_v = 0.0

@@ -164,6 +164,11 @@ func pick_hint() -> String:
 	return "E take the hose"
 
 
+## Game events (physics QA job 1): uncoiled() (the hose leaves the hook), coiled() (back on it).
+signal uncoiled_hose()
+signal coiled()
+
+
 ## Player hook: E on the coil uncoils it and hands over the nozzle.
 func pick_target(_player: Node) -> RigidBody3D:
 	if uncoiled:
@@ -178,6 +183,7 @@ func uncoil() -> RigidBody3D:
 		return nozzle
 	uncoiled = true
 	var parent := get_parent()
+	uncoiled_hose.emit()
 	# the nozzle: a copy of the GLB node as its own small prop, with a box around its mesh
 	var nz := Nozzle.new()
 	nz.name = "%s_Nozzle" % name
@@ -296,6 +302,7 @@ func coil_back(player: Node = null) -> void:
 	uncoiled = false
 	if coil != null:
 		coil.visible = true
+	coiled.emit()
 	if nozzle_node != null:
 		nozzle_node.visible = true
 	if _shape != null:

@@ -31,7 +31,7 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxBuilding` (@tool Node3D) | a building from ALL grid kits (manifest kit "building": core + components): pieces as children, ONE StaticBody3D with one box per piece (or per collision part), decal fade |
 | `PsxBuildingPiece` (@tool MeshInstance3D) | one kit piece: shares the GLB mesh (+ its child meshes), snaps its pivot to the grid and its rotation to 5 degree steps on every axis (or to a host's mount), `inside` interior/exterior on walls, `track` (leaves), `cell` (window card) |
 | `PsxBuildingPart` (RigidBody3D, frozen kinematic) | base of a building's interactive bodies: `use()` (E / Q), `smash()` (B), `hint()`, `outline_root()` |
-| `PsxBuildingLeaf` (PsxBuildingPart) | a door leaf's own body: sliding (track limit) or hinged (swing 0..100 deg outward); 10a: pushed along its track by the player (`push_by`) and by touching props (contact monitor), stops on its frame's `locked`; `push()`, `shut()` |
+| `PsxBuildingLeaf` (PsxBuildingPart) | a door leaf's own body: sliding (track limit) or hinged (swing 0..100 deg outward); 10a: pushed along its track by the player (`push_by`) and by touching props (contact monitor), stops on its frame's `locked`; `push()`, `shut()`  Physics QA job 2: a PHYSICS DOOR (`door`: PsxJointDoor; hinge / slider joint, motor, latch) |
 | `PsxBuildingCrank` (PsxBuildingPart) | the awning crank rod's body (10a, `psx_interact` "crank"): hold E (`use()` / `release()`), mouse wheel (`wheel(sign)`), Q cranks to the end; sets the awning's `extended` |
 | `PsxAwning` (static) | awning retract geometry (10a): `reach_of(mesh)` (roller -> front bar), `retract_canvas`, `retract_bracket` (arm folds about its shoulder), `retract_box` |
 | `PsxSignLightPreset` (PsxFlickerPreset) | sign light + panel glow + flicker + one dark panel (10a, S6); default `sign_light.tres` |
@@ -43,7 +43,10 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxPoleSign` (Resource) | one sign mount of a PsxPole: `height` (bottom edge), `angle`, `cell` |
 | `PsxPolePreset` | pole placement numbers (single values): grid, crossarm top / spacing, bolt start / spacing / gaps, sleeve height / clearance, strap band / inset, plate height; default `pole.tres` |
 | `PsxFixture` (@tool StaticBody3D) | a fixture-tier asset (`PsxKit.fixture`): static, one box per collision part, footprint grid snap; behaviours from its extras (step 6): light fitting (SOCKET_light + psx_tube), hinge / toggle parts, psx_spin, switch groups, building power; `root_node` (one GLB root: "WallSwitch") |
-| `PsxFixturePart` (PsxBuildingPart) | a fixture's moving part body (psx_interact "hinge" / "toggle"), child of its mesh node: lid, breaker lever (psx_power_main), wall switch (psx_switch_group) |
+| `PsxFixturePart` (PsxBuildingPart) | a fixture's moving part body (psx_interact "hinge" / "toggle"), child of its mesh node: lid, breaker lever (psx_power_main), wall switch (psx_switch_group)  Hinge parts are physics doors (PsxJointDoor: profile "lid" / "fridge" with a spring) |
+| `PsxJointDoor` (Node) | physics QA job 2: a reusable physics door on any RigidBody3D: HingeJoint3D / SliderJoint3D to an anchor body (no collision with it), limited-torque motor (`open`, `close`, `toggle`, `set_open(t)`, `drive_to`), latch at rest (frozen), stall -> `blocked`, spring close, rest hold; events opened / closed / latched / unlatched / blocked |
+| `PsxDoorPreset` | masses, torques / forces, damping, fridge spring, latch tolerance, ease, stall and give-up times, the player's push; default `door.tres` |
+| `PsxEventBus` (Node, autoload `PsxEvents`) | physics QA job 1: the global game-event bus `event(name, source, data)`; `send()`, `forward(node)`, `log`, `counts`, `find()`; `res://psx/EVENTS.md` lists every event and API |
 | `PsxFluorescentPreset` (PsxFlickerPreset) | fluorescent light + flicker + dead tube; default `fluorescent.tres` |
 | `PsxFixturePreset` | fixture part speeds, meter dial speed, building reach; default `fixture.tres` |
 | `PsxBuildingDecal` (@tool) | a kit decal: sticks to the nearest wall face (floor decals `psx_decal_floor`: lies flat on the nearest floor face), 1/16 m steps, `mirror`, fades in above `psx_decal_threshold` (0 = always visible) |
@@ -56,9 +59,11 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxCrate` (PsxProp) | bottle crate: `psx_collision_parts` (Array or JSON string) + interlock rim, `SOCKET_slot_<i>` slots with frozen bottle props, `fill`, `spill()`, `release()`, mass = empty + bottles, `carryable()` |
 | `PsxContainer` (Node) | built by PsxProp for `psx_container`: water (`water_l`, `pour_at(hit, l)`, disc, spill), ride-along contents (`capture`, `release`, `contents()`), nesting (`psx_nest_offset`); reusable for the fridge, bike basket, register drawer |
 | `PsxContainerPreset` | water density, spill rates and drops, ride-along capture speed / jolt limit, nest reach, bail carry limit and swing; default `container.tres` |
-| `PsxCrush` (Node) | built by PsxProp for `psx_crush` (cardboard boxes): lasting squash under a load on the top (collision box shrinks: stacks lower) and lasting dent from hard hits, shader box mode |
+| `PsxCrush` (Node) | built by PsxProp for `psx_crush` (cardboard boxes): lasting squash under a load on the top (collision box shrinks: stacks lower) and lasting dent from hard hits, shader box mode  Replaced by PsxCrumple on props with psx_physics "crumple" (the boxes) |
+| `PsxCrumple` (Node) | physics QA job 3: crumple zones (psx_physics "crumple"): box_face_grid / cyl_angle_z zone maps, stage per zone from load or impact per contact area, mesh vertices deformed (own ArrayMesh), convex-hull collision, events crumpled / flattened; `prop.crumple` |
+| `PsxCrumplePreset` | zones (live), stages, load spread, crush rate, load mass ratio, player weight, profiles box / keg / can (load and impact stage-1 / pancake per m^2, max stage, full factor, squash, dent); default `crumple.tres` |
 | `PsxCrushPreset` | load start / full kg, squash max, full-box factor, dent energy / depth / radius; default `crush.tres` |
-| `PsxBail` (Node) | built by PsxProp for `psx_interact` "bail": a held container hangs from the hand and swings (pendulum), the bail points up; `PsxProp.carry_max()`; `setup_point(prop, point, preset)`: a hang point without a bail mesh (sack knot, folded umbrella) |
+| `PsxBail` (Node) | built by PsxProp for `psx_interact` "bail": a held container hangs from the hand and swings (pendulum), the bail points up; `PsxProp.carry_max()`; `setup_point(prop, point, preset)`: a hang point without a bail mesh (sack knot, folded umbrella)  Physics QA job 4: a bail with psx_joint "hinge_child" (the bucket) is carried by JOINTS (bail body on a hinge, pin to a velocity-driven hand body) |
 | `PsxCounter` (@tool Node3D) | a counter run (kit "counter"): modules = `PsxFixture`s chained through `SOCKET_end` (`psx_chain_end`); only the run origin snaps; `holders()`, `chain_xf(i)`, `worktop_y()` |
 | `PsxHolder` (Node3D) | a static box holder: `contents()` (bodies whose collision centre is inside); baskets, the fridge cavity, register compartments |
 | `PsxLanes` (Node3D) | frozen lane stock of a fixture from `SOCKET_lane_*` (`psx_lane_family`); `set_open()`, `in_lanes()`, `shelf_items()` |
@@ -317,12 +322,118 @@ contract, not only an effect. A future game must be able to react to it and trig
 - Q14 (`_update_shield` each physics frame and at once on pick-up / drop / grab / let go): an exception for every body of `attached_bodies()`; a body no longer attached keeps it until `release_delay_s` has passed AND it no longer overlaps the capsule (`overlaps()`: a shape query; queries ignore exceptions). `shielded(b)`.
 - Measured (player_qa_test): a can 1.5 m in front on the floor is 2.15 m from the eye (taken), 2.0 m (2.53) not; assist at 0.20 m beside a can yes, 0.32 no; 3.00 / 5.40 m/s walk / sprint; register 12 kg 1.80 m/s, full bucket 10.5 kg 2.02 m/s; crouch eye 0.95 after 9 frames (frame 3 at 1.38); every manifest prop held + turned 180 deg, both vehicles grabbed from 3 places, office chair / full keg pushed: the player moves 0.0000 m.
 
+## Game events bus (physics QA pass job 1, 2026-12-16)
+- Autoload `PsxEvents` (`res://psx/psx_events.gd`, class `PsxEventBus`; the template `project.godot` has it,
+  `psx-godot.sh sync --code` adds it to older projects). `event(name, source, data)`; `log` (last 256), `counts`,
+  `find(name, source)`, `clear()` (tests). Behaviours call the static `PsxEventBus.send(name, source, data)` (finds the
+  autoload or makes one under the root; tool scripts and `-s` test scripts work) or `PsxEventBus.forward(node, only,
+  source)`: re-emits the node's own script signals with the argument names as data keys (idempotent, by meta).
+- Wired: every PsxProp signal (forward in `build()`: shattered, broke, struck, part_opened, picked_up, dropped, thrown and
+  the subclass ones: crate spilled / bottle_taken, umbrella opened_changed / hung, hose uncoiled_hose / coiled, soft cap
+  crushed / popped, sack dented, vending dispensed / sold_out / glass); PsxContainer spilled / contents_changed / filled
+  (source the prop); PsxBuilding power_changed / glass_broken / glass_restored / padlock_popped; PsxFixture glass,
+  power_broke / power_restored; PsxFixturePart toggled; PsxBuildingTap water_toggled; PsxBuildingCrank extended_changed;
+  PsxVehicle, PsxRegister, PsxCrush (source the prop); PsxLookStock promoted; PsxImpact `impacted` (every classified or
+  used hit, with `broke`); PsxStock `stock_woken`; PsxLanes lanes_opened / lanes_closed; PsxFlicker burst; PsxWind
+  gusted; the PsxTuning watcher deterioration_changed; doors, crumple, bail (below). The player emits picked_up /
+  dropped / thrown on the prop and on itself.
+- APIs added: `PsxImpact.apply_impact(collider, energy, point, normal, shape, source)`, `PsxProp.apply_impact()`,
+  `is_broken()`, `stood_on()`; `PsxPlayer.pick_up(b)`, `drop()`; `PsxContainer.fill_level()`; `PsxBuildingTap.set_running(on)`;
+  `PsxBuilding.is_powered()`; `PsxBuildingCrank.set_extended(e)`. EVENTS.md is the full list.
+- Pitfall: do not both forward a signal and send it yourself (doubles). PsxImpact sends only `impacted`; the receivers
+  emit their break events. Chatty events (`struck`, `impacted`) are filtered by listeners, not at the source.
+- Open (job 7): `stock_disturbed(point, energy, promoted)` and `promote_area(point, radius)` with the look-only stock.
+
+## Physics doors (physics QA pass job 2, agreed design Q13)
+- `PsxJointDoor` (Node, internal child "Door" of the door body) drives any RigidBody3D: kind "hinge" (HingeJoint3D)
+  or "slide" (SliderJoint3D) to an `anchor` (the building's static body, the fixture; null = world). VALUE = degrees /
+  metres from `zero_xf` about `axis` through `pivot`; `rest` closed, `open_value`, limits lo..hi (the JOINT stops it).
+  The owner gives `speed` / `can_open` / `on_value` (shows the value: `piece.set_swing` / `set_slide`, the fixture
+  node's `set_angle`) / `spring_hold` Callables.
+- Latched (closed, frozen kinematic at rest, no joint): stops the player and props, costs nothing. `open()` unlatches
+  (a new joint at the rest pose) and drives a LIMITED motor: torque / force from the preset (impulse = effective inertia
+  about the hinge x rate change, clamped to torque x dt), speed from the owner (building `hinge_speed` / `leaf_speed`,
+  fixture `hinge_speed` / `door_speed`), eased over `ease_range` before the target. Arrived: velocity zeroed, a weak
+  REST HOLD (15 % torque) keeps it there (it drifted 1 deg off the stop without). Stall: slower than `blocked_speed` of
+  its speed for `blocked_s` -> `blocked(by, value)` (by = a colliding body), the motor gives up after `give_up_s`.
+  Back within `latch_tolerance` of rest (driven shut, or swung / pushed shut after it was 2x the tolerance away) ->
+  `closed` + `latched`. `spring` (fridge): `spring_hold()` s (fixture `self_close_delay`) after it reached open a damped
+  spring pulls it shut (replaces the timer; `self_close_speed` unused).
+- No wall clipping: the door body has a collision exception with its anchor (frame + walls of the building: they are
+  one static body) and with the other leaves of its frame and all their fittings; the joint limits stop it.
+- PsxBuildingLeaf: the leaf body is `top_level` (the piece follows the body, not the other way round); hinged leaves
+  profile "leaf" (15 kg, 60 N m), sliding "slide" (20 kg, 150 N); the player's walk pushes a sliding leaf along its track
+  (`push_by` -> impulse up to `player_push` x dt; it unlatches), an UNLATCHED hinged leaf at the contact point; a latched
+  one stops him. Loose props touching a sliding leaf drag it along (their contact velocity along the axis, as before).
+  PsxFixturePart hinge parts: profile "lid" (breaker lid, 0.5 kg, 3 N m) / "fridge" (8 kg, 30 N m, spring); `state` =
+  unlatched; the fridge lanes and the lid covers follow latch / unlatch.
+- Measured: store-room leaf to 99.9..100.1 deg in ~1.0 s (motor 120 deg/s eased), pushed hard past the stop it holds
+  (< 101.5); sliding leaf 0.749..0.751 m in 0.85 s; the player walking diagonally slides a leaf 0.20 m in 0.25 s (was
+  0.39: it has mass now) to ~0.73; a door swinging into the standing player stalls (blocked) and moves him < 2 cm; a
+  120 kg box stalls it; fridge: opened in ~0.8 s, latched ~5 s later (hold 4 s).
+- Jolt pitfall (measured): a HingeJoint3D measures its angle the OTHER way round from a positive rotation about the
+  joint's z: limits for a value range lo..hi are lower = -hi, upper = -lo (PsxJointDoor, PsxBail do this).
+- Not physics yet: the trolley handle fold (its body is the vehicle's compound shape driven by the PsxVehicle wheel
+  solver; a jointed dynamic handle would fight it) and cabinet / wardrobe doors (no asset yet; PsxJointDoor is the
+  component to use: anchor = the cabinet's PsxProp body).
+
+## Crumple zones (physics QA pass job 3, agreed design Q1-Q3)
+- Contract (glTF extras, re-exported 2026-12-16): `psx_physics` "crumple", `psx_crumple_zones` [3, 3] (the mesh grid;
+  the engine's zone count is the preset `zones`, live), optional `psx_crumple_zone_map` "cyl_angle_z" (keg, cans) with
+  `psx_crumple_band_z` [z0, z1] (Blender z = body y) and `psx_crumple_segments`; boxes default to "box_face_grid".
+  Profile: `psx_crumple_profile` if exported (none yet: exporter could add "box" / "keg" / "can"), else box for the box
+  map, can for a cylinder of <= 1 kg empty, keg above.
+- `PsxCrumple` (PsxProp builds it before PsxCrush; a crumple prop gets no PsxCrush): zones (box 6 x n x n, cylinder
+  n rings x 3 sectors + 1 axial), damage per zone in stage units; `stage_of(x)` = 1 + (stages - 1) x log(x / s1) /
+  log(sp / s1) between the profile's stage-1 and pancake values (x = kg / m^2 for loads, J / m^2 for impacts; a full
+  prop x full_factor). Loads hold their stage on the covered zones (`load_spread` per ring to the rest), growing at
+  `crush_rate`; impacts add (35 % to neighbours). Contact area = the smaller collision footprint of the two across the
+  direction (`contact_area`), the player's `foot_area`, `default_area` for B.
+- Deformation: the original vertex arrays are kept; each change rebuilds one ArrayMesh per mesh (materials, overrides
+  and instance uniforms stay on the MeshInstance3D; tangents dropped); the collider becomes a ConvexPolygonShape3D of
+  the deformed vertices (back to the original shape on reset). Box: the top / bottom face damage squashes each column
+  (box_squash at the last stage) with a side bulge; side zones dent in (box_dent of the half size). Cylinder: the axial
+  zone compresses the band (above it moves down; the wall wrinkles out), radial zones dent in; a side load squeezes
+  both sides.
+- No bounce / no sinking: physics material bounce 0, friction 0.9 (absorbent); while loaded the prop weighs at least
+  load / `load_mass_ratio` (4) in the SOLVER (Jolt let a 1 kg box under a 21.8 kg crate sink 4.6 cm into the floor and
+  pop back up: 8 upward moves; with the ratio: 6 mm, no rise); a heavy body landing on it raises it at once
+  (body_entered).
+- Measured: 3 stacked empty Box_Large + a full TallBeer crate (21.8 kg) dropped: the top box pancakes (stage 4,
+  flattened), the two below stage 3, the crate rests at 0.21 m (stack 1.2), no rise; charged throw (6.5 m/s, 8.5 J) into
+  a wall: stage 1.56 on the face that hit; 2 / 4 m/s: none; the keg: six 1000 J hits -> stage 2 (max), never flat;
+  a can stood on (75 kg on its 0.0034 m^2 top) flattens in ~0.8 s.
+- Events: `crumpled(zone, stage, energy)` (energy: J of a hit, kg of a load), `flattened()`; API apply_crumple,
+  get_stage, zone_count, zone_at, apply_impact, apply_load, is_flattened, max_stage_now, reset.
+- Gym station 11's crate button and the Zoo label read the collision top / `crumple` now (no `crush` on boxes).
+
+## Bucket bail carry (physics QA pass job 4, agreed design Q4)
+- Contract: the bail node `psx_joint` "hinge_child", `psx_bail_pivot` (Blender, bucket space), `psx_axis` "X",
+  `psx_min` / `psx_max` -61 / 61, `psx_rest` 61 (the node's rest rotation: lying on the rim), child `SOCKET_bail_grip`
+  (`psx_grip` "pin", bail-node space (0, 0.15, 0)).
+- On pick-up (PsxBail.jointed): a bail body (RigidBody3D, `bail_mass` 2 kg, `bail_inertia` 0.2, no collision) at angle 0
+  on a HingeJoint3D to the bucket at the pivot (limits psx_min..psx_max), a PinJoint3D from its grip to a HAND body
+  (dynamic 60 kg, gravity 0, rotation locked, no collision) that the player moves by velocity: braking approach
+  (min(hand_speed 3, sqrt(2 a d), 15 d)) plus the hand point's own velocity, changed at most `hand_accel` 6 m/s^2. The
+  bucket hangs with gravity; its swing is damped RELATIVE to the hand (`hang_damping` 3 / 2; half of it as angular
+  damping of bucket and bail). The player calls `PsxProp.carry_by_joint(hand, delta)` instead of driving the velocity
+  (it returns the joint stretch for the stuck-drop rule). Put down: joints and bodies freed, the bail mesh falls back to
+  psx_rest over `bail_fall_s`. Events `carried`, `put_down` (bus).
+- Jolt pitfalls (measured): a kinematic hand moved by setting its position (AnimatableBody3D or frozen kinematic) made
+  the pin lag up to 0.28 m; a velocity-driven dynamic hand keeps it < 2 cm. A bail body with its real tiny inertia
+  (a 3 cm sphere) let the hinge separate 0.18 m and the bucket swing over the top; inertia 0.2 -> 1.5-2 cm under 3 m/s
+  jerks. Without the acceleration limit the instant walk start whips the full bucket to 70-90 deg and it spills.
+- Measured (full bucket 10.5 kg): lifted, the grip stays within 1.5 cm of the hand body, the bail on its pivot < 1 cm,
+  the player does not move; walk 1 s and stop: swing 59 deg (spill angle 60: no water lost), pivot < 1 cm.
+- Sacks and umbrellas (setup_point, no psx_joint) keep the pendulum model.
+
 ## B0 stock benchmark (physics QA pass job 0, 2026-12-16; `bench/stock_bench.tscn`, `tests/bench_physics_stock.gd`)
 - The multi level's frozen stock (1346 items: 1034 shelf, 240 crate bottles, 72 fridge lanes) harvested from the level (cached `res://bench/stock_layout.json`; delete it after the level changes) on one static body of 2 cm boards under each 0.6 m item group; one variant at a time under the same camera: 1 frozen real props (as today), 2 `PsxLookStock`, 3 sleeping real props (`sleeping = true` after add). Physics = `Performance.TIME_PHYSICS_PROCESS` median over 240 frames after 60 settle frames.
 - Headless (RTX 4070 laptop, Godot 4.7.2 Jolt): none 1.4 ms; frozen 5.2 ms; look-only 1.8 ms; sleeping 1.3 ms median but mean 4.6 / peak 15 ms (periodic spikes); nodes 178 / 6082 / 406 / 6082; memory +29 / +18 / +29 MB; build 0.91 / 0.71 / 0.90 s; one item to a moving prop: unfreeze / wake 0.003 ms, look-only promote 0.6 ms (a PsxProp build). Windowed: draw calls 8 / 26 / 41 / 30 (Godot batches identical meshes itself: MultiMesh does not lower them here), ~230 fps all, a 0.74 s first-frame stall for the MultiMesh shaders.
 - Pitfalls: headless (dummy renderer) keeps no MultiMesh instance data (`get_instance_transform` returns nothing useful): test the item's `alive` flag. A held prop pulled out of a look-only row promotes the stock its path runs into (approach speed >= wake_speed_prop, as `PsxStock.touching`); the bench has no shelf boards above items, so a pick from a middle shelf promotes up to ~10.
 
 ## Tests
+- `tests/physics_qa_test.gd` (physics QA run A, part A): the PsxEvents autoload; store-room leaves (latched, motor to 100 deg, the stop holds when pushed, set_open == use, close + latch events, the player stopped by a latched door, a door swinging into the player stalls and moves him < 2 cm, a 120 kg box stalls it), a sliding leaf on its SliderJoint3D, the fridge spring and latch, the breaker lid; crumple (zones live 3 -> 2 -> 3, apply_crumple events, a crate on 3 boxes pancakes the top one without bounce or sinking, hull height, a thrown box vs apply_impact, hits add up, the keg max stage, a can stood on flattens); the bail carry (joints, grip, pivot, swing < 60 deg, water kept, the player still, drop); events + APIs of impacts, containers, power, deterioration, pick-up / drop / throw, vehicle grab, crate bottle, umbrella.
 - `tests/player_qa_test.gd` (physics QA job 1): reach, aim assist (in / beyond the radius, frozen props and vehicles never offered), sprint and its no-sprint cases, the full-bucket slowdown, crouch (eye ease, capsule, speed, reach from the lowered eye, blocked under a 1.25 m overhang, stands when out), Q14 for every manifest prop, both vehicles from 3 places, heavy props pushed, the release rules. Pitfalls met: a PsxProp's mass is set by `build()` in `_ready` (check `carryable` after add_child); teleporting the player while he holds a prop drops it (> 0.5 m from the hand); aim the camera level before `_pickup_or_drop` in tests (a ray on the register's drawer toggles it instead of lifting).
 - `tests/bench_physics_stock.gd`: the B0 bench in auto mode (table) + honesty checks (same counts, no bodies in variant 2, promotion at the exact transform, aim + E, a thrown can promotes only what it hits and its neighbours).
 - `tests/multi_level_test.gd` (step 10b): the multi level at (37, 0, -23): counts per the plan, staff gap, aisles, door clear, state, crate stacks after 10 s, nothing through the floor, frame time (run windowed for fps / draw calls), the player from the pavement over the step through the open door half, breaker -> sign + fittings, tap -> buckets.

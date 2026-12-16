@@ -436,7 +436,11 @@ func _mixed() -> void:
 	var gm := wg.get_active_material(0) as BaseMaterial3D
 	_check(gm != null and gm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and gm.render_priority == 1 and gm.cull_mode == BaseMaterial3D.CULL_BACK,
 		"glass material: alpha blend, render priority %d" % (gm.render_priority if gm else -1))
-	var nm := noren.get_active_material(1)
+	# QA re-export: the cloth is in 3 panel children (psx_cloth "chain"); old exports: surface 1 of the piece
+	var nm := noren.get_active_material(1) if noren.mesh.get_surface_count() > 1 and noren.kids().is_empty() else null
+	for k in noren.kids():
+		if nm == null and String(k.name).contains("Panel"):
+			nm = k.get_active_material(0)
 	_check(PsxWind.sways(nm) and nm.get_meta("psx_two_sided", false) and (nm as ShaderMaterial).shader.code.contains("cull_disabled"),
 		"noren cloth stays double-sided (the wind version of its material, PsxClothWind)")
 
@@ -464,13 +468,13 @@ func _mixed() -> void:
 	for f in 30:
 		await physics_frame
 	var moved := mb.global_transform.basis.inverse() * (lo.global_position - x0)
-	_check(is_equal_approx(outer.slide, 0.75) and absf(moved.x - 0.75) < EPS and absf(moved.z) < EPS,
+	_check(absf(outer.slide - 0.75) < 0.003 and absf(moved.x - 0.75) < 0.003 and absf(moved.z) < EPS,
 		"outer leaf: use -> slides %.3f m (limit 0.75) in %.2f s and stops there (body moved %s)" % [outer.slide, t, moved])
-	_check(mb.relative(outer).origin.distance_to(Vector3(1.753, 0.043, -0.06)) < EPS, "outer leaf open: %s, still in its track" % mb.relative(outer).origin)
+	_check(mb.relative(outer).origin.distance_to(Vector3(1.753, 0.043, -0.06)) < 0.003, "outer leaf open: %s, still in its track" % mb.relative(outer).origin)
 	li.use()
 	while li.moving():
 		await physics_frame
-	_check(is_equal_approx(inner.slide, -0.75), "inner leaf: use -> slides to %.3f (limit -0.75)" % inner.slide)
+	_check(absf(inner.slide + 0.75) < 0.003, "inner leaf: use -> slides to %.3f (limit -0.75)" % inner.slide)
 	li.use()
 	while li.moving():
 		await physics_frame
@@ -1015,7 +1019,7 @@ func _doors() -> void:
 		if f == 15:
 			s_mid = outer.slide
 	Input.action_release("move_forward")
-	_check(s_mid > 0.05 and is_equal_approx(outer.slide, 0.75) and lo.is_open and is_equal_approx(inner.slide, 0.0),
+	_check(s_mid > 0.05 and absf(outer.slide - 0.75) < 0.03 and lo.is_open and is_equal_approx(inner.slide, 0.0),
 		"player push: walking against the outer leaf slides it (%.2f m after 0.25 s) to its limit %.2f (track 0..0.75); the inner leaf stays" % [s_mid, outer.slide])
 	lo.close_now()
 	await physics_frame
@@ -1165,6 +1169,8 @@ func _storeroom() -> void:
 	_check(aimed == hasp and is_equal_approx(lr.bar, 170.0) and tip1.x > tip0.x + 0.15 and absf(tip1.y - tip0.y) < EPS,
 		"E on the bar (aimed %s): flips to %.1f deg in %.2f s, its tip moved from x %.3f to %.3f (off the staple)" % [aimed.name if aimed else "nothing", lr.bar, t, tip0.x, tip1.x])
 	var edge0 := b.global_transform.affine_inverse() * (lr.global_transform * Vector3(-0.559, 1.0, 0))
+	player.teleport(b.global_transform * Vector3(0.65, 0, 2.5))   # out of the swing (a physics door stalls on the player, QA job 2)
+	await physics_frame
 	br.use()
 	t = 0.0
 	while br.moving() and t < 5.0:
@@ -1175,14 +1181,14 @@ func _storeroom() -> void:
 	var rr1 := b.relative(lr)
 	var ang := rad_to_deg(rr.basis.x.signed_angle_to(rr1.basis.x, Vector3.UP))
 	var edge1 := b.global_transform.affine_inverse() * (lr.global_transform * Vector3(-0.559, 1.0, 0))
-	_check(is_equal_approx(lr.swing, 100.0) and absf(absf(ang) - 100.0) < 0.01 and edge1.z > edge0.z + 0.5 and rr1.origin.distance_to(rr.origin) < EPS and br.is_open,
+	_check(absf(lr.swing - 100.0) < 0.3 and absf(absf(ang) - 100.0) < 0.3 and edge1.z > edge0.z + 0.5 and rr1.origin.distance_to(rr.origin) < EPS and br.is_open,
 		"right leaf: E -> swings %.2f deg (turned %.2f) in %.2f s and stops; free edge out to the street z %.3f -> %.3f, hinge kept" % [lr.swing, ang, t, edge0.z, edge1.z])
 	var bl_edge0 := b.global_transform.affine_inverse() * (ll.global_transform * Vector3(-0.559, -1.0, 0))
 	bl.use()
 	while bl.moving():
 		await physics_frame
 	var bl_edge1 := b.global_transform.affine_inverse() * (ll.global_transform * Vector3(-0.559, -1.0, 0))
-	_check(is_equal_approx(ll.swing, 100.0) and bl_edge1.z > bl_edge0.z + 0.5 and absf(bl_edge1.y - bl_edge0.y) < EPS,
+	_check(absf(ll.swing - 100.0) < 0.3 and bl_edge1.z > bl_edge0.z + 0.5 and absf(bl_edge1.y - bl_edge0.y) < EPS,
 		"left leaf (turned 180): swings %.1f deg, outward too (free edge z %.3f -> %.3f)" % [ll.swing, bl_edge0.z, bl_edge1.z])
 	_check(hasp.hint() == "close the doors first", "bar cannot close while a leaf is open: '%s'" % hasp.hint())
 

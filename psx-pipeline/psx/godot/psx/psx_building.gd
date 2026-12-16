@@ -79,6 +79,10 @@ var powered := true
 signal power_changed(on: bool)
 ## A pane (a child mesh with psx_impact_class) broke (PsxImpact: break_pane). restore_glass() puts it back.
 signal glass_broken(piece: PsxBuildingPiece, kid: String)
+## Game events (physics QA job 1): the padlock of a store-room door was knocked off (B or a hard hit); restore_glass()
+## put the panes back.
+signal padlock_popped(piece: PsxBuildingPiece)
+signal glass_restored()
 ## The shards of the broken panes and the posters that fell (restore_glass frees them).
 var shards: Array[Node] = []
 
@@ -102,6 +106,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		set_process(true)                  # editor only: follow a PsxSceneState slider (no signal there)
 		return
+	PsxEventBus.forward(self)              # power_changed, glass_broken, padlock_popped on PsxEvents (QA job 1)
 	set_process(false)
 	body = StaticBody3D.new()
 	body.name = "Body"
@@ -170,6 +175,11 @@ func update_lights() -> void:
 
 ## Building power: switch the building's sign lights and panel glow on or off, and tell the fixtures it powers
 ## (signal power_changed: light fittings, wall switches, the meter dial).
+## API (physics QA job 1): the building has power.
+func is_powered() -> bool:
+	return powered
+
+
 func set_powered(on: bool) -> void:
 	powered = on
 	for p in pieces():
@@ -1182,6 +1192,7 @@ func _drop_posters(p: PsxBuildingPiece, kid: String) -> void:
 ## HOOK (Gym, Zoo; like PsxVending.restore_glass): every broken pane comes back (mesh and boxes), the shards and
 ## the fallen posters are removed.
 func restore_glass() -> void:
+	glass_restored.emit()
 	for b in shards:
 		if is_instance_valid(b):
 			b.queue_free()

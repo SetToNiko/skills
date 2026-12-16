@@ -214,6 +214,7 @@ func impact(dv: Vector3) -> void:
 		if _crush.length() > cmax:
 			_crush = _crush.normalized() * cmax
 		_pop_rate = 0.0
+		crushed.emit(_crush.length())
 	_wake()
 
 
@@ -223,6 +224,12 @@ func launch(v: Vector3) -> void:
 	linear_velocity = v
 	_prev_v = v
 	_wake()
+
+
+## Game events (physics QA job 1): crushed(amount) when a hit leaves a lasting crush (amount = crush_amount());
+## popped() when the crush has popped out again after a pick-up.
+signal crushed(amount: float)
+signal popped()
 
 
 ## The lasting crush amount (0 .. crush_max).
@@ -333,6 +340,7 @@ func _physics_process(delta: float) -> void:
 		_crush = _crush.normalized() * a if a > 0.0 else Vector3.ZERO
 		if a <= 0.0:
 			_pop_rate = 0.0
+			popped.emit()
 	# squash under the weight on the crown
 	var t_now := PsxSoftCap.now()
 	var kg := 0.0 if held else _measure_load(delta)

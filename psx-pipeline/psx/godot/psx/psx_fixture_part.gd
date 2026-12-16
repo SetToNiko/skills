@@ -21,6 +21,14 @@ extends PsxBuildingPart
 ## swings shut by itself after self_close_delay at self_close_speed (E again closes it at once). Its fixture's lane
 ## stock can be taken while it is open (PsxFixture.update_lanes on each change). A hit on its glass box at or above
 ## the class's break energy (B: anywhere on the door, to the glass) breaks that pane (PsxFixture.break_glass).
+## Physics QA pass job 2 (Q13): a "hinge" part (breaker lid, fridge door) is a PHYSICS DOOR (PsxJointDoor, profile
+## "lid" / "fridge"): a top-level rigid body on a HingeJoint3D to the fixture (no collision with the fixture or its
+## other parts: the joint limits stop it), E drives a limited-torque motor (PsxDoorPreset), closed it latches (frozen);
+## the fridge door (psx_self_close) closes on a damped SPRING self_close_delay after it reached open (replaces the
+## timer; self_close_speed is no longer used). `state` = unlatched (open); `angle` follows the body.
+## Events (here and on PsxEvents, source = this part): opened(), closed(), latched(), unlatched(), blocked(by, value)
+## (hinge parts); toggled(on) (toggle parts: power lever, switch). API: open(), close(), use(), set_open(t),
+## get_value(), is_latched(), moving().
 
 ## Pick margin (metres) around a part's box.
 const PICK := 0.03
@@ -51,10 +59,81 @@ var panes: Dictionary = {}
 var _rest := Basis()
 var _tw: Tween
 var _close_gen := 0
+## The physics door of a hinge part (null for toggles).
+var door: PsxJointDoor
+
+signal opened()
+signal closed()
+signal latched()
+signal unlatched()
+signal blocked(by: Node, value: float)
+signal toggled(on: bool)
 
 
 func _init() -> void:
 	super()                                   # PsxBuildingPart: frozen kinematic, mass 1000
+
+
+func _ready() -> void:
+	if kind == "hinge":
+		_setup_door.call_deferred()
+
+
+## The physics door of a hinge part: the body at the node's closed pose, the hinge through the node origin.
+func _setup_door() -> void:
+	if not is_inside_tree() or node == null:
+		return
+	set_angle(lo)
+	top_level = true
+	global_transform = node.global_transform
+	if door == null:
+		door = PsxJointDoor.new()
+		door.name = "Door"
+		add_child(door, false, Node.INTERNAL_MODE_BACK)
+		door.opened.connect(func() -> void: opened.emit())
+		door.closed.connect(func() -> void: closed.emit())
+		door.latched.connect(_on_latch.bind(true))
+		door.unlatched.connect(_on_latch.bind(false))
+		door.blocked.connect(func(by: Node, v: float) -> void: blocked.emit(by, v))
+	door.owner_node = self
+	door.zero_xf = node.global_transform
+	door.pivot = node.global_position
+	door.axis = (node.global_basis * (axis * dir)).normalized()
+	door.lo = minf(lo, hi)
+	door.hi = maxf(lo, hi)
+	door.rest = lo
+	door.open_value = hi
+	door.spring = self_close
+	door.speed = func() -> float:
+		return fixture.settings().f("door_speed" if self_close else "hinge_speed") if fixture != null else 120.0
+	door.spring_hold = func() -> float:
+		return fixture.settings().f("self_close_delay") if fixture != null else 4.0
+	door.on_value = set_angle
+	for p in fixture.parts:
+		if p != self:
+			door.add_exception(p)
+	door.setup(self, fixture, "hinge", "fridge" if self_close else "lid")
+
+
+func _on_latch(on: bool) -> void:
+	if on:
+		closed_state()
+		latched.emit()
+	else:
+		state = true
+		if fixture != null:
+			fixture.update_covers()
+			if self_close:
+				fixture.update_lanes()
+		unlatched.emit()
+
+
+func closed_state() -> void:
+	state = false
+	if fixture != null:
+		fixture.update_covers()
+		if self_close:
+			fixture.update_lanes()
 
 
 ## Set up from the fixture and its GLB node; `front` = the front (largest z, fixture space) of the fixture's static
@@ -183,6 +262,16 @@ func turn_to(target: float, speed: float) -> void:
 
 ## Show a state (open / on) with the matching angle, animated unless `now`.
 func show_state(on: bool, now: bool = false) -> void:
+	if door != null:
+		# a physics door: open / close with the motor; `now` latches it shut at once (restore hooks)
+		if on:
+			open()
+		elif now:
+			door.latch_now()
+			closed_state()
+		else:
+			close()
+		return
 	state = on
 	var target := hi if on else lo
 	if kind == "hinge":
@@ -263,17 +352,29 @@ func covered() -> bool:
 
 
 func moving() -> bool:
+	if door != null:
+		return door.is_moving()
 	return _tw != null and _tw.is_valid() and _tw.is_running()
 
 
 ## The player's E / Q.
 func use() -> void:
 	if kind == "hinge":
+		if door != null:
+			if state and (not door.is_moving() or absf(door.target - door.rest) > 0.01):
+				close()
+			else:
+				open()
+			return
 		show_state(not state)
 	elif is_power_main():
 		fixture.toggle_power()
+		toggled.emit(fixture.powered())
+		PsxEventBus.send(&"toggled", self, {"part": String(node.name), "on": fixture.powered(), "what": "power"})
 	elif is_switch():
 		fixture.toggle_switch()
+		toggled.emit(fixture.switch_on)
+		PsxEventBus.send(&"toggled", self, {"part": String(node.name), "on": fixture.switch_on, "what": "switch"})
 	else:
 		show_state(not state)
 
@@ -298,3 +399,46 @@ func hint() -> String:
 
 func outline_root() -> Node:
 	return node
+
+
+# ------------------------------------------------------------------ physics door API (hinge parts)
+## Open with the motor (state true at once: the hint and the lanes follow).
+func open() -> bool:
+	if door == null:
+		show_state(true)
+		return true
+	if not door.open():
+		return false
+	state = true
+	fixture.update_covers()
+	if self_close:
+		fixture.update_lanes()
+	return true
+
+
+## Close with the motor (it latches at rest).
+func close() -> bool:
+	if door == null:
+		show_state(false)
+		return true
+	state = false
+	return door.close()
+
+
+## Drive to the open fraction t (0 closed .. 1 open).
+func set_open(t: float) -> bool:
+	if door == null:
+		show_state(t > 0.5)
+		return true
+	if t > 0.01:
+		state = true
+	return door.set_open(t)
+
+
+## The angle now (degrees from closed).
+func get_value() -> float:
+	return angle
+
+
+func is_latched() -> bool:
+	return door == null or door.is_latched()

@@ -312,10 +312,13 @@ func _fridge() -> void:
 	var feet := aim + fr.global_basis.z * 1.0
 	feet.y = building.global_position.y
 	var hov = await _press(aim, feet)
-	var t_open := 100.0 / st.f("door_speed")
-	await _wait(t_open + 0.1)
+	var t_open := 0.0
+	await physics_frame
+	while door.moving() and t_open < 3.0:          # physics door (QA job 2): the motor eases into the stop
+		await physics_frame
+		t_open += 1.0 / 60.0
 	var gout := (glass.global_position - g0).dot(fr.global_basis.z)
-	_check(hov == door and door.state and absf(door.angle - 100.0) < 0.01 and gout > 0.2,
+	_check(hov == door and door.state and absf(door.angle - 100.0) < 0.3 and gout > 0.2,
 		"fridge door: E opens it to %.2f deg in %.2f s, the glass swings %.2f m outward" % [door.angle, t_open, gout])
 	var takeable := lanes.in_lanes().all(func(p): return p.interactive)
 	_check(fr.lanes_open() and takeable, "fridge stock: takeable while the door is open")
@@ -328,13 +331,15 @@ func _fridge() -> void:
 	if took:
 		player._drop()
 	player.teleport(O + Vector3(0, 0, 20))
-	# self-close after the delay
-	var t_close := st.f("self_close_delay") + 100.0 / st.f("self_close_speed")
-	await _wait(t_close - 0.6)
+	# self-close: the hinge spring (QA job 2) pulls it shut self_close_delay after it got open, then it latches
+	await _wait(st.f("self_close_delay") - 0.5)
 	var still := door.angle
-	await _wait(0.9)
-	_check(still > 0.5 and absf(door.angle) < 0.01 and not door.state,
-		"fridge door: self-closes %.1f s after opening (delay %.1f s at %.0f deg/s): %.1f deg shortly before, %.2f after" % [t_close, st.f("self_close_delay"), st.f("self_close_speed"), still, door.angle])
+	var t_close := st.f("self_close_delay") - 0.5
+	while not door.is_latched() and t_close < 15.0:
+		await physics_frame
+		t_close += 1.0 / 60.0
+	_check(still > 45.0 and absf(door.angle) < 0.01 and not door.state and door.is_latched() and t_close < st.f("self_close_delay") + 4.0,
+		"fridge door: the spring shuts and latches it %.1f s after opening (hold %.1f s): %.1f deg 0.5 s before the hold ends, %.2f after" % [t_close, st.f("self_close_delay"), still, door.angle])
 	_check(not fr.lanes_open() and lanes.in_lanes().all(func(p): return not p.interactive) and lanes.in_lanes().size() == 71,
 		"fridge stock: look-only again behind the shut door (%d left)" % lanes.in_lanes().size())
 	# light and power: steady pristine, dark without power, flickers decrepit

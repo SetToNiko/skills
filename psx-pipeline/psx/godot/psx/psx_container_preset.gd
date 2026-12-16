@@ -49,3 +49,25 @@ extends PsxPreset
 ## The largest swing from straight down (deg).
 @export_range(5.0, 120.0, 1.0) var swing_max_deg: float = 75.0
 @export_range(5.0, 120.0, 1.0) var swing_max_deg_decrepit: float = 75.0
+## Pin-joint carry (physics QA job 4, a bail with psx_joint "hinge_child"): the bail's own body mass in the solver (kg;
+## light, but not so light that the hand -> bail -> bucket joints stretch).
+@export_range(0.05, 5.0, 0.05) var bail_mass: float = 2.0
+@export_range(0.05, 5.0, 0.05) var bail_mass_decrepit: float = 2.0
+## Its moment of inertia (kg m^2 about each axis; Jolt needs it well above the wire's real one, or the joints stretch:
+## measured 0.01 -> 3 cm, 0.2 -> 1.5 cm under 3 m/s hand jerks).
+@export_range(0.001, 2.0, 0.001) var bail_inertia: float = 0.2
+@export_range(0.001, 2.0, 0.001) var bail_inertia_decrepit: float = 0.2
+## Swing damping of the hanging container relative to the hand (1/s: the arm and wrist; higher = it settles sooner;
+## half of it is the angular damping of the bucket and the bail).
+@export_range(0.0, 10.0, 0.05) var hang_damping: float = 3.0
+@export_range(0.0, 10.0, 0.05) var hang_damping_decrepit: float = 2.0
+## The hand point moves to the player's hand at most this fast (m/s).
+@export_range(0.5, 20.0, 0.5) var hand_speed: float = 3.0
+@export_range(0.5, 20.0, 0.5) var hand_speed_decrepit: float = 3.0
+## ... and changes its speed at most this fast (m/s^2): the player starts and stops walking at once, the arm does not
+## (a jerk would whip the bucket up).
+@export_range(1.0, 100.0, 0.5) var hand_accel: float = 6.0
+@export_range(1.0, 100.0, 0.5) var hand_accel_decrepit: float = 6.0
+## Put down: the bail falls back onto the rim in this time (s).
+@export_range(0.0, 2.0, 0.05) var bail_fall_s: float = 0.3
+@export_range(0.0, 2.0, 0.05) var bail_fall_s_decrepit: float = 0.3

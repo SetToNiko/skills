@@ -48,6 +48,7 @@ func settings() -> PsxCrushPreset:
 
 
 func setup(p: PsxProp) -> void:
+	PsxEventBus.forward(self, PackedStringArray(), p)
 	prop = p
 	settings()
 	for c in p.get_children():
@@ -140,6 +141,8 @@ func _measure_load(delta: float) -> float:
 			by_mass += rb.mass
 			if rb is PsxProp and (rb as PsxProp).crush != null:
 				by_mass += (rb as PsxProp).crush.load_kg
+			elif rb is PsxProp and (rb as PsxProp).crumple != null:
+				by_mass += (rb as PsxProp).crumple.load_kg
 	return maxf(by_mass, by_imp)
 
 

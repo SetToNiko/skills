@@ -43,6 +43,7 @@ const OUTLINE := preload("res://psx/outline.gdshader")
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	PsxEventBus.forward(self)
 	if preset == null:
 		preset = PsxTuning.live("res://psx/presets/stock_physics.tres") as PsxStockPreset
 	set_physics_process(false)

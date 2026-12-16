@@ -255,19 +255,27 @@ func _noren() -> void:
 	var way := b.add_piece("Kit_DoorwayFrame_100", Transform3D(Basis(), Vector3.ZERO))
 	var noren := b.add_mounted("Kit_Noren_090", way)
 	await _frames(3)
-	var cws := _cloth_winds(noren)
+	# QA re-export: the cloth is 3 panel children (psx_cloth "chain"); old exports: the piece's surface 1
+	var cloth: MeshInstance3D = noren
+	var cs_i := 1
+	for k in (noren.kids() if noren != null else []):
+		if String(k.name).contains("Panel"):
+			cloth = k
+			cs_i = 0
+			break
+	var cws := _cloth_winds(cloth)
 	if noren == null or cws.is_empty():
 		_check(false, "noren: no PsxClothWind on the noren piece")
 		return
 	var cw := cws[0]
-	var m1 := noren.get_active_material(1)
+	var m1 := cloth.get_active_material(cs_i)
 	_check(cw.kind == "noren" and cw.partable and cw.area != null and PsxWind.sways(m1) and not PsxWind.sways(noren.get_active_material(0))
 		and noren.find_children("*", "CollisionObject3D", true, false).filter(func(x: Node) -> bool: return not x is Area3D).is_empty(),
 		"noren: the cloth surface in the wind (the rod static), a push area, still no collision")
-	var n3 := _peak(noren)
+	var n3 := _peak(cloth)
 	_wind(6.0)
 	await process_frame
-	var n6 := _peak(noren)
+	var n6 := _peak(cloth)
 	_wind(3.0)
 	_check(n3 > 0.01 and absf(n6 / n3 - 2.0) < 0.15, "noren sways: %.3f m at 3 m/s, %.3f m at 6 m/s" % [n3, n6])
 	# a prop pushed through it (the player works the same way: any body in the area)
@@ -288,7 +296,7 @@ func _noren() -> void:
 	for i in 90:
 		await physics_frame
 		most = maxf(most, cw.part)
-		off = maxf(off, PsxWind.max_offset(noren))
+		off = maxf(off, PsxWind.max_offset(cloth))
 	ball.queue_free()
 	var part_m := wind.noren_part_m
 	_check(most > 0.8 * part_m and off > 0.8 * part_m, "noren parts when a prop goes through: %.2f m (noren_part_m %.2f), panels moved %.2f m" % [most, part_m, off])

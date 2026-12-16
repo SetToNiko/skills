@@ -57,6 +57,11 @@ copy_code() {
   # Surface layers (unreleased): normal maps need per-pixel shading. The pack materials set per-vertex themselves
   # (PsxProp.fix_materials, PsxKit), so the project-wide override goes off.
   [ -f "$PROJ/project.godot" ] && sed -i 's|^shading/overrides/force_vertex_shading=true$|shading/overrides/force_vertex_shading=false|' "$PROJ/project.godot"
+  # Game events (physics QA job 1): the PsxEvents autoload bus (older projects get it added).
+  if [ -f "$PROJ/project.godot" ] && ! grep -q '^PsxEvents=' "$PROJ/project.godot"; then
+    grep -q '^\[autoload\]' "$PROJ/project.godot" || printf '\n[autoload]\n\n' >> "$PROJ/project.godot"
+    sed -i '/^\[autoload\]/a PsxEvents="*res://psx/psx_events.gd"' "$PROJ/project.godot"
+  fi
   return 0
 }
 

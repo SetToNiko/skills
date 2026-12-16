@@ -59,6 +59,7 @@ static func _ensure_watcher() -> void:
 		return
 	_watcher = PsxTuning.new()
 	_watcher.name = "PsxTuning"
+	_watcher.deterioration_changed.connect(func(v: float) -> void: PsxEventBus.send(&"deterioration_changed", _watcher, {"value": v}))
 	tree.root.add_child.call_deferred(_watcher)
 
 

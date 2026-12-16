@@ -111,6 +111,12 @@ static func hit(h: Dictionary) -> bool:
 			used = bool(n.call("take_impact", h))
 		n = n.get_parent()
 	h["used"] = used
+	# game events (physics QA job 1): every classified or used hit, and every break
+	if cls != "" or used:
+		var node_src: Node = collider as Node
+		var data := {"class": cls, "energy": e, "point": h.get("point", Vector3.ZERO), "normal": h.get("normal", Vector3.ZERO),
+			"broke": bool(h["break"]) and used, "used": used, "synthetic": synthetic, "source": h.get("source")}
+		PsxEventBus.send(&"impacted", node_src, data)       # the receivers emit their own break events
 	log.append({"class": cls, "energy": e, "break": h["break"], "used": used, "synthetic": synthetic,
 		"collider": str(collider), "point": h.get("point", Vector3.ZERO)})
 	if log.size() > 64:
@@ -150,6 +156,19 @@ static func box_at(shapes: Array, point: Vector3, margin: float = 0.02, depth: f
 		if ok:
 			return c
 	return null
+
+
+## API (physics QA job 1): a hit of `energy` J on `collider` at world `point`, `normal` out of the hit surface
+## (`shape`: the CollisionShape3D hit, null = the first box of the collider). The same path as thrown props and the
+## player's B: classified, compared with the impact preset, routed to its receivers. True if something used it.
+static func apply_impact(collider: Object, energy: float, point: Vector3, normal: Vector3, shape: CollisionShape3D = null, source: Node = null) -> bool:
+	if shape == null and collider is Node:
+		for c in (collider as Node).get_children():
+			if c is CollisionShape3D and not (c as CollisionShape3D).disabled:
+				shape = c
+				break
+	return hit({"collider": collider, "shape": shape, "point": point, "normal": normal.normalized(), "dir": -normal.normalized(),
+		"energy": energy, "source": source, "synthetic": energy >= settings().f("synthetic_energy")})
 
 
 ## The player's B: a synthetic hit of synthetic_energy at the aimed point (from a ray: collider, shape index).

@@ -73,6 +73,10 @@ extends StaticBody3D
 
 signal glass_broken(part: PsxFixturePart, kid: String)
 signal glass_restored
+## Game events (physics QA job 1): the breaker box broke (a hard hit) and was restored; the building power it switches
+## is PsxBuilding.power_changed.
+signal power_broke()
+signal power_restored()
 
 const GROUP := "psx_fixtures"
 const PRESET_PATH := "res://psx/presets/fixture.tres"
@@ -166,6 +170,8 @@ func _ready() -> void:
 	if visual == null:
 		build()
 	set_notify_local_transform(true)
+	if not Engine.is_editor_hint():
+		PsxEventBus.forward(self)          # glass, power events on PsxEvents (QA job 1)
 	snap()
 	set_process(false)
 	update_power()
@@ -766,6 +772,7 @@ func break_power() -> void:
 	set_power(false)
 	broken = true
 	update_power()
+	power_broke.emit()
 
 
 ## Receiver (PsxImpact.hit): a hit on this fixture or one of its parts whose class breaks (h.break) breaks the power
@@ -802,6 +809,7 @@ func restore_power() -> void:
 		return
 	broken = false
 	set_power(true)
+	power_restored.emit()
 
 
 ## Apply lit / powered: lights, tube glow, flicker, dial, lever and rocker. Also on deterioration and preset changes.

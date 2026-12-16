@@ -70,6 +70,10 @@ func capture() -> void:
 		_glow_base.append([m.emission, m.emission_energy_multiplier])
 
 
+## Game event (physics QA job 1): a burst (stutter) started; how long it lasts (s). On PsxEvents with the light.
+signal burst(duration: float)
+
+
 func _schedule() -> void:
 	var every := maxf(0.1, preset.f("burst_every_s")) if preset != null else 4.0
 	_every = every
@@ -115,6 +119,8 @@ func _process(delta: float) -> void:
 			if _next_burst <= 0.0:
 				var lo := preset.f("burst_min_s")
 				_burst_left = _rng.randf_range(lo, maxf(lo, preset.f("burst_max_s")))
+				burst.emit(_burst_left)
+				PsxEventBus.send(&"burst", get_parent() if get_parent() != null else self, {"duration": _burst_left})
 				_step_left = 0.0
 		factor *= 1.0 - _dim
 		var depth := maxf(0.01, preset.f("burst_depth"))

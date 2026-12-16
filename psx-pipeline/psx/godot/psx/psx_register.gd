@@ -65,6 +65,7 @@ static func is_register(v: Node) -> bool:
 
 
 func setup(p: PsxProp) -> void:
+	PsxEventBus.forward(self, PackedStringArray(), p)
 	prop = p
 	settings()
 	for n in p.visual.find_children("*", "Node3D", true, false):

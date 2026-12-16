@@ -33,6 +33,8 @@ const CHECK_EVERY := 6
 signal level_changed(litres: float)
 signal spilled(litres: float)
 signal contents_changed(count: int)
+## Game event (physics QA job 1): the water crossed a whole litre going up, or reached capacity (litres now).
+signal filled(litres: float)
 
 @export var preset: PsxContainerPreset
 var prop: PsxProp
@@ -74,6 +76,7 @@ func settings() -> PsxContainerPreset:
 
 
 func setup(p: PsxProp) -> void:
+	PsxEventBus.forward(self, PackedStringArray(["spilled", "contents_changed", "filled"]), p)
 	prop = p
 	settings()
 	node = PsxProp.node_with(p.visual, "psx_container")
@@ -173,6 +176,11 @@ func level_y(litres: float = -1.0) -> float:
 	return rim_y
 
 
+## The water in it (litres).
+func fill_level() -> float:
+	return water_l
+
+
 func fill_fraction() -> float:
 	return water_l / capacity_l if capacity_l > 0.0 else 0.0
 
@@ -184,6 +192,8 @@ func add_water(litres: float) -> float:
 	if not is_equal_approx(before, water_l):
 		_apply_water()
 		level_changed.emit(water_l)
+		if water_l > before and (floorf(water_l) > floorf(before) or (water_l >= capacity_l - 0.0001 and before < capacity_l - 0.0001)):
+			filled.emit(water_l)
 	return water_l - before
 
 
@@ -377,7 +387,7 @@ func capture_contents() -> int:
 	var inv := prop.global_transform.affine_inverse()
 	for h in hits:
 		var b := h["collider"] as RigidBody3D
-		if b == null or b.freeze or b.gravity_scale < 0.5 or _has(b):
+		if b == null or b.freeze or b.gravity_scale < 0.5 or _has(b) or b.collision_layer == 0:
 			continue                               # frozen, held by the player (gravity off) or already inside
 		if b is PsxProp and ((b as PsxProp).main_body == prop or prop.split_bodies.has(b)):
 			continue

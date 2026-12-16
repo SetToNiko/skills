@@ -139,6 +139,7 @@ static func is_vehicle(visual: Node) -> bool:
 
 
 func setup(p: PsxProp) -> void:
+	PsxEventBus.forward(self, PackedStringArray(), p)
 	prop = p
 	settings()
 	root_node = PsxProp.node_with(p.visual, "psx_vehicle")

@@ -529,6 +529,37 @@ func throw_speed() -> float:
 
 
 ## Throw the held prop along the view at `speed` m/s (impulse = speed x mass).
+## Game events (physics QA job 1; the prop gets picked_up / dropped / thrown too, and PsxEvents with the prop as
+## the source): the player picked a body up, put it down, threw it (its launch velocity).
+signal picked_up(body: RigidBody3D)
+signal dropped(body: RigidBody3D)
+signal thrown(body: RigidBody3D, velocity: Vector3)
+
+
+## Emit `sig` on `b` when it has that signal (PsxProp: then also on PsxEvents through its forward).
+func _emit_on(b: Object, sig: String, args: Array) -> void:
+	if b != null and is_instance_valid(b) and b.has_signal(sig):
+		b.callv("emit_signal", [sig] + args)
+	elif b is Node:
+		PsxEventBus.send(StringName(sig), b as Node, {"by": self})
+
+
+## API (physics QA job 1): pick `b` up from code (the same path as E on it). True if it is held now.
+func pick_up(b: RigidBody3D) -> bool:
+	if b == null or held != null or not PsxPlayer.carryable(b):
+		return false
+	hovered = b
+	assisted = true                     # skip the part press (E on a drawer)
+	_pickup_or_drop()
+	assisted = false
+	return held == b or (held != null and b.has_method("pick_target"))
+
+
+## API: put the held body down (no impulse).
+func drop() -> void:
+	_drop()
+
+
 func throw_held(speed: float = THROW) -> void:
 	if held == null:
 		return
@@ -607,6 +638,8 @@ func _pickup_or_drop() -> void:
 		held.gravity_scale = 0.0
 		if held.has_method("on_pickup"):
 			held.on_pickup()          # a soft bag: pin its top seal to the hand
+		_emit_on(held, "picked_up", [self])
+		picked_up.emit(held)
 		held.angular_damp = 8.0
 		_held_time = 0.0
 		_held_reached = false
@@ -665,6 +698,13 @@ func _drop(impulse: Vector3 = Vector3.ZERO) -> void:
 		var b := held
 		if b.has_method("on_drop"):
 			b.on_drop(impulse)        # a soft bag: let go of the top seal (and throw it)
+		if impulse.length() > 0.001:
+			var vel := impulse / maxf(b.mass, 0.01)
+			_emit_on(b, "thrown", [self, vel])
+			thrown.emit(b, vel)
+		else:
+			_emit_on(b, "dropped", [self, impulse])
+			dropped.emit(b)
 		b.gravity_scale = 1.0
 		b.angular_damp = 0.0
 		held = null
@@ -881,15 +921,21 @@ func _physics_process(delta: float) -> void:
 			# Move the prop to the hold point (a soft bag: its top seal to the hand). The speed limit stops a
 			# stuck prop from shooting away; one stuck too far behind something is dropped.
 			var target := hold_point.global_position
+			# physics QA job 4: a prop hanging on joints (the bucket by its bail) follows the hand through them
+			var jd: float = held.call("carry_by_joint", target, delta) if held.has_method("carry_by_joint") else -1.0
 			if held.has_method("hold_target"):
 				target = held.hold_target(target)
 			_held_time += delta
 			var dist := held.global_position.distance_to(target)
+			if jd >= 0.0:
+				dist = jd
 			if dist < 0.15:
 				_held_reached = true
 			# dropped when stuck behind something after it reached the hand, or never arriving within 1.5 s
 			if (_held_reached and dist > HOLD_DROP_DIST) or (not _held_reached and _held_time > 1.5):
 				_drop()
+			elif jd >= 0.0:
+				PsxStock.touching(held, held.linear_velocity)
 			else:
 				held.linear_velocity = ((target - held.global_position) * 15.0).limit_length(6.0)
 				# pushing the held prop into frozen shelf stock fast enough wakes it (wake_speed_prop)
@@ -976,7 +1022,7 @@ func _push(delta: float, want: Vector3 = Vector3.ZERO) -> void:
 		var col := get_slide_collision(i)
 		var b := col.get_collider() as RigidBody3D
 		if b is PsxBuildingLeaf:
-			(b as PsxBuildingLeaf).push_by(want, delta)    # a sliding leaf follows the walk along its track
+			(b as PsxBuildingLeaf).push_by(want, delta, col.get_position())    # a sliding leaf follows the walk; an unlatched hinged leaf is pushed
 			continue
 		if b == null or b == held or b.freeze or shielded(b) or (grabbed != null and b == grabbed.prop):
 			continue

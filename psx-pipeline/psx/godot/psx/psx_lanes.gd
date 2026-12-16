@@ -125,6 +125,8 @@ func shelf_items(shelf: int) -> Array[PsxProp]:
 ## The door opened (or its glass broke): the stock can be taken. Closed again: the items still in their lanes are
 ## look-only again.
 func set_open(on: bool) -> void:
+	if on != open:
+		PsxEventBus.send(&"lanes_opened" if on else &"lanes_closed", self, {"items": in_lanes().size()})
 	open = on
 	for p in in_lanes():
 		p.interactive = on

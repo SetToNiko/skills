@@ -122,10 +122,22 @@ static func _ensure_driver() -> void:
 	tree.root.add_child.call_deferred(_driver)
 
 
+## Game event (physics QA job 1): a gust began (its peak strength, m/s over the steady wind). On PsxEvents too.
+signal gusted(strength: float)
+var _in_gust := false
+
+
 ## Advance the clock, update the wind and push it to the registered materials.
 func _process(delta: float) -> void:
 	time += delta
 	PsxWind.update()
+	var g := gust > 0.05
+	if g and not _in_gust:
+		var st := PsxWind.settings()
+		var peak := st.f("gust_strength") if st != null and "gust_strength" in st else gust
+		gusted.emit(peak)
+		PsxEventBus.send(&"gusted", self, {"strength": peak, "wind": current})
+	_in_gust = g
 
 
 ## Recompute the wind at the current clock and push it to the materials (the driver does this every frame).

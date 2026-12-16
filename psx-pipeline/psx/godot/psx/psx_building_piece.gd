@@ -211,7 +211,7 @@ func _apply() -> void:
 		return
 	mesh = info["mesh"]
 	_set_materials(self)
-	if is_cloth():
+	if is_cloth() and int(extras().get("psx_cloth_panels", 0)) == 0:
 		PsxClothWind.attach(self, "noren", true)     # sways in the shared wind, parts when pushed (game only)
 	_clear_kids()
 	for kd in kid_infos():
@@ -221,7 +221,9 @@ func _apply() -> void:
 		mi.transform = kid_transform(kd)
 		add_child(mi, false, Node.INTERNAL_MODE_BACK)
 		_set_materials(mi)
-		if bool(kd["extras"].get("psx_wind", false)):
+		if str(kd["extras"].get("psx_cloth", "")) == "chain":
+			PsxClothWind.attach(mi, "noren", true)       # a noren panel (QA re-export): sways and parts (interim, job 6)
+		elif bool(kd["extras"].get("psx_wind", false)):
 			PsxClothWind.attach(mi, "valance")           # the awning valance sways in the shared wind (game only)
 		if PsxBuildingPiece.kid_kind(kd) == "padlock":
 			mi.visible = padlocked()
@@ -573,9 +575,12 @@ func is_slide() -> bool:
 	return String(extras().get("psx_interact", "")) == "slide"
 
 
-## Cloth (psx_cloth: the noren): no collision, walk through (interim).
+## Cloth (psx_cloth: the noren; QA re-export: a rod root with psx_cloth_panels and panel children with psx_cloth
+## "chain"): no collision, walk through (interim until the cloth chains of physics QA job 6).
 func is_cloth() -> bool:
-	return bool(extras().get("psx_cloth", false))
+	var e := extras()
+	var c = e.get("psx_cloth", false)
+	return (c is bool and c) or int(e.get("psx_cloth_panels", 0)) > 0
 
 
 ## An atlas-cell piece (psx_cells: the window card).
@@ -1062,6 +1067,8 @@ func pop_padlock() -> PsxProp:
 		d.loose_padlock.queue_free()
 	d.loose_padlock = prop
 	d.locked = false
+	if building != null:
+		building.padlock_popped.emit(d)
 	return prop
 
 
