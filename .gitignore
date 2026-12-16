@@ -18,6 +18,7 @@
 !/grill-with-docs/
 !/contributor/
 !/psx-pipeline/
+!/fps-rig/
 
 # Demo videos of ux-writing: not part of the skill.
 /ux-writing/*.mp4
