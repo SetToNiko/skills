@@ -58,6 +58,9 @@ description: Conventions for the Godot side of PSX assets and environments (psx-
 | `PsxMaterialLibrary` (@tool PsxPreset) | the pack material library, live (`materials.tres`): per type and field `<type>/<field>` + `_decrepit`; `setup(copy, src, mode)` wherever pack materials are built, `track()`, `refresh_all()` (see "Surface layers") |
 | `PsxBuildingPreset` | grid fallback, rotation step (5 deg), mount reach, decal step / gap / fade (single values); doors: leaf, hinge and hasp speed, bar free angle, padlock mass and pop speed, water (tap speed, drops, speed, stream length, splash, drop size, colour, flow), awning crank (speed, wheel step, turns; pristine / decrepit); default `building.tres` (the sign lights moved to `sign_light.tres` in 10a) |
 | `PsxImpact` (static) | the impact system S1: measure (1/2 m v_n^2), classify (`psx_impact_class`), route (`hit(h)` -> `take_impact(h)` up the tree), B = `synthetic()` 1000 J, `shatter_box()`, `splash()`, `sparks()`, `reclassify()`, `box_at()`, `log` |
+| `PsxBallistics` (Node + static) | bullets (G2): `fire` / `fire_from` / `attach(mechanism, muzzle)`, flight + sweep, surface type of the hit face, ricochet / penetration / stop, the bullet glass rule, placeholder marks, events (see "Bullets") |
+| `PsxBullet` (Node3D) | one bullet in flight: `energy()`, `path`, `hits`, `seed_value`, `stop_reason` |
+| `PsxBallisticsPreset` | projectile, flight, penetration, ricochet, marks, fallback type; default `ballistics.tres` |
 | `PsxImpactPreset` | per class `<class>_break` / `_damage` (+ `_shards`, `_shard_size`), synthetic energy, shards, splash, neck piece, sparks, crates, poster mass; default `impact.tres` |
 | `PsxVehicle` (Node) | grab-and-push vehicles (`psx_vehicle`: hand trolley, bicycle; later carts, the fridge door): its own wheel solver in `PsxProp._integrate_forces` (ray wheels, side grip, rolling resistance), the grab (E), deck load and capacity, fold / stand on end, kickstand, steer, balance, bell (see "Vehicles") |
 | `PsxVehiclePreset` | grab force / torque / gains, push speed and acceleration, follow, lag, wheel grip, rolling resistance, swivel rate, body friction, fold / stand / kickstand / steer speeds, balance; default `vehicle.tres` |
@@ -268,6 +271,52 @@ Surfaces made in code (template floors, kerbs, stands, walls) get relief geometr
 - Throw (lead 2026-12-16): click = `PsxPlayer.THROW` 4 m/s, hold up to `CHARGE_TIME` 0.6 s = `THROW_MAX` 6.5 m/s, thrown on release (`throw_speed()`, `throw_held(speed)`): an empty 1.8 kg crate 14.4 J (click) / 38.0 J (full charge: breaks a shop window, measured).
 - Pitfalls: a FREED object compares equal to null but `is` on it errors: the player forgets freed hovered / held props (`_forget_freed`, `is_instance_valid`). A frozen kinematic child of a moving rigid body lags (its synced state is one step behind and writes back): the crate re-places its bottles. The leaf's own box encloses its pane: hits there are re-aimed at the pane. The vending glass sits behind rails: a thrown crate hits the rails first (the front counts). `PsxImpact.log` is capped at 64: tests clear it before a section. The player's throw is `THROW` 4 m/s: an empty crate thrown by hand has 14 J (the agreed 36 J needs 6.3 m/s; tests launch it).
 - Tests: `tests/impact_test.gd`, `tests/bottle_crate_test.gd` (+ `tests/impact_test_kit.gd`, synthetic bottle and crate GLBs after the contracts; the manifest GLBs once exported; `-- --synthetic` forces the kit). Gym station 3: impact targets (shop window + door leaf, restore button).
+
+## Bullets (eval fps_glock G2, unreleased)
+- Gun-agnostic: `PsxBallistics.fire(muzzle_xf, opts)` / `fire_from(SOCKET_muzzle node)` (forward = extras `psx_dir`,
+  default local +Z = Blender -Y, the Glock's "dir -Y") / `attach(FpMechanism, muzzle, opts)` (on `fired`: gas = the
+  shot sample's gas factor, shot index, seed hash(random_seed, shot)). One manager node "PsxBallistics" under the root
+  (made on first use, or the level adds one) steps every `PsxBullet` in `_physics_process`; the bullet mesh is the
+  node with `psx_form` "bullet" of the preset's `bullet_asset` GLB (cartridge_9mm), else a placeholder cylinder.
+- Flight: gravity + G1 air drag (decision 41: standard G1 Cd table `G1_MACH` / `G1_CD`, deceleration
+  rho v^2 Cd_G1(M) pi / (8 BC x 703.07), BC 0.145 lb/in^2, rho 1.225, sound 340.3; `drag_model` "none" = vacuum),
+  4 midpoint-rule sub-steps per physics step, a ray sweep along each chord (hit_back_faces off; mask layer 1: shards
+  are ignored); `exclude` / the shooter skipped. `flight_table(speed, distances)` = the same model integrated finely
+  (RK4). Measured: 360 m/s -> 338.9 m/s at 25 m, 321.8 at 50 m (Winchester Q4172 115 gr FMJ table 1190 / 1071 /
+  1002 fps at 0 / 50 / 100 yd, scaled: 338.4 / 321.4); drop at 25 m 2.47 cm (vacuum 2.36), at 50 m 10.26 cm; a
+  4 mm pane at 10 phases of the 6 m step always hit.
+- Surface type of a hit (`surface_at`): overrides `psx_bullet_stop_mm` / `psx_ricochet_deg` (extras or meta on the
+  shape, the body, the hit mesh node and its parents, the material extras); type: meta / extras `psx_material_type`
+  on the shape / body, else the VISUAL face (`face_at`: meshes under the body, else under its parent unless that is
+  the root; segment +-5 cm along the path, nearest triangle, barycentric UV) -> its material -> single type, or for a
+  multi-type material the listed type nearest (pristine roughness, metallic) to the baked ORM texel at the UV; else
+  the impact class (`CLASS_TYPES`); else `fallback_type` (concrete).
+- Rule per hit (decision 40: penetration FIRST): thickness by a ray from the far side (entry + dir x
+  (stop x E / E_ref + 5 mm)) back to the entry on the same body (+ a forward ray: a second part of the same body
+  behind a gap) -> through when E - E_ref x t / stop >= min_energy (exit deflection 2 / 4 deg, entry + exit marks);
+  else ricochet if `<type>/ricochet_deg` > 0 and the path is flatter than it from the surface (normal part x 0.4,
+  scatter, 25 % / 20 % energy kept, streak mark); else stop (removed, mark stays). A 1 mm steel sheet: through at
+  60 deg, ricochet at 10 deg (path 1 / sin 10 = 5.8 mm > the 4 mm stop). A pane (h.bullet_glass) uses the pane box as a slab (`pane_slab`) with the class
+  type (glass / plastic), so a hit on a leaf's coarse box or a vending rail passes through the glass. Momentum
+  m (v_in - v_out) goes into a loose RigidBody3D at the hit point. Routed through `PsxImpact.hit` FIRST with source
+  "bullet" (thickness is measured before: a bottle may be freed by the hit).
+- Glass rule (`glass_rule`, called from `PsxImpact.hit` and `reclassify` for source "bullet" only): float_pane: hole
+  in `psx_holes` (+ `psx_damage`), breaks at `float_pane_bullet_holes` (4 / 2; the counts reset when it breaks);
+  tempered: break at once; vending_acrylic: holes, never breaks. Thrown props and B are unchanged (energy rule; holes
+  do not weaken a pane for them). Measured: 4 holes -> 8 jagged shards; tempered leaf -> 68 cubes; vending 8 holes.
+- Marks (placeholders until G3): unshaded dark QuadMeshes (`mark_colour`, palette), INTERNAL children of the hit body
+  (move with it; group `psx_bullet_marks`; meta `psx_mark_kind` entry / exit / streak / glass_hole), 1 mm off the
+  surface; size = `<type>/decal` mm (exit x1.4, streak x5 long); pane holes get a seeded crack star; removed with
+  their pane; `mark_limit` 512 (oldest go); `clear_marks()`.
+- Values per type (`materials.tres`, `PsxMaterialLibrary.BULLET_DEFAULTS`, estimates with basis in
+  qa/eval_fps_glock/g2_penetration.md): stop mm bare / painted metal 4 / 5, glass + neon 30 / 35, cloth 60 / 70,
+  plastic 25 / 30, wood 150 / 180, paper 250 / 280, concrete 10 / 12 (decision 39), asphalt 30 / 40, render 40 / 50, vinyl 30 / 35,
+  ceramic 15 / 20, rubber 80 / 90, foliage 400, cardboard 400 / 450, skin 650. Ricochet deg: bare_metal and
+  painted_metal 20 / 18 (decision 40), concrete 15 / 12, asphalt 10 / 8, ceramic 15.
+- Pitfalls: `find_children("*", "MeshInstance3D", true, false)` DOES return internal children: code searching a
+  prop's ROOT (the player's outline) also sees marks (the psx searches mostly use `visual`, which marks are not under).
+  `Mesh.surface_get_primitive_type` exists on ArrayMesh only (QuadMesh / BoxMesh: triangles). Stacked thin panels
+  drain energy fast with the constant-force model (5 x 30 mm wood stops the bullet in the 5th).
 
 ## Containers, boxes, keg, pot and bowl (batch 7b, unreleased)
 - Components (Rule 2): `PsxProp._build_components()` adds internal children from the extras: `PsxContainer` ("Container", node with `psx_container`), `PsxCrush` ("Crush", `psx_crush`), `PsxBail` ("Bail", a node with `psx_interact` "bail"; `part_role` "bail", not a Q part). `PsxProp.container`, `crush`, `bail`, `carrier` (the container a prop rides in), `det_nodes`, `surface` + signal `struck(energy, other)` (sound hook; keg `psx_surface` "metal").
@@ -569,6 +618,10 @@ Surfaces made in code (template floors, kerbs, stands, walls) get relief geometr
 - Run the whole suite with `psx-godot.sh test <pack>` (parallel; see psx-pipeline:godot-project). A test that writes a
   preset FILE uses `PsxTuning.sandbox(path)` (its own copy in `PsxTuning.test_out()`, the env PSX_TEST_OUT); a timing
   benchmark is tagged `## psx:serial` in its first 30 lines.
+- `tests/ballistics_test.gd` (G2): drop over 25 m, no tunnelling, the penetration table (17 types x thin / thick x
+  pristine / decrepit), ricochet on steel / concrete, overrides and the multi-type face, determinism, events, marks,
+  momentum, the real panes (shop window, door leaf, vending), the FpMechanism hookup; `-- --report=<dir>` writes
+  g2_penetration.md and g2_paths.png (headless: paths drawn into an Image with a pinhole projection).
 - `tests/physics_qa_b_test.gd` (physics QA run B, part B): bottle pieces (hidden, 40 seeds 3..6 connected chunks, same
   seed same plan, the break: chunks + 8..12 bits in the bottle colour, broke_into); the player through the noren
   (pushed away, never toward, not slowed, settles); the stock rule (threshold, event values, radius sqrt(E), push,

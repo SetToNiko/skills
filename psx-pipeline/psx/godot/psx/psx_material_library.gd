@@ -35,6 +35,35 @@ extends PsxPreset
 
 const PATH := "res://psx/presets/materials.tres"
 const FIELDS := ["metallic", "roughness", "specular", "bump", "emission"]
+## Bullet values per type (eval fps_glock G2, PsxBallistics): `<type>/bullet_stop_mm` = the thickness (mm) of this
+## material that stops a 9x19 115 gr FMJ at the reference energy (ballistics.tres, 482.8 J; thinner: through),
+## `<type>/ricochet_deg` = a hit flatter than this angle FROM THE SURFACE that does not go through ricochets (0 = never),
+## `<type>/decal` = the entry mark diameter (mm). Defaults: pack.json materials when it has these fields, else
+## BULLET_DEFAULTS below. glTF extras psx_bullet_stop_mm / psx_ricochet_deg on a material or node override them.
+const BULLET_FIELDS := ["bullet_stop_mm", "ricochet_deg", "decal"]
+## Starting values (ESTIMATES for a 9 mm FMJ at ~360 m/s; basis in qa/eval_fps_glock/g2_penetration.md):
+## type: [stop_mm pristine, decrepit], [ricochet_deg pristine, decrepit], [decal mm pristine, decrepit].
+## Decrepit material is weaker (a thicker piece is needed to stop the bullet) and spalls wider.
+## User review (decisions 39, 40): concrete 10 / 12 mm; painted_metal ricochets like bare_metal (20 / 18 deg).
+const BULLET_DEFAULTS := {
+	"bare_metal": [[4.0, 5.0], [20.0, 18.0], [10.0, 12.0]],
+	"painted_metal": [[4.0, 5.0], [20.0, 18.0], [12.0, 14.0]],
+	"glass": [[30.0, 35.0], [0.0, 0.0], [12.0, 16.0]],
+	"neon": [[30.0, 35.0], [0.0, 0.0], [15.0, 18.0]],
+	"cloth": [[60.0, 70.0], [0.0, 0.0], [8.0, 9.0]],
+	"plastic": [[25.0, 30.0], [0.0, 0.0], [10.0, 12.0]],
+	"wood": [[150.0, 180.0], [0.0, 0.0], [12.0, 16.0]],
+	"paper_label": [[250.0, 280.0], [0.0, 0.0], [9.0, 10.0]],
+	"concrete": [[10.0, 12.0], [15.0, 12.0], [30.0, 45.0]],
+	"asphalt": [[30.0, 40.0], [10.0, 8.0], [25.0, 35.0]],
+	"render": [[40.0, 50.0], [0.0, 0.0], [35.0, 50.0]],
+	"vinyl": [[30.0, 35.0], [0.0, 0.0], [10.0, 12.0]],
+	"ceramic": [[15.0, 20.0], [15.0, 15.0], [30.0, 40.0]],
+	"rubber": [[80.0, 90.0], [0.0, 0.0], [8.0, 9.0]],
+	"foliage": [[400.0, 400.0], [0.0, 0.0], [9.0, 9.0]],
+	"cardboard": [[400.0, 450.0], [0.0, 0.0], [10.0, 12.0]],
+	"skin": [[650.0, 650.0], [0.0, 0.0], [9.0, 9.0]],
+}
 const META := "psx_surface"
 const EPS := 0.001
 
@@ -106,9 +135,24 @@ func _key_default(key: String) -> Variant:
 	var dec := field.ends_with("_decrepit")
 	if dec:
 		field = field.trim_suffix("_decrepit")
-	if not has_type(t) or not field in FIELDS:
+	if not has_type(t) or not (field in FIELDS or field in BULLET_FIELDS):
 		return null
+	if field in BULLET_FIELDS:
+		return bullet_default(t, field, dec)
 	return baked(t, field, dec)
+
+
+## The default of a bullet field (BULLET_FIELDS) of type `t`: pack.json when it has the field, else BULLET_DEFAULTS
+## (a type missing from both: 0).
+static func bullet_default(t: String, field: String, decrepit: bool = false) -> float:
+	var e = pack().get(t, {}).get(field, null)
+	if e is Dictionary or e is float or e is int:
+		return baked(t, field, decrepit)
+	var row = BULLET_DEFAULTS.get(t, null)
+	var k := BULLET_FIELDS.find(field)
+	if row == null or k < 0:
+		return 0.0
+	return float(row[k][1 if decrepit else 0])
 
 
 func _get(property: StringName) -> Variant:
@@ -132,14 +176,16 @@ func _set(property: StringName, val: Variant) -> bool:
 
 func _get_property_list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	const HINTS := {"bump": "0,4,0.01,or_greater", "emission": "0,4,0.01,or_greater", "bullet_stop_mm": "0,2000,0.5,or_greater",
+		"ricochet_deg": "0,90,0.5", "decal": "0,200,0.5,or_greater"}
 	for t in pack():
-		for field in FIELDS:
+		for field in FIELDS + BULLET_FIELDS:
 			for k in [t + "/" + field, t + "/" + field + "_decrepit"]:
 				var u := PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_SCRIPT_VARIABLE
 				if _values.has(k):
 					u |= PROPERTY_USAGE_STORAGE
 				out.append({"name": k, "type": TYPE_FLOAT, "hint": PROPERTY_HINT_RANGE,
-					"hint_string": "0,4,0.01,or_greater" if field in ["bump", "emission"] else "0,1,0.01", "usage": u})
+					"hint_string": HINTS.get(field, "0,1,0.01"), "usage": u})
 	for k in _values:                     # stored values of types the pack no longer has: keep them
 		if _key_default(k) == null:
 			out.append({"name": k, "type": TYPE_FLOAT, "usage": PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE})

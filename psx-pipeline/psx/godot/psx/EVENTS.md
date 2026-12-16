@@ -210,3 +210,33 @@ API: `pull_trigger()`, `release_trigger()`, `set_input(name, on)` (slide_release
 `is_latched(name)`, `part_position(part)`, `shot_sample(k)`, `tuning(name)`, `step(dt)`, `advance(s)`,
 `bind_from_extras(root)`, frame recoil `frame_position()`, `frame_velocity()`, `frame_hand_force()`, `momentum()`, `support_impulse()`, `bind_frame(node)`. Thresholds and spreads: the definition's `tuning` (x / x_decrepit), blended by
 `deterioration` (follows `PsxTuning.deterioration`). Tests: `res://addons/fps_anim/tests/mechanism_*_test.gd`.
+
+## Bullets (eval fps_glock G2): PsxBallistics (manager node "PsxBallistics" under the root), PsxBullet
+Source = the hit body (what a game sees: the prop, the building's static body, the leaf body, the vending machine);
+`bullet_fired`: the shooter node (else the manager). `bullet` in the bus data = the bullet id. Signals on the manager.
+| Event | Args | When |
+|---|---|---|
+| `bullet_fired` | bullet, origin, velocity, energy, shot (+ bus: gas, seed) | a bullet left a muzzle (`fire`, `fire_from`, a mechanism `fired` via `attach`) |
+| `bullet_hit` | bullet, kind (entry / exit / ricochet / stop), surface_type, point, normal, energy (J at that point), collider | every contact: through = entry + exit; a bounce = ricochet; stopped there = stop |
+| `bullet_penetrated` | bullet, surface_type, thickness_mm, energy_in, energy_out, entry, exit, collider | it went through a part (energy_out = E_in - E_ref x t / stop) |
+| `bullet_ricocheted` | bullet, surface_type, angle_deg (from the surface), energy_in, energy_out, point, collider | a hit that did not go through (penetration is checked first) and is flatter than the type's ricochet_deg bounced (ricochet_energy_keep of the energy) |
+| `bullet_stopped` | bullet, surface_type, point, energy, reason (material / spent / range / lifetime), collider | the bullet is removed (its mark stays) |
+| `glass_holed` | collider, cls, point, normal, holes, broke | a bullet met a pane (float_pane / tempered / vending_acrylic): holes = the count on that pane now, broke = it shattered |
+Every bullet hit is ALSO an `impacted` (PsxImpact.hit, source "bullet", energy 1/2 m v^2) and its break events.
+API: `PsxBallistics.fire(muzzle_xf, opts)` (gas, shot, seed, shooter, exclude, mass_g, speed, forward, round,
+velocity, mask), `fire_from(muzzle_node, opts)` (forward = extras psx_dir, default +Z = Blender -Y),
+`attach(mechanism, muzzle, opts)` (fires on `fired` with the shot's gas factor; returns the Callable),
+`apply_bullet_hit(collider, point, normal, dir, energy)` (the same rule without a flight), `surface_at(collider,
+shape, point, dir)` (type + values + how it was found), `type_values(type)`, `type_of_material(mat, uv)`,
+`thickness_along(space, collider, entry, dir, max_m)`, `pane_slab(shape, p, dir)`, `glass_rule(h)`, `holes_of(shape)`,
+`bullet_energy(mass_g, speed)`, `drop_over(distance, speed)` (vacuum), `flight_table(speed, distances)` (G1 drag:
+time, speed, drop, energy), `g1_cd(mach)`, `drag_accel(v, air)`, `air_model()`, `gravity()`, `in_flight()`, `all_marks()`,
+`clear_marks()` (marks + pane hole counts; broken panes come back with `restore_glass()`), `instance()`;
+PsxBullet: `energy()`, `speed()`, `path`, `hits`, `stop_reason`, `seed_value`, `shot`, `gas`.
+Thresholds: `ballistics.tres` (mass 7.45 g, muzzle speed 360, G1 drag BC 0.145, air 1.225 kg/m^3, sound 340.3 m/s,
+reference energy 482.8 J, range 600 m / 3 s, min
+energy 5 J, sweep substeps 4, exit deflection 2 / 4 deg, ricochet keep 0.25 / 0.2, normal keep 0.4, scatter 3 / 6
+deg, marks: limit 512, exit x1.4 / 1.6, streak x5 / 6, cracks per pane class); per surface type in `materials.tres`
+(`<type>/bullet_stop_mm`, `<type>/ricochet_deg`, `<type>/decal`; glTF extras psx_bullet_stop_mm / psx_ricochet_deg
+on a material / node / shape / body override them); `impact.tres` `float_pane_bullet_holes` 4 / 2.
+Test: `tests/ballistics_test.gd`.

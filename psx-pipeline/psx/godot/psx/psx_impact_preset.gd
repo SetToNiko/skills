@@ -24,6 +24,11 @@ extends PsxPreset
 @export_range(0.0, 200.0, 1.0) var float_pane_shards_decrepit: float = 4.0
 @export_range(0.01, 1.0, 0.005) var float_pane_shard_size: float = 0.3
 @export_range(0.01, 1.0, 0.005) var float_pane_shard_size_decrepit: float = 0.25
+## Bullets (source "bullet", PsxBallistics; G2 decision 3): each bullet makes a hole + radial cracks and the pane
+## stays; the hole that reaches this count breaks it into the large jagged shards above. Thrown props and B keep the
+## energy rule. (tempered: one bullet shatters the whole pane; vending_acrylic: holes only, never shatters.)
+@export_range(1.0, 50.0, 1.0) var float_pane_bullet_holes: float = 4.0
+@export_range(1.0, 50.0, 1.0) var float_pane_bullet_holes_decrepit: float = 2.0
 
 @export_group("tempered")
 ## Tempered glass (sliding door leaves, fridge door): many small cubes, the whole pane at once.

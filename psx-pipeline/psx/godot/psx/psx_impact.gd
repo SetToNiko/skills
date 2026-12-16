@@ -20,6 +20,8 @@ extends RefCounted
 ## player), synthetic (bool), class, break, damage. Shards: shatter_box(); splash(); sparks(). Shards lie on physics
 ## layer 3 (SHARD_LAYER, the aim ray and the player ignore them), group "psx_glass_shards" (glass classes) and
 ## "psx_shards" (all), meta psx_surface "glass" / the class.
+## Bullets (G2): h.source "bullet" (PsxBallistics) -> PsxBallistics.glass_rule decides panes by class (holes,
+## shatter, never) instead of by energy; every other class keeps the energy rule with the bullet's 1/2 m v^2.
 
 ## Physics layer of shards (layer 3, bit value 4); they collide with layer 1 (floor, props).
 const SHARD_LAYER := 4
@@ -102,6 +104,8 @@ static func hit(h: Dictionary) -> bool:
 		holder.set_meta("psx_holes", holes)
 		h["damage"] = true
 		h["break"] = sum >= be
+	if PsxBallistics.is_bullet(h):
+		PsxBallistics.glass_rule(h)       # G2: bullets hole / shatter panes by class, not by energy
 	if not h.has("dir"):
 		h["dir"] = -(h.get("normal", Vector3.FORWARD) as Vector3)
 	var used := false
@@ -139,6 +143,8 @@ static func reclassify(h: Dictionary, shape: CollisionShape3D) -> void:
 	var be := settings().break_energy(cls) if cls != "" else 0.0
 	h["break_energy"] = be
 	h["break"] = be > 0.0 and float(h.get("energy", 0.0)) >= be
+	if PsxBallistics.is_bullet(h):
+		PsxBallistics.glass_rule(h)       # G2: a bullet re-aimed at a pane (rail, leaf box) follows the pane rule
 
 
 ## The box among `shapes` whose face (its two larger axes) contains `point` within `margin` (metres), and within
