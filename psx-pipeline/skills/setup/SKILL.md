@@ -126,6 +126,7 @@ Ask this when the player holds the item in first person (a weapon, a tool or a c
 - Real scale is critical: the hands of the arms asset must fit the grip.
 - fps-rig turns the item to its own forward axis in its own file. Keep the orientation rules of this pack here.
 - Small items that the player sees from 20–40 cm (cartridges, labels) can need a lower loss than the size class gives. Ask the user, and record the texel density in the plan.
+- **Tri budget exemption (user, 2026-12-16):** `fps_item` assets and class `arms` are exempt from the size-class tri budgets (section 2) by default. Do not ask the user for approval. The plan sets a first-person budget from the parts (moving parts, visible internals, finger segments) and writes the reason in the plan log. The same asset used as a world prop keeps that mesh.
 
 ## 4c. FPS arms (class `arms`)
 The arms of the player for fps-rig. The user decided (2026-12-16): the first-person arms and the third-person character are **one model**. Keep them consistent:
@@ -133,7 +134,7 @@ The arms of the player for fps-rig. The user decided (2026-12-16): the first-per
 - If the third-person character exists, take its arms and hands (copy the parts). If it does not exist, record the measurements, joint positions and texture cells in the plan, so the character uses them later.
 - Joints: segmented low-poly (a separate ring or segment at each joint), so fps-rig can skin each vertex to one bone. Fingers: 3 segments each, the thumb 3.
 - Rest pose: arms forward, palms down, fingers slightly bent. fps-rig rigs from this pose.
-- Size class from the largest dimension (shoulder to fingertip, about 0.6–0.75 m: class m).
+- Size class from the largest dimension (shoulder to fingertip, about 0.6–0.75 m: class m). The tri budget exemption of section 4b applies.
 - Ask the user one question about the first-person texel density: the camera sees the hands from 20–60 cm. Record the answer in the plan.
 - **Provision for a future glove and clothing system (user, 2026-12-16).** Gloves and garments will change later. Build the arms in layers now, so that a later garment does not clip:
   - Separate objects for each layer: `skin` (hands and forearms), then garment layers (`under`, `outer`), then `gloves`, then `accessories` (a watch, rings). All layers use the same rig and the same joint cuts.

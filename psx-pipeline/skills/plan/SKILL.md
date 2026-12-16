@@ -34,7 +34,7 @@ A plan value that differs from the pack spec needs a reason in `log`. After the 
    - mirror (axis and pivot object)
    - shading: `flat` (hard props) or `smooth` / `auto60` (fabric, upholstery, plants, pots)
    - link: `join` into the main object, or `parent` if it may animate (radio knobs and antenna, phone handset, doors, leaves)
-4. **Size class and tri budget:** `cls = psx_job.size_class(size_m, pack)`. Use the tri range of the class in psx-pipeline:setup section 2 (xs 12–60, s 30–150, m 50–300, l 100–500, xl 300–1500), times `style.tri_scale`. TV about 70. Anything under about 2 texels becomes paint, not geometry.
+4. **Size class and tri budget:** `cls = psx_job.size_class(size_m, pack)`. Use the tri range of the class in psx-pipeline:setup section 2 (xs 12–60, s 30–150, m 50–300, l 100–500, xl 300–1500), times `style.tri_scale`. TV about 70. Anything under about 2 texels becomes paint, not geometry. Exception: `fps_item` assets and class `arms` are exempt from the class range (psx-pipeline:setup section 4b). Set their budget from the parts and log the reason.
 5. **Texture size from the pixel size.** Do not choose a texture size by eye.
    1. List the UV islands at real size in metres: `[(w_m, h_m), ...]`. Use the unrolled width for a cylinder strip (the perimeter). Do not list faces that you stack.
    2. `ext = psx_job.estimate_extent(islands)`, then `tp = psx_job.texel_plan(size_m, ext, pack, islands=len(islands))`.
