@@ -1150,7 +1150,9 @@ func boxes() -> Array:
 	var out: Array = []
 	if parts is Array and not (parts as Array).is_empty():
 		for pt in parts:
-			out.append(PsxBuildingPiece._part(pt.get("size", [0, 0, 0]), pt.get("offset", [0, 0, 0]), String(pt.get("name", "part"))))
+			var pb := PsxBuildingPiece._part(pt.get("size", [0, 0, 0]), pt.get("offset", [0, 0, 0]), String(pt.get("name", "part")))
+			pb["xf"] = Transform3D(PsxFixture.part_basis(pt), pb["center"])     # rot_deg / rot_z (decision 33)
+			out.append(pb)
 	else:
 		var b := box()
 		out = [] if b.is_empty() else [b]

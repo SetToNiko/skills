@@ -23,8 +23,16 @@ SpringBoneSimulator3D (per-bone softness).
 
 ## 1. Install (once per project)
 Copy `addon/fps_anim/` → `res://addons/fps_anim/` (second_order_dynamics.gd, fp_pose_modifier_3d.gd,
-fp_socket_modifier_3d.gd, fp_rig.gd, fp_presets.json, fps_post_import.gd, fps_event_relay.gd). No editor plugin needed:
-the classes register via `class_name`.
+fp_socket_modifier_3d.gd, fp_rig.gd, fp_presets.json, fps_post_import.gd, fps_event_relay.gd, fp_mechanism.gd,
+fp_mechanism_def.gd, mechanisms/, tests/). No editor plugin needed: the classes register via `class_name`. Run
+`godot --headless --import` once after the copy so the new class names register. Checked on Godot 4.7.2 (eval
+fps_glock G1): every addon script parses.
+
+Firearm parts (slide, barrel, hammer, cylinder, bolt, triggers) are moved by `FpMechanism` from a JSON definition,
+never keyed: skill **fps-rig:fps-mechanism**. Add an `FpMechanism` node next to FpRig, set `definition_path`, call
+`bind_from_extras(item_root)` (nodes with the glTF extra `psx_part`), and drive it from the player
+(`pull_trigger()`, `set_input("slide_release", true)`, `hold_part("slide", x)` while a clip's hand holds the slide).
+Feed its `fired` sample (`recoil_impulse`, `hand`) into `rig.add_recoil(...)`.
 
 ## 2. Build the bundle scene (once per item) — what Lucky shows in the inspector
 First add **FpRig** (Node) under the bundle root with its four Marker3D children (below), so the IK

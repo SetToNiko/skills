@@ -128,6 +128,23 @@ contract, not only an effect. A future game must be able to react to it and trig
 - Pitfall: two bodies of one asset have the same `global_position`; measure with the collider centre, and move one onto another by the centres. A split body is held at its collider centre (`hold_target`; one-body props return the hand unchanged).
 - Gym: `PsxKit.body_masses(a)`; carryable when the heaviest body is <= `CARRY_MAX`. Smoke test lines name each body (`shoe_pair/Shoe_R`) and FAIL a separate body without collider or `psx_mass`.
 
+## Collision box rotation (eval fps_glock G1, decision 33)
+- A `psx_collision_parts` entry may carry `rot_deg` [x, y, z] (Blender Euler XYZ degrees, like `psx_hinges`
+  `rotation_deg`): the box turns about its centre. `rot_z` (degrees about Blender Z = Godot Y, the counter corner) stays
+  accepted; `rot_deg` wins when both are there. One helper: `PsxFixture.part_basis(pt)` (uses `PsxBuilding.b2g_basis`).
+- Every reader uses it: `PsxFixture.parts_boxes` (fixtures, register, fixture parts; boxes keep `rot_deg` / `rot_z`),
+  `PsxBuildingPiece.boxes`, `PsxProp.parts_meta` / `_add_parts` (plain props: the Glock grip box, 22 deg about X),
+  `PsxContainer`, `PsxGondola`, `PsxVending`, `PsxCrate` (the crate's rim boxes stay axis-aligned).
+- Test `tests/collision_rot_test.gd` (helper, parts_boxes, a packed-scene prop, physics point queries on the turned box).
+- Pitfall: `PsxProp.from_node` (split bodies) reads only `psx_collision`, not the parts list: a test of a parts prop packs
+  a scene (`asset_scene`) like a GLB.
+
+## First-person firearm mechanism (fps_anim addon, not the psx template)
+- Gun parts are moved by `FpMechanism` (`res://addons/fps_anim/`, skill fps-rig:fps-mechanism) from one JSON definition
+  per gun; it binds nodes by the glTF extra `psx_part`, follows `PsxTuning.deterioration`, and sends every event to
+  `PsxEvents` (EVENTS.md "First-person firearm mechanism"). Its tuning lives in the JSON (x / x_decrepit), not in a
+  `.tres`: the addon must work without the psx template. Tests: `res://addons/fps_anim/tests/mechanism_*_test.gd`.
+
 ## Building kit (unreleased)
 - Manifest `kit: "building"` (from `plan.setup.kit.kit`; `psx-godot.sh sync` already passes it). Kit GLB: top-level `Kit_*` MeshInstance3D nodes with extras `psx_kit`, `psx_grid`, `psx_piece`, `psx_tier`; pieces `psx_collision` box (+ `_size`, `_offset`); decals `psx_decal: true`, `psx_decal_threshold`. Pivot bottom-left of the outside face: walls run local +x, outside face z = 0 facing +z (Blender -Y), inside face z = -0.2. Wall pieces have 2 surfaces: `Kit_Render` (outside) and `Kit_Interior` (inside).
 - `PsxBuilding` (`@tool`): Inspector "Piece to add" (every root `Kit_*` of the kit GLBs) + "Add piece" (`@export_tool_button`), next to the last piece. Code: `add_piece(name, rel_transform, mirror)`, `add_mounted(name, host, track)`, `pieces()`, `decals()`, `leaves()`, `relative(node)`, `wall_faces()`, `shape_of(p)` / `shapes_of(p)` / `glass_of(p)`, `add_kit_row()` (Zoo, smoke test), `pack_scene()`. Kit lookup: `kit_asset` (manifest name; EMPTY = the union of every manifest asset with kit "building", core kit first, `manifest_assets()`); each GLB is instanced once per run (`load_kit`, static caches `_glbs` / `_kits`); pieces share its `Mesh` resources. Same piece name in two GLBs: the first wins (warning).

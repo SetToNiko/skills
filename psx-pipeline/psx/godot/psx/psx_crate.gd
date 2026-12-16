@@ -127,7 +127,7 @@ func _build_collision() -> void:
 			base_bottom = z0
 		elif stack.has("pitch") and (PsxProp.extras_value(visual, "psx_stack_pitch", null) != null):
 			s[2] = pitch; o[2] = pitch / 2.0     # the wall runs from the floor (skirt) to the pitch
-		boxes.append({"name": pname, "size": s, "offset": o, "base": is_base})
+		boxes.append({"name": pname, "size": s, "offset": o, "base": is_base, "basis": PsxFixture.part_basis(p)})
 	if rim > 0.0:
 		var rt := st.f("crate_rim_thickness")
 		var gap := st.f("crate_rim_gap")
@@ -151,7 +151,7 @@ func _build_collision() -> void:
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(b["size"][0], b["size"][2], b["size"][1])
 		cs.shape = bs
-		cs.position = PsxVending.b2g(b["offset"])
+		cs.transform = Transform3D(b.get("basis", Basis()), PsxVending.b2g(b["offset"]))
 		cs.name = "Collision_%s" % b["name"]
 		add_child(cs)
 	collision_info = {"shape": "parts", "count": boxes.size(), "stack": stack}

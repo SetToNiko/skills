@@ -134,7 +134,7 @@ func _build_parts(nxf: Transform3D) -> void:
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(float(pt["size"][0]), float(pt["size"][2]), float(pt["size"][1]))
 		cs.shape = bs
-		cs.transform = nxf * Transform3D(Basis(), PsxVending.b2g(pt["offset"]))
+		cs.transform = nxf * Transform3D(PsxFixture.part_basis(pt), PsxVending.b2g(pt["offset"]))
 		cs.name = "Collision_%s" % pt.get("name", "part")
 		prop.add_child(cs)
 	prop.collision_info = {"shape": "parts", "count": parts.size()}

@@ -169,3 +169,31 @@ API: `push(point, velocity, radius, height)` (the same path as a body), `hem_off
 | `extended_changed` | PsxBuildingCrank | extended | the awning stopped after cranking / a wheel step |
 API: `PsxTuning.deterioration` (0..1), `PsxSceneState`; `PsxWind.at(pos)`, `current`, `gust`; `PsxBuildingCrank.set_extended(e)`,
 `use()`, `release()`, `wheel(sign)`. Presets `wind.tres`, `building.tres` (Awning).
+
+## First-person firearm mechanism (fps_anim addon: FpMechanism, eval fps_glock G1)
+Source = the `FpMechanism` node of the gun. One JSON definition per gun (`res://addons/fps_anim/mechanisms/*.json`;
+skill fps-rig:fps-mechanism). Each signal goes to the bus under its own name; definition names (`emit` fields) arrive
+as `mechanism_event(name, data)` and on the bus as that name.
+| Event | Args | When |
+|---|---|---|
+| `fired` | shot, round, chamber, impulse, sample (gas, friction, spring, recoil, recoil_impulse, hand, flash) | a live round fired |
+| `dry_fired` | chamber | the striker / hammer fell on an empty or spent chamber (click) |
+| `extracted` | round, chamber | the case / round left the chamber on the extractor |
+| `ejected` | round, spent, velocity (item space, m/s) | a case or a live round left the gun |
+| `stripped` | feed, round, count | the bolt / slide took the top round off the magazine / tube |
+| `chambered` | round, chamber | a round went into a chamber |
+| `latched` / `unlatched` | latch, part, (position) | slide stop, sear, action lock caught / let go |
+| `part_stopped` | part, end (min / max), speed | a part hit the end of its range |
+| `feed_attached` / `feed_detached` | feed, count | magazine seated / released |
+| `round_loaded`, `count_changed` | feed, count | a round loaded by hand; the live count of a feed changed |
+| `flag_changed` | flag, value | cocked, reset, hand_engaged, locked ... |
+| `fire_mode_changed` | mode | semi / burst / auto |
+| `cycle_completed` | seconds | the slide / bolt is back in battery or latched after a shot |
+| glock19 names | part / latch / feed data | `slide_back`, `slide_forward`, `slide_locked`, `slide_released`, `mag_seated`, `mag_released`, `trigger_reset` |
+| other definitions | | revolver `sear_tripped`, `hammer_fell`; pump `action_locked`, `action_unlocked`, `pump_open`, `pump_closed`; SMG `sear_caught`, `sear_released`, `bolt_back`, `bolt_closed` |
+API: `pull_trigger()`, `release_trigger()`, `set_input(name, on)` (slide_release, mag_release, pump, action_release),
+`hold_part(part, pos)` / `release_part(part)` (hand constraint), `insert_feed(feed, rounds)`, `detach_feed(feed)`,
+`load_round(feed)`, `eject_all(feed)`, `set_fire_mode(mode)`, `chamber_state()`, `feed_count(feed)`, `round_count()`,
+`is_latched(name)`, `part_position(part)`, `shot_sample(k)`, `tuning(name)`, `step(dt)`, `advance(s)`,
+`bind_from_extras(root)`. Thresholds and spreads: the definition's `tuning` (x / x_decrepit), blended by
+`deterioration` (follows `PsxTuning.deterioration`). Tests: `res://addons/fps_anim/tests/mechanism_*_test.gd`.

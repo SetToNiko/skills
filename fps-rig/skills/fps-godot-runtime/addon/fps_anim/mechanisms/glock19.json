@@ -1,0 +1,128 @@
+{
+  "name": "glock19",
+  "format": 1,
+  "action": "short_recoil_tilting_barrel",
+  "notes": "KLOTZ K19 Gen4 (Glock 19 Gen4 pattern): striker-fired, short recoil, Browning tilting barrel, slide lock on an empty magazine, 15+1, trigger reset, dead trigger after a dry fire. Axes: Blender, item space of the glock19 plan (bore along Y, +Y = rear, +Z up). Values: tuning_notes. The slide group and spring are tuned to anchors A (recoil momentum) and B (52 ms cycle), 2026-12-16; refine with slow-motion footage.",
+  "axes": "blender",
+  "cartridge": "9x19 FMJ 115gr",
+  "substep_hz": 4000,
+  "trigger_input": "trigger",
+  "fire_modes": ["semi"],
+  "cycle_part": "slide",
+  "tuning": {
+    "slide_mass": 0.243, "slide_mass_decrepit": 0.243,
+    "barrel_mass": 0.077, "barrel_mass_decrepit": 0.077,
+    "slide_friction": 1.5, "slide_friction_decrepit": 2.5,
+    "slide_damping": 0.5, "slide_damping_decrepit": 1.0,
+    "recoil_preload": 10.4, "recoil_preload_decrepit": 10.4,
+    "recoil_rate": 30.0, "recoil_rate_decrepit": 30.0,
+    "gas_impulse": 2.89, "gas_impulse_decrepit": 2.82,
+    "rear_bounce": 0.0, "rear_bounce_decrepit": 0.0,
+    "strip_force": 6.0, "strip_force_decrepit": 7.0,
+    "striker_force": 4.0, "striker_force_decrepit": 4.0,
+    "lock_at": 0.030, "lock_at_decrepit": 0.030,
+    "trigger_break": 10.0, "trigger_break_decrepit": 10.0,
+    "trigger_reset": 6.0, "trigger_reset_decrepit": 6.0,
+    "trigger_speed": 600.0, "trigger_speed_decrepit": 500.0,
+    "eject_speed": 2.4, "eject_speed_decrepit": 2.0,
+    "eject_speed_spread": 0.08, "eject_speed_spread_decrepit": 0.25,
+    "eject_spread_deg": 6.0, "eject_spread_deg_decrepit": 18.0,
+    "gas_spread": 0.02, "gas_spread_decrepit": 0.07,
+    "friction_spread": 0.05, "friction_spread_decrepit": 0.12,
+    "spring_spread": 0.02, "spring_spread_decrepit": 0.04,
+    "recoil_impulse": 2.90, "recoil_impulse_decrepit": 2.90,
+    "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
+    "hand_spread_m": 0.0005, "hand_spread_m_decrepit": 0.0015
+  },
+  "tuning_notes": {
+    "TUNED": "slide_mass, barrel_mass, slide_friction, recoil_preload, recoil_rate, gas_impulse, rear_bounce, strip_force, striker_force, friction_spread, spring_spread, recoil_impulse: tuned to anchors A/B (2026-12-16), refine with slow-motion footage.",
+    "anchor A (momentum)": "recoil impulse = bullet 7.45 g x 360 m/s = 2.68 N s + powder gas 0.35 g (5.4 gr, assumed typical 115 gr 9x19 charge) leaving at 1.75 x muzzle velocity (630 m/s; the usual handgun gas-velocity assumption in recoil calculators) = 0.22 N s -> 2.90 N s total (recoil_impulse, for the arms).",
+    "anchor A split": "while locked (first 3 mm, bullet + gas in the barrel ~0.6 ms) the slide group (slide + barrel) is joined to the frame only by the recoil spring and the rail friction, so it takes the whole impulse minus (preload + friction) x 0.6 ms = 0.007 N s: gas_impulse 2.89 N s (99.7 %) -> 9.0 m/s on 0.320 kg. The frame / hand get the rest later: the barrel stops on the locking block at unlock (0.077 kg x 9.0 = 0.70 N s), then the spring and friction, then the rear-stop hit of the slide (~2.1 N s at 8.6 m/s). Decrepit 2.82 (fouled, weaker).",
+    "anchor B (cycle)": "shot to in battery 52 ms pristine (Glock 18 same short-recoil system, ~1100-1200 rounds/min = 50-55 ms). With anchor A the rearward stroke takes ~4 ms, so the return takes ~48 ms: that needs only ~7-8 N average net forward force on 0.24 kg over 33 mm. A catalogue Gen4 spring (~40 N in battery, ~80 N back) returns the slide in ~20 ms with these masses: the spring here (10.4 N + 30 N/m = 10.4..11.4 N, nearly constant) is WEAKER than the real one. Check this conflict with footage: either the real slide is slower than 9 m/s or the return has losses this model lacks.",
+    "decrepit": "same spring, more friction (2.5 N) and feed resistance (7 N), weaker gas: 59 ms; spring / friction spreads 0.04 / 0.12 so no decrepit shot stalls (with 0.06 / 0.2 the return stalled out of battery in the feed window).",
+    "slide_mass": "estimate: stripped G19 slide ~190 g + striker, extractor, plate, sights, channel liner ~45 g + about half the recoil spring assembly ~8 g = 0.243 kg",
+    "barrel_mass": "estimate: G19 barrel ~77 g (2.7 oz)",
+    "rear_bounce": "0: the slide hits the polymer frame and the recoil spring assembly flange (dead stop); the slide speed at the rear stop is the event 'slide_back' speed (~8.6 m/s)",
+    "strip_force": "feeding the top round out of the lips into the chamber (window 28 -> 3 mm)",
+    "striker_force": "the striker leg catches the trigger bar and the striker spring compresses over the last 6 mm (partial cock)",
+    "lock_at": "estimate: slide stop notch 3 mm before full travel (plan travel 0.033 is an estimate too)",
+    "barrel tilt": "coupling table: locked for 3 mm, then 3 deg over the next 4 mm (plan estimate '~3 deg after ~3 mm')",
+    "trigger": "estimates: 12 deg travel, break at 10, reset at 6",
+    "eject": "SOCKET_ejection direction of the plan; 1-3 m throw (decision 15); ref_speed 8.5 m/s = the slide speed at the ejector after anchor A (a slow hand rack throws gently)"
+  },
+  "parts": {
+    "slide": {
+      "type": "slide", "axis": [0, 1, 0], "range": [0, 0.033], "mass": "$slide_mass",
+      "friction": "$slide_friction", "node": "slide", "hand_speed": 1.5,
+      "stops": {"min": {"restitution": 0.0, "emit": "slide_forward"}, "max": {"restitution": "$rear_bounce", "emit": "slide_back"}}
+    },
+    "barrel_slide": {
+      "type": "slide", "axis": [0, 1, 0], "range": [0, 0.003], "mass": "$barrel_mass", "node": "barrel",
+      "coupled": {"to": "slide", "table": [[0, 0], [0.003, 0.003]]}
+    },
+    "barrel_tilt": {
+      "type": "rotate", "axis": [-1, 0, 0], "range": [0, 3.0], "inertia": 0.0, "node": "barrel",
+      "coupled": {"to": "slide", "table": [[0.003, 0], [0.007, 3.0]]}
+    },
+    "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 12], "node": "trigger"},
+    "trigger_safety": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 15], "node": "trigger_safety"},
+    "slide_stop": {
+      "type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 6], "node": "slide_stop",
+      "follow": {"rules": [{"if": {"latch": "slide_stop", "active": true}, "to": 6}], "else": 0, "speed": 400}
+    },
+    "mag_catch": {"type": "slide", "mode": "kinematic", "axis": [-1, 0, 0], "range": [0, 0.003], "node": "mag_catch"},
+    "extractor": {
+      "type": "rotate", "mode": "kinematic", "axis": [0, 0, 1], "range": [0, 2], "node": "extractor",
+      "follow": {"rules": [{"if": {"chamber": "barrel", "is": "live"}, "to": 2}], "else": 0, "speed": 200}
+    }
+  },
+  "springs": [
+    {"part": "slide", "dir": -1, "from": 0, "preload": "$recoil_preload", "rate": "$recoil_rate"}
+  ],
+  "dampers": [
+    {"part": "slide", "c": "$slide_damping"}
+  ],
+  "resistances": [
+    {"part": "slide", "from": 0.028, "to": 0.003, "moving": -1, "force": "$strip_force", "if": {"breech": "full"}, "note": "pushing the round out of the feed lips into the chamber"},
+    {"part": "slide", "from": 0.006, "to": 0.0, "moving": -1, "force": "$striker_force", "note": "the striker leg catches the trigger bar: the striker spring compresses over the last 6 mm as the slide closes"}
+  ],
+  "drives": [
+    {"input": "trigger", "part": "trigger", "on": 12, "on_speed": "$trigger_speed", "off": 0, "off_speed": 400, "off_if": {"flag": "cocked"}},
+    {"input": "trigger", "part": "trigger_safety", "on": 15, "on_speed": 3000, "off": 0, "off_speed": 3000, "off_if": {"flag": "cocked"}},
+    {"input": "mag_release", "part": "mag_catch", "on": 0.003, "on_speed": 0.1, "off": 0, "off_speed": 0.1}
+  ],
+  "latches": [
+    {"name": "slide_stop", "part": "slide", "at": "$lock_at", "blocks": -1,
+     "engage_if": {"feed": "mag", "present": true, "empty": true},
+     "release_if": {"input": "slide_release"},
+     "emit": "slide_locked", "emit_release": "slide_released"}
+  ],
+  "flags": {"cocked": true, "reset": true},
+  "feeds": {
+    "mag": {"type": "box", "stack": "double", "capacity": 15, "count": 15, "detachable": true, "pitch": 0.0065,
+            "emit_attach": "mag_seated", "emit_detach": "mag_released"}
+  },
+  "chambers": {"barrel": {"state": "live"}},
+  "events": [
+    {"name": "fire", "part": "trigger", "at": "$trigger_break", "moving": 1,
+     "if": {"all": [{"flag": "cocked"}, {"flag": "reset"}, {"part": "slide", "below": 0.0005}]},
+     "do": [{"do": "set", "flag": "reset", "value": false}, {"do": "set", "flag": "cocked", "value": false}, {"do": "fire", "chamber": "barrel"}]},
+    {"name": "trigger_reset", "part": "trigger", "at": "$trigger_reset", "moving": -1, "if": {"flag": "reset", "is": false},
+     "do": [{"do": "set", "flag": "reset", "value": true}, {"do": "emit", "event": "trigger_reset"}]},
+    {"name": "extract", "part": "slide", "at": 0.004, "moving": 1, "do": [{"do": "extract", "chamber": "barrel"}]},
+    {"name": "cock", "part": "slide", "at": 0.010, "moving": 1, "do": [{"do": "set", "flag": "cocked", "value": true}]},
+    {"name": "eject", "part": "slide", "at": 0.022, "moving": 1, "do": [{"do": "eject"}]},
+    {"name": "strip", "part": "slide", "at": 0.028, "moving": -1, "do": [{"do": "strip", "feed": "mag"}]},
+    {"name": "chamber", "part": "slide", "at": 0.003, "moving": -1, "do": [{"do": "chamber", "chamber": "barrel"}]},
+    {"name": "mag_release", "part": "mag_catch", "at": 0.002, "moving": 1, "do": [{"do": "detach", "feed": "mag"}]}
+  ],
+  "eject": {"dir": [-0.9, 0.3, 0.4], "speed": "$eject_speed", "speed_spread": "$eject_speed_spread",
+            "spread_deg": "$eject_spread_deg", "ref_part": "slide", "ref_speed": 8.5, "min_scale": 0.15, "max_scale": 1.3},
+  "shot": {
+    "impulses": [{"part": "slide", "value": "$gas_impulse", "dir": 1}],
+    "recoil": "$recoil_impulse",
+    "spreads": {"gas": "$gas_spread", "friction": "$friction_spread", "spring": "$spring_spread",
+                "recoil": "$recoil_spread", "hand_m": "$hand_spread_m"},
+    "flash_variants": 4
+  }
+}

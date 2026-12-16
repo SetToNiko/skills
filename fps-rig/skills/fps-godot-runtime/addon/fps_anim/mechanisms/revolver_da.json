@@ -1,0 +1,62 @@
+{
+  "name": "revolver_da",
+  "format": 1,
+  "action": "revolver_double_action",
+  "notes": "Generic 6-shot double-action revolver (.38 Special class), no model yet. The trigger cocks the hammer through the hand (cam coupling while the flag hand_engaged is on) and turns the cylinder through a ratchet (+60 deg per pull); at 20 deg the sear trips, the hammer falls on its mainspring and fires the chamber in line with the barrel. Spent cases stay in the cylinder until eject_all (the extractor star). Single action (thumb cocking) is not in this definition. Axes: Blender, bore along Y (+Y = rear). All values are estimates.",
+  "axes": "blender",
+  "cartridge": ".38 Special",
+  "substep_hz": 4000,
+  "trigger_input": "trigger",
+  "fire_modes": ["double_action"],
+  "tuning": {
+    "trigger_speed": 300.0, "trigger_speed_decrepit": 240.0,
+    "hammer_inertia": 0.00004, "hammer_inertia_decrepit": 0.00004,
+    "mainspring_preload": 0.25, "mainspring_preload_decrepit": 0.2,
+    "mainspring_rate": 0.6, "mainspring_rate_decrepit": 0.5,
+    "hammer_friction": 0.005, "hammer_friction_decrepit": 0.015,
+    "eject_speed": 1.0, "eject_speed_decrepit": 0.8,
+    "eject_speed_spread": 0.15, "eject_speed_spread_decrepit": 0.35,
+    "eject_spread_deg": 12.0, "eject_spread_deg_decrepit": 25.0,
+    "recoil_impulse": 2.6, "recoil_impulse_decrepit": 2.6,
+    "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
+    "gas_spread": 0.02, "gas_spread_decrepit": 0.07,
+    "hand_spread_m": 0.0005, "hand_spread_m_decrepit": 0.0015
+  },
+  "parts": {
+    "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 24], "node": "trigger"},
+    "hammer": {
+      "type": "rotate", "axis": [1, 0, 0], "range": [0, 50], "inertia": "$hammer_inertia", "friction": "$hammer_friction",
+      "node": "hammer", "coupled": {"to": "trigger", "table": [[1, 0], [20, 48]], "if": {"flag": "hand_engaged"}},
+      "stops": {"min": {"restitution": 0.0, "emit": "hammer_fell"}}
+    },
+    "cylinder": {
+      "type": "rotate", "axis": [0, 1, 0], "node": "cylinder",
+      "coupled": {"to": "trigger", "kind": "ratchet", "table": [[2, 0], [14, 60]]}
+    }
+  },
+  "springs": [
+    {"part": "hammer", "dir": -1, "from": 0, "preload": "$mainspring_preload", "rate": "$mainspring_rate"}
+  ],
+  "drives": [
+    {"input": "trigger", "part": "trigger", "on": 24, "on_speed": "$trigger_speed", "off": 0, "off_speed": 400}
+  ],
+  "flags": {"hand_engaged": true},
+  "feeds": {
+    "cylinder": {"type": "cylinder", "chambers": 6, "count": 6, "index_part": "cylinder", "step": 60}
+  },
+  "events": [
+    {"name": "sear_trip", "part": "trigger", "at": 20, "moving": 1, "if": {"flag": "hand_engaged"},
+     "do": [{"do": "set", "flag": "hand_engaged", "value": false}, {"do": "emit", "event": "sear_tripped"}]},
+    {"name": "fire", "part": "hammer", "at": 3, "moving": -1, "if": {"flag": "hand_engaged", "is": false},
+     "do": [{"do": "fire", "chamber": "cylinder"}]},
+    {"name": "hand_reset", "part": "trigger", "at": 0.5, "moving": -1,
+     "do": [{"do": "set", "flag": "hand_engaged", "value": true}, {"do": "emit", "event": "trigger_reset"}]}
+  ],
+  "eject": {"dir": [0, 1, 0.2], "speed": "$eject_speed", "speed_spread": "$eject_speed_spread", "spread_deg": "$eject_spread_deg"},
+  "shot": {
+    "impulses": [],
+    "recoil": "$recoil_impulse",
+    "spreads": {"gas": "$gas_spread", "recoil": "$recoil_spread", "hand_m": "$hand_spread_m"},
+    "flash_variants": 4
+  }
+}

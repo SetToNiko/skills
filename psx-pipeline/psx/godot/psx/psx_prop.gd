@@ -447,7 +447,8 @@ static func parts_meta(v: Node) -> Dictionary:
 	var parts: Array = []
 	for pt in PsxCrate.parts_of(PsxProp.extra(n, "psx_collision_parts", [])):
 		if pt is Dictionary and (pt as Dictionary).has("size") and (pt as Dictionary).has("offset"):
-			parts.append({"name": String(pt.get("name", pt.get("part", "part"))), "size": pt["size"], "offset": pt["offset"]})
+			parts.append({"name": String(pt.get("name", pt.get("part", "part"))), "size": pt["size"], "offset": pt["offset"],
+				"basis": PsxFixture.part_basis(pt)})     # rot_deg [x, y, z] / rot_z (decision 33)
 	if parts.is_empty():
 		return {}
 	var xf := Transform3D.IDENTITY
@@ -467,7 +468,7 @@ func _add_parts(info: Dictionary) -> void:
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(float(pt["size"][0]), float(pt["size"][2]), float(pt["size"][1]))
 		cs.shape = bs
-		cs.transform = xf * Transform3D(Basis(), PsxVending.b2g(pt["offset"]))
+		cs.transform = xf * Transform3D(pt.get("basis", Basis()), PsxVending.b2g(pt["offset"]))
 		cs.name = "Part%d_%s" % [k, pt["name"]]
 		add_child(cs)
 		k += 1

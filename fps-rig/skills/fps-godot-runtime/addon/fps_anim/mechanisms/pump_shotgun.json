@@ -1,0 +1,59 @@
+{
+  "name": "pump_shotgun",
+  "format": 1,
+  "action": "pump",
+  "notes": "Generic 12 gauge pump-action shotgun with a 4-round tube magazine (870 pattern), no model yet. The fore-end and the bolt are one kinematic part moved by the hand (input pump: back; released: forward) or by hold_part. The action lock holds the bolt closed while a live round is chambered until it fires (or action_release). Pump back: extract, cock, eject, the shell latch lets one shell from the tube onto the carrier; pump forward: chamber. Axes: Blender, bore along Y (+Y = rear). All values are estimates.",
+  "axes": "blender",
+  "cartridge": "12 ga 2 3/4 in",
+  "substep_hz": 2000,
+  "trigger_input": "trigger",
+  "fire_modes": ["semi"],
+  "tuning": {
+    "pump_speed": 1.2, "pump_speed_decrepit": 0.9,
+    "eject_speed": 2.0, "eject_speed_decrepit": 1.6,
+    "eject_speed_spread": 0.1, "eject_speed_spread_decrepit": 0.3,
+    "eject_spread_deg": 8.0, "eject_spread_deg_decrepit": 20.0,
+    "recoil_impulse": 14.0, "recoil_impulse_decrepit": 14.0,
+    "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
+    "gas_spread": 0.02, "gas_spread_decrepit": 0.07,
+    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002
+  },
+  "parts": {
+    "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 8], "node": "trigger"},
+    "bolt": {"type": "slide", "mode": "kinematic", "axis": [0, 1, 0], "range": [0, 0.09], "node": "bolt", "hand_speed": 1.5,
+             "stops": {"min": {"emit": "pump_closed"}, "max": {"emit": "pump_open"}}, "stop_event_speed": 0.2}
+  },
+  "drives": [
+    {"input": "trigger", "part": "trigger", "on": 8, "on_speed": 300, "off": 0, "off_speed": 300},
+    {"input": "pump", "part": "bolt", "on": 0.09, "on_speed": "$pump_speed", "off": 0, "off_speed": "$pump_speed"}
+  ],
+  "latches": [
+    {"name": "action_lock", "part": "bolt", "at": 0.0, "blocks": 1,
+     "active_if": {"all": [{"flag": "locked"}, {"input": "action_release", "is": false}]},
+     "emit": "action_locked", "emit_release": "action_unlocked"}
+  ],
+  "flags": {"cocked": true, "reset": true, "locked": true},
+  "feeds": {"tube": {"type": "tube", "capacity": 4, "count": 4}},
+  "chambers": {"barrel": {"state": "live"}},
+  "events": [
+    {"name": "fire", "part": "trigger", "at": 6, "moving": 1,
+     "if": {"all": [{"flag": "cocked"}, {"flag": "reset"}, {"part": "bolt", "below": 0.0005}]},
+     "do": [{"do": "set", "flag": "reset", "value": false}, {"do": "set", "flag": "cocked", "value": false},
+            {"do": "fire", "chamber": "barrel"}, {"do": "set", "flag": "locked", "value": false}]},
+    {"name": "trigger_reset", "part": "trigger", "at": 3, "moving": -1, "do": [{"do": "set", "flag": "reset", "value": true}]},
+    {"name": "extract", "part": "bolt", "at": 0.004, "moving": 1, "do": [{"do": "extract", "chamber": "barrel"}]},
+    {"name": "cock", "part": "bolt", "at": 0.05, "moving": 1, "do": [{"do": "set", "flag": "cocked", "value": true}]},
+    {"name": "eject", "part": "bolt", "at": 0.07, "moving": 1, "do": [{"do": "eject"}]},
+    {"name": "shell_release", "part": "bolt", "at": 0.085, "moving": 1, "do": [{"do": "strip", "feed": "tube"}]},
+    {"name": "chamber", "part": "bolt", "at": 0.005, "moving": -1, "do": [{"do": "chamber", "chamber": "barrel"}]},
+    {"name": "lock", "part": "bolt", "at": 0.001, "moving": -1, "do": [{"do": "set", "flag": "locked", "value": true}]}
+  ],
+  "eject": {"dir": [-1, 0.2, 0.3], "speed": "$eject_speed", "speed_spread": "$eject_speed_spread",
+            "spread_deg": "$eject_spread_deg", "ref_part": "bolt", "ref_speed": 1.0, "min_scale": 0.3, "max_scale": 1.5},
+  "shot": {
+    "impulses": [],
+    "recoil": "$recoil_impulse",
+    "spreads": {"gas": "$gas_spread", "recoil": "$recoil_spread", "hand_m": "$hand_spread_m"},
+    "flash_variants": 4
+  }
+}

@@ -21,17 +21,19 @@ the arms and the items are psx-pipeline assets in the same asset pack (fps-rig n
 - `SKILL.md` — the lead skill (interview, psx-pipeline handoff, files, phases, efficiency rules)
 - `agents/` — `fps-rig-director` (thin main-agent wrapper of the lead skill) → `fps-rigger`, `fps-animator`, `fps-exporter`;
   `fps-process-reviewer` (QA: reviews and tweaks the skills from evidence)
-- `skills/` (15):
+- `skills/` (16):
   setup → arms-armature → arms-controls → arms-skin → scene-setup → item-rig → item-link →
   poses (hold library) → animate-actions (stages) (+ procedural, + optional animate-loops) → validate →
-  export-godot → godot-runtime; **process-review**
+  export-godot → godot-runtime (+ mechanism: firearm parts by simulation); **process-review**
 - `knowledge/` — `sources/` (one file per video/talk), `process-map.md` (step → technique → source →
   alternatives → switch triggers), `decisions.md`, `review-log.md`, `runlog-schema.md`
 - `skills/fps-setup/scripts/fpslib.py` — Blender helpers, incl. `SOD` second-order dynamics,
   step-response plots, `sod_pass` / `lag_follow` / `recoil_pass`, IK target bones
 - `skills/fps-godot-runtime/addon/fps_anim/` — Godot addon: `SecondOrderDynamics`, `FpPoseModifier3D`,
   `FpSocketModifier3D`, `FpRig` (holds, stage sequencer, impacts, IK, monitors), import script + event
-  relay, `fp_presets.json` (shared with Blender)
+  relay, `fp_presets.json` (shared with Blender), `FpMechanism` + `FpMechanismDef` (generic firearm mechanism
+  solver, skill fps-mechanism) with `mechanisms/*.json` (glock19, revolver_da, pump_shotgun, smg_open_bolt) and
+  headless `tests/`
 - references: `conventions.md`, `archetypes.md`, `timing.md`
 
 ## Key decisions (full log: knowledge/decisions.md)

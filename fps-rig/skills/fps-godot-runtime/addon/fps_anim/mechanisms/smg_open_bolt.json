@@ -1,0 +1,78 @@
+{
+  "name": "smg_open_bolt",
+  "format": 1,
+  "action": "open_bolt_blowback",
+  "notes": "Generic 9x19 open-bolt blowback submachine gun (Uzi / Sten pattern), no model yet. The bolt rests on the sear at the rear; the trigger drops the sear, the recoil spring drives the bolt forward, it strips a round, chambers it and the fixed firing pin fires it just before the bolt closes (advanced primer ignition); the blowback impulse drives the bolt back past the sear. Fire modes are sear logic: auto (the sear stays down while the trigger is held), semi (it rises after 1 shot), burst (after 3). The rate of fire comes from the cycle. Empty: the bolt closes on an empty chamber and stays forward. Axes: Blender, bore along Y (+Y = rear). All values are estimates.",
+  "axes": "blender",
+  "cartridge": "9x19 FMJ 115gr",
+  "substep_hz": 4000,
+  "trigger_input": "trigger",
+  "fire_modes": ["semi", "burst", "auto"],
+  "fire_mode": "auto",
+  "cycle_part": "bolt",
+  "tuning": {
+    "bolt_mass": 0.5, "bolt_mass_decrepit": 0.5,
+    "bolt_friction": 2.0, "bolt_friction_decrepit": 4.0,
+    "spring_preload": 15.0, "spring_preload_decrepit": 13.0,
+    "spring_rate": 150.0, "spring_rate_decrepit": 130.0,
+    "gas_impulse": 3.2, "gas_impulse_decrepit": 3.1,
+    "buffer_bounce": 0.35, "buffer_bounce_decrepit": 0.45,
+    "strip_force": 8.0, "strip_force_decrepit": 12.0,
+    "sear_at": 0.09, "sear_at_decrepit": 0.09,
+    "eject_speed": 3.0, "eject_speed_decrepit": 2.5,
+    "eject_speed_spread": 0.1, "eject_speed_spread_decrepit": 0.3,
+    "eject_spread_deg": 8.0, "eject_spread_deg_decrepit": 20.0,
+    "gas_spread": 0.02, "gas_spread_decrepit": 0.07,
+    "friction_spread": 0.05, "friction_spread_decrepit": 0.2,
+    "spring_spread": 0.02, "spring_spread_decrepit": 0.06,
+    "recoil_impulse": 3.3, "recoil_impulse_decrepit": 3.3,
+    "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
+    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002
+  },
+  "parts": {
+    "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 10], "node": "trigger"},
+    "bolt": {
+      "type": "slide", "axis": [0, 1, 0], "range": [0, 0.11], "start": "$sear_at", "mass": "$bolt_mass",
+      "friction": "$bolt_friction", "node": "bolt", "hand_speed": 1.5,
+      "stops": {"min": {"restitution": 0.0, "emit": "bolt_closed"}, "max": {"restitution": "$buffer_bounce", "emit": "bolt_back"}}
+    }
+  },
+  "springs": [
+    {"part": "bolt", "dir": -1, "from": 0, "preload": "$spring_preload", "rate": "$spring_rate"}
+  ],
+  "resistances": [
+    {"part": "bolt", "from": 0.07, "to": 0.004, "moving": -1, "force": "$strip_force", "if": {"breech": "full"}}
+  ],
+  "drives": [
+    {"input": "trigger", "part": "trigger", "on": 10, "on_speed": 500, "off": 0, "off_speed": 500}
+  ],
+  "latches": [
+    {"name": "sear", "part": "bolt", "at": "$sear_at", "blocks": -1, "start_active": true,
+     "active_if": {"any": [
+       {"part": "trigger", "below": 8},
+       {"all": [{"mode": "semi"}, {"shots_since_trigger": 1}]},
+       {"all": [{"mode": "burst"}, {"shots_since_trigger": 3}]}]},
+     "emit": "sear_caught", "emit_release": "sear_released"}
+  ],
+  "feeds": {
+    "mag": {"type": "box", "stack": "double", "capacity": 32, "count": 32, "detachable": true, "pitch": 0.0065,
+            "emit_attach": "mag_seated", "emit_detach": "mag_released"}
+  },
+  "chambers": {"barrel": {"state": "empty"}},
+  "events": [
+    {"name": "strip", "part": "bolt", "at": 0.07, "moving": -1, "do": [{"do": "strip", "feed": "mag"}]},
+    {"name": "chamber", "part": "bolt", "at": 0.004, "moving": -1, "do": [{"do": "chamber", "chamber": "barrel"}]},
+    {"name": "fire", "part": "bolt", "at": 0.0008, "moving": -1, "if": {"chamber": "barrel", "is": "live"}, "do": [{"do": "fire", "chamber": "barrel"}]},
+    {"name": "extract", "part": "bolt", "at": 0.001, "moving": 1, "do": [{"do": "extract", "chamber": "barrel"}]},
+    {"name": "eject", "part": "bolt", "at": 0.05, "moving": 1, "do": [{"do": "eject"}]}
+  ],
+  "eject": {"dir": [-1, 0.2, 0.3], "speed": "$eject_speed", "speed_spread": "$eject_speed_spread",
+            "spread_deg": "$eject_spread_deg", "ref_part": "bolt", "ref_speed": 3.0, "min_scale": 0.15, "max_scale": 1.3},
+  "shot": {
+    "impulses": [{"part": "bolt", "value": "$gas_impulse", "dir": 1}],
+    "recoil": "$recoil_impulse",
+    "spreads": {"gas": "$gas_spread", "friction": "$friction_spread", "spring": "$spring_spread",
+                "recoil": "$recoil_spread", "hand_m": "$hand_spread_m"},
+    "flash_variants": 4
+  }
+}

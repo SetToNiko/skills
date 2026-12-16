@@ -161,7 +161,7 @@ func _build_collision(parts: Array) -> void:
 		var s = p["size"]
 		bs.size = Vector3(float(s[0]), float(s[2]), float(s[1]))
 		cs.shape = bs
-		cs.position = PsxVending.b2g(p["offset"])
+		cs.transform = Transform3D(PsxFixture.part_basis(p), PsxVending.b2g(p["offset"]))
 		cs.name = "col_%s" % p.get("name", "part")
 		add_child(cs)
 		if p.has("button"):

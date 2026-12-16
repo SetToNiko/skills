@@ -321,9 +321,22 @@ static func node_boxes(n: Node) -> Array:
 	return [] if b.is_empty() else [b]
 
 
+## The rotation of one psx_collision_parts box (decision 33, eval fps_glock G1), Godot axes, about the box centre:
+## "rot_deg" [x, y, z] (Blender Euler XYZ degrees, like psx_hinges rotation_deg) wins; else "rot_z" (degrees about
+## Blender Z = Godot Y, the counter corner). Identity if neither. Every reader of psx_collision_parts uses this.
+static func part_basis(pt) -> Basis:
+	if not pt is Dictionary:
+		return Basis()
+	var r = (pt as Dictionary).get("rot_deg")
+	if r is Array and (r as Array).size() >= 3:
+		return PsxBuilding.b2g_basis(r)
+	var rz := float((pt as Dictionary).get("rot_z", 0.0))
+	return Basis(Vector3.UP, deg_to_rad(rz)) if absf(rz) > 0.0001 else Basis()
+
+
 ## Boxes from a psx_collision_parts value (Array, Dictionary or JSON string; Blender axes, node space): one
-## {size, center, xf, name} per entry with size and offset; "rot_z" (degrees) turns the box about Blender Z = Godot Y
-## around its centre (the counter corner). [] if none.
+## {size, center, xf, name} per entry with size and offset; "rot_deg" [x, y, z] or "rot_z" turns the box about its
+## centre (part_basis: the Glock grip, the counter corner); such boxes also carry "rot_z" or "rot_deg". [] if none.
 static func parts_boxes(v) -> Array:
 	var out: Array = []
 	if v == null:
@@ -332,10 +345,13 @@ static func parts_boxes(v) -> Array:
 		if not pt is Dictionary or not (pt as Dictionary).has("size") or not (pt as Dictionary).has("offset"):
 			continue
 		var b := PsxBuildingPiece._part(pt["size"], pt["offset"], String(pt.get("name", "part")))
-		var rz := float(pt.get("rot_z", 0.0))
-		if absf(rz) > 0.0001:
-			b["xf"] = Transform3D(Basis(Vector3.UP, deg_to_rad(rz)), b["center"])
-			b["rot_z"] = rz
+		var bs := PsxFixture.part_basis(pt)
+		if not bs.is_equal_approx(Basis()):
+			b["xf"] = Transform3D(bs, b["center"])
+			if pt.has("rot_deg"):
+				b["rot_deg"] = pt["rot_deg"]
+			else:
+				b["rot_z"] = float(pt.get("rot_z", 0.0))
 		out.append(b)
 	return out
 

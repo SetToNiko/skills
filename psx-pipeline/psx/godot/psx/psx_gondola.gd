@@ -232,7 +232,7 @@ func _collision_for(src: Node, xf: Transform3D) -> void:
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(float(size[0]), float(size[2]), float(size[1]))
 		cs.shape = bs
-		cs.transform = xf * Transform3D(Basis(), Vector3(float(off[0]), float(off[2]), -float(off[1])))
+		cs.transform = xf * Transform3D(PsxFixture.part_basis(b), Vector3(float(off[0]), float(off[2]), -float(off[1])))
 		body.add_child(cs)
 
 
