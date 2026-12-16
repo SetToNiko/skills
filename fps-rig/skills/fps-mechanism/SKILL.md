@@ -136,7 +136,18 @@ A condition is a dictionary. All of its keys must be true. A list is "all of".
 | `mode` | the fire mode |
 | `shots_since_trigger` | at least this many shots since the trigger input went on |
 
-### 3.9 Eject and shot
+### 3.9 Frame and hand (G1b)
+- `"fixed_frame": true` fixes the frame to the world (a gun in a vice). A definition without a `frame` block also has a fixed frame.
+- `"frame": {"axis", "mass", "round_mass", "hand_mass", "hand_k", "hand_c"}` with `fixed_frame` false (the default for held guns) makes the frame a body on the recoil `axis` (toward the rear).
+- The recoiling mass is `mass` + `hand_mass` + `round_mass` x the rounds in the gun + the coupled parts parked on the frame (the barrel after unlock).
+- The hand couples the frame to the world: force = -hand_k x - hand_c v. Put the hand values in `tuning` (pristine and decrepit).
+- Dynamic slide parts move relative to the frame with the reduced mass m M / (M + m p^2) (p = the projection of the part axis on the recoil axis).
+- Springs, friction, resistances, stops, latches and the parking of a coupled part act between the part and the frame, equal and opposite.
+- An impulse into the frame changes the relative speed of every other moving slide part (they keep their absolute speed).
+- `shot.frame_impulse` puts the recoil straight into the frame. Use it for guns without a recoiling slide group (revolver, pump).
+- The gun momentum equals the external impulses (gas) plus the support impulse (hand or vice) at every sub-step: `momentum()`, `external_impulse()`, `support_impulse()`.
+
+### 3.10 Eject and shot
 - `eject`: `dir` (the SOCKET_ejection direction), `speed`, `speed_spread`, `spread_deg`, `ref_part`, `ref_speed`, `min_scale`, `max_scale`. The speed scales with the speed of `ref_part` (a slow hand rack throws the round gently).
 - `shot`: `impulses` (`[{"part", "value", "dir"}]`: the gas or blowback impulse on the parts), `recoil` (the total recoil impulse for the arms, FpRig), `spreads` (`gas`, `friction`, `spring`, `recoil`, `hand_m`), `flash_variants`.
 - Each shot k gets a sample from `random_seed` and k only. The sample has factors around 1 for gas, friction, spring and recoil, a hand offset (m) and a flash variant. The gas factor scales the impulses of that shot. The friction and spring factors apply until the next shot. Put larger decrepit spreads in the tuning (decision 18b).
@@ -144,9 +155,10 @@ A condition is a dictionary. All of its keys must be true. A list is "all of".
 ## 4. API and signals
 Inputs and hands: `set_input(name, on)`, `pull_trigger()`, `release_trigger()`, `hold_part(part, position)`, `release_part(part)`, `apply_impulse(part, impulse)`.
 Feeds and state: `insert_feed(feed, rounds)`, `detach_feed(feed)`, `load_round(feed)`, `eject_all(feed)`, `feed_count(feed)`, `feed_present(feed)`, `feed_rounds(feed)`, `feed_index(feed)`, `stack_height(feed)`, `chamber_state(chamber)`, `breech_round()`, `round_count()`, `set_fire_mode(mode)`, `fire_mode()`, `flag(name)`, `set_flag(name, value)`, `is_latched(latch)`, `latch_active(latch)`, `part_position(part)`, `part_velocity(part)`, `tuning(name)`, `shot_sample(k)`.
+Frame: `frame_free()`, `frame_position()`, `frame_velocity()`, `frame_axis()`, `frame_hand_force()`, `last_frame_recoil`, `momentum()`, `external_impulse()`, `support_impulse()`, `bind_frame(node)`.
 Stepping and visuals: `step(dt)`, `advance(seconds)`, `reset_state()`, `load_definition(src)`, `bind(node, parts)`, `bind_from_extras(root)`, `trace_enabled` + `trace`, `event_log`, `find_events(name)`, `last_cycle_time`, `shots`.
 
-Signals: `fired`, `dry_fired`, `extracted`, `ejected`, `stripped`, `chambered`, `latched`, `unlatched`, `part_stopped`, `feed_detached`, `feed_attached`, `round_loaded`, `count_changed`, `flag_changed`, `fire_mode_changed`, `cycle_completed`, `mechanism_event` (the names in `emit` fields). Each one also goes to the psx bus `PsxEvents` under its own name, when the project has the bus. The psx list is `res://psx/EVENTS.md`, section "First-person firearm mechanism".
+Signals: `fired`, `dry_fired`, `extracted`, `ejected`, `stripped`, `chambered`, `latched`, `unlatched`, `part_stopped`, `feed_detached`, `feed_attached`, `round_loaded`, `count_changed`, `flag_changed`, `fire_mode_changed`, `frame_recoiled` (shot, displacement, velocity, seconds: the frame's rearward peak after a shot), `cycle_completed`, `mechanism_event` (the names in `emit` fields). Each one also goes to the psx bus `PsxEvents` under its own name, when the project has the bus. The psx list is `res://psx/EVENTS.md`, section "First-person firearm mechanism".
 
 ## 5. Write a definition for a new gun
 1. Find the action type in the table below. Copy the nearest template from `mechanisms/`.
@@ -175,10 +187,16 @@ Signals: `fired`, `dry_fired`, `extracted`, `ejected`, `stripped`, `chambered`, 
 
 ## 7. Test pattern
 - Write one headless test for each definition: `tests/mechanism_<gun>_test.gd`. Extend `tests/mech_test_base.gd`.
+- `tests/mechanism_frame_test.gd` checks the frame: momentum within 1 % (hand, free gun, fixed frame), frame_recoiled, bind_frame, the revolver frame impulse, and prints the fixed vs hand comparison.
 - `make(def_file)` makes a box node for each `node` name under a rig root at (37, 1.5, -23), away from the world origin. It binds the boxes with `bind_from_extras`.
 - Step the solver with `advance()` (60 Hz frames) or `step(0.0005)` (to sample the nodes inside a cycle).
 - Check the measured values against the agreed limits: travel, tilt, cycle time, rate of fire, counts, event order and times.
 - Check each behaviour through its events and through the API state.
+- **Conservation checks are required in every gun test** (eval issue F029: three solver bugs passed tests that checked only events and their order). For each definition, test these laws with the frame in the hand, as a free gun and with a fixed frame:
+  - Momentum: `momentum()` equals `external_impulse() + support_impulse()` within 1 % at every sub-step of one full cycle.
+  - Energy: the kinetic plus spring energy never rises above the energy that the gas impulse and the hand put in. Report the largest gain. A gain is a bug.
+  - Couplings and contacts: momentum stays within 1 % across each pick-up (for example the slide picking up the barrel) and each stop.
+- Write the conservation checks before the event checks. A definition is not done until they pass.
 - Run one section in the tree with `auto_step` at 60 Hz physics.
 - Print the cycle time or the rate of fire.
 - End with `<NAME> TEST: PASS|FAIL (n)`.
@@ -191,6 +209,9 @@ Signals: `fired`, `dry_fired`, `extracted`, `ejected`, `stripped`, `chambered`, 
 - Give a hammer restitution 0 on its stop. A bounce gives a second "hammer fell" event.
 - An impulse applies at the end of its sub-step. The part starts to move one sub-step (0.25 ms) after the event time.
 - The event log keeps 512 entries. A spamming event pushes the important ones out.
+- A frame in the hand changes the cycle. After the rear-stop hit the hand pushes the frame forward under the slide, so the slide stays back for a while (Glock: ~20 ms). The Glock needed 18 N instead of 10.4 N for the same 52 ms.
+- Book every impulse between a part and the frame through `_to_frame` / `_frame_react`. Use the same mass in a contact as in the dynamic sub-step (a mass taken from the new direction of motion leaked 0.077 kg x v per sub-step). Check with `momentum()` against `external_impulse() + support_impulse()`.
+- Move the frame position after the contacts in a sub-step. Otherwise a resting contact shakes the frame and the solver never sleeps.
 - Use `random_seed`, not `seed`: `seed()` is a global GDScript function.
 - The definition uses Blender axes. A rotation about Blender -X is a rotation about Godot -X. Check the sign with a point on the part (the barrel rear goes down), not with an Euler angle.
 - Tune a recoil-operated gun to two anchors. Anchor A is the recoil momentum (bullet + powder gas). The model gives all of it to the locked slide group. Anchor B is the cycle time, from footage or the published rate of fire. A slow cycle (Glock 52 ms) means a small net return force. Then large decrepit spring or friction spreads stall the return in the feed window. Keep the decrepit spring as strong as the pristine one. Keep the spring and friction spreads small (0.04 and 0.12). Test 60 or more decrepit shots for stalls.

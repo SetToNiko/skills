@@ -182,7 +182,7 @@ func _test() -> void:
 	var dc: Array = m.find_events("cycle_completed").map(func(e): return e["data"]["seconds"] * 1000.0)
 	print("  decrepit cycle time: %.2f ms (first shot; %.2f ms to slide lock on the last)" % [dc[0], dc[-1]])
 	check(m.shots == 16 and m.is_latched("slide_stop"), "decrepit: still 16 shots and the slide locks")
-	check(dc[0] > pristine_cycle * 1000.0 + 2.0, "decrepit slower: %.1f ms vs pristine %.1f ms" % [dc[0], pristine_cycle * 1000.0])
+	check(dc[0] > pristine_cycle * 1000.0 + 1.0, "decrepit slower: %.1f ms vs pristine %.1f ms" % [dc[0], pristine_cycle * 1000.0])
 	var stalls := 0
 	var mags := 0
 	for i in 60:

@@ -6,12 +6,13 @@ extends SceneTree
 ##      [--det=0..1] [--def=res://addons/fps_anim/mechanisms/glock19.json]
 
 const W := 1100
-const H := 880
+const H := 1060
 const L := 90          # plot left
 const R := 1060        # plot right
-const P1 := Vector2i(78, 300)     # panel 1 top / bottom (slide position)
-const P2 := Vector2i(350, 500)    # panel 2 (barrel tilt)
-const P3 := Vector2i(550, 800)    # panel 3 (slide speed)
+const P1 := Vector2i(90, 300)     # panel 1 top / bottom (slide position)
+const P2 := Vector2i(345, 470)    # panel 2 (barrel tilt)
+const P3 := Vector2i(515, 735)    # panel 3 (slide speed)
+const P4 := Vector2i(780, 960)    # panel 4 (frame displacement)
 const T0 := -1.0       # ms
 const T1 := 62.0
 const SURFACE := Color("#fcfcfb")
@@ -73,6 +74,8 @@ func _run() -> void:
 	var pts_s: Array = []
 	var pts_t: Array = []
 	var pts_v: Array = []
+	var pts_f: Array = []
+	var max_f := 0.0
 	var prev_tr = null
 	var max_v := 0.0
 	var min_v := 0.0
@@ -86,6 +89,8 @@ func _run() -> void:
 			continue
 		pts_s.append(Vector2(ms, float(tr[1]["slide"]) * 1000.0))
 		pts_t.append(Vector2(ms, float(tr[1]["barrel_tilt"])))
+		pts_f.append(Vector2(ms, float(tr[1].get("@frame", 0.0)) * 1000.0))
+		max_f = maxf(max_f, float(tr[1].get("@frame", 0.0)))
 		if prev_tr != null:
 			var v := (float(tr[1]["slide"]) - float(prev_tr[1]["slide"])) / (float(tr[0]) - float(prev_tr[0]))
 			pts_v.append(Vector2(ms, v))
@@ -98,12 +103,13 @@ func _run() -> void:
 	img.fill(SURFACE)
 	text(L, 14, "KLOTZ K19 (GLOCK 19 PATTERN): ONE SHOT, FPMECHANISM %s%s" % [def_path.get_file().get_basename().to_upper(),
 		"" if det == 0.0 else "  DETERIORATION %.1f" % det], INK, 2)
-	text(L, 36, "TUNED TO ANCHORS A (RECOIL 2.90 N S, SLIDE GROUP 2.89 N S) AND B (52 MS CYCLE), 2026-12-16. REFINE WITH SLOW-MOTION FOOTAGE.", INK2, 1)
-	text(L, 48, "CYCLE %.1f MS (SHOT TO IN BATTERY), SLIDE TRAVEL %.1f MM, BARREL TILT %.1f DEG, SLIDE SPEED MAX %.2f M/S (REAR), %.2f M/S (FORWARD)"
-		% [m.last_cycle_time * 1000.0, max_s * 1000.0, max_t, max_v, -min_v], INK2, 1)
+	text(L, 36, "ANCHOR A: RECOIL 2.90 N S, SLIDE GROUP 2.89 N S. FRAME %s. REFINE WITH SLOW-MOTION FOOTAGE (F028)." % ("IN THE HAND: FRAME + ROUNDS %.3f KG, HAND %.1f KG, %.0f N/M, %.0f N S/M" % [m.tuning("frame_mass") + 0.012 * 16, m.tuning("hand_mass"), m.tuning("hand_k"), m.tuning("hand_c")] if m.frame_free() else "FIXED"), INK2, 1)
+	text(L, 48, "CYCLE %.1f MS (SHOT TO IN BATTERY), SLIDE TRAVEL %.1f MM, TILT %.1f DEG, SLIDE SPEED %.2f M/S BACK, %.2f FORWARD (RELATIVE), FRAME BACK %.1f MM, SPRING %.0f N + %.0f N/M"
+		% [m.last_cycle_time * 1000.0, max_s * 1000.0, max_t, max_v, -min_v, max_f * 1000.0, m.tuning("recoil_preload"), m.tuning("recoil_rate")], INK2, 1)
 	panel(P1, "SLIDE POSITION (MM BEHIND BATTERY)", 0.0, 35.0, [0, 10, 20, 30], pts_s)
 	panel(P2, "BARREL TILT (DEG, REAR DOWN)", 0.0, 3.5, [0, 1, 2, 3], pts_t)
-	panel(P3, "SLIDE SPEED (M/S, + = TO THE REAR)", -3.0, 10.0, [-2, 0, 2, 4, 6, 8, 10], pts_v)
+	panel(P3, "SLIDE SPEED RELATIVE TO THE FRAME (M/S, + = TO THE REAR)", -3.0, 10.0, [-2, 0, 2, 4, 6, 8, 10], pts_v)
+	panel(P4, "FRAME DISPLACEMENT IN THE HAND (MM, + = TO THE REAR)", -10.0, 20.0, [-10, 0, 10, 20], pts_f)
 	# slide stop position (dashed) in panel 1
 	var ly := yv(P1, 0.0, 35.0, m.tuning("lock_at") * 1000.0)
 	for x in range(L, R, 8):
@@ -121,7 +127,7 @@ func _run() -> void:
 		if ms < T0 or ms > T1:
 			continue
 		var x := xv(ms)
-		for y in range(P1.x, P3.y, 6):
+		for y in range(P1.x, P4.y, 6):
 			vline(x, y, y + 3, EVENT)
 		row = (row + 1) % 3 if x - last_x < 120 else 0
 		last_x = x
@@ -130,11 +136,11 @@ func _run() -> void:
 	# time axis
 	for t in range(0, int(T1) + 1, 2):
 		var x := xv(float(t))
-		vline(x, P3.y, P3.y + 4, INK2)
+		vline(x, P4.y, P4.y + 4, INK2)
 		if t % 10 == 0:
 			var s := "%d" % t
-			text(x - s.length() * 6, P3.y + 8, s, INK2, 2)
-	text(L + (R - L) / 2 - 150, P3.y + 30, "TIME AFTER THE SHOT (MS)", INK2, 2)
+			text(x - s.length() * 6, P4.y + 8, s, INK2, 2)
+	text(L + (R - L) / 2 - 150, P4.y + 30, "TIME AFTER THE SHOT (MS)", INK2, 2)
 	var dir := out.get_base_dir()
 	if out.begins_with("/") and not DirAccess.dir_exists_absolute(dir):
 		DirAccess.make_dir_recursive_absolute(dir)

@@ -189,11 +189,12 @@ as `mechanism_event(name, data)` and on the bus as that name.
 | `flag_changed` | flag, value | cocked, reset, hand_engaged, locked ... |
 | `fire_mode_changed` | mode | semi / burst / auto |
 | `cycle_completed` | seconds | the slide / bolt is back in battery or latched after a shot |
+| `frame_recoiled` | shot, displacement (m), velocity (m/s), seconds | the frame reached its rearward peak in the hand after a shot (hand coupling) |
 | glock19 names | part / latch / feed data | `slide_back`, `slide_forward`, `slide_locked`, `slide_released`, `mag_seated`, `mag_released`, `trigger_reset` |
 | other definitions | | revolver `sear_tripped`, `hammer_fell`; pump `action_locked`, `action_unlocked`, `pump_open`, `pump_closed`; SMG `sear_caught`, `sear_released`, `bolt_back`, `bolt_closed` |
 API: `pull_trigger()`, `release_trigger()`, `set_input(name, on)` (slide_release, mag_release, pump, action_release),
 `hold_part(part, pos)` / `release_part(part)` (hand constraint), `insert_feed(feed, rounds)`, `detach_feed(feed)`,
 `load_round(feed)`, `eject_all(feed)`, `set_fire_mode(mode)`, `chamber_state()`, `feed_count(feed)`, `round_count()`,
 `is_latched(name)`, `part_position(part)`, `shot_sample(k)`, `tuning(name)`, `step(dt)`, `advance(s)`,
-`bind_from_extras(root)`. Thresholds and spreads: the definition's `tuning` (x / x_decrepit), blended by
+`bind_from_extras(root)`, frame recoil `frame_position()`, `frame_velocity()`, `frame_hand_force()`, `momentum()`, `support_impulse()`, `bind_frame(node)`. Thresholds and spreads: the definition's `tuning` (x / x_decrepit), blended by
 `deterioration` (follows `PsxTuning.deterioration`). Tests: `res://addons/fps_anim/tests/mechanism_*_test.gd`.

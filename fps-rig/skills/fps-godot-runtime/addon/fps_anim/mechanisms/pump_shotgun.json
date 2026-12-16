@@ -8,6 +8,8 @@
   "substep_hz": 2000,
   "trigger_input": "trigger",
   "fire_modes": ["semi"],
+  "fixed_frame": false,
+  "frame": {"axis": [0, 1, 0], "mass": "$frame_mass", "round_mass": 0.04, "hand_mass": "$hand_mass", "hand_k": "$hand_k", "hand_c": "$hand_c"},
   "tuning": {
     "pump_speed": 1.2, "pump_speed_decrepit": 0.9,
     "eject_speed": 2.0, "eject_speed_decrepit": 1.6,
@@ -16,7 +18,11 @@
     "recoil_impulse": 14.0, "recoil_impulse_decrepit": 14.0,
     "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
     "gas_spread": 0.02, "gas_spread_decrepit": 0.07,
-    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002
+    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002,
+    "frame_mass": 3.4, "frame_mass_decrepit": 3.4,
+    "hand_mass": 2.0, "hand_mass_decrepit": 2.0,
+    "hand_k": 20000.0, "hand_k_decrepit": 20000.0,
+    "hand_c": 300.0, "hand_c_decrepit": 300.0
   },
   "parts": {
     "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 8], "node": "trigger"},
@@ -52,6 +58,7 @@
             "spread_deg": "$eject_spread_deg", "ref_part": "bolt", "ref_speed": 1.0, "min_scale": 0.3, "max_scale": 1.5},
   "shot": {
     "impulses": [],
+    "frame_impulse": "$recoil_impulse",
     "recoil": "$recoil_impulse",
     "spreads": {"gas": "$gas_spread", "recoil": "$recoil_spread", "hand_m": "$hand_spread_m"},
     "flash_variants": 4

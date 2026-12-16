@@ -9,12 +9,14 @@
   "trigger_input": "trigger",
   "fire_modes": ["semi"],
   "cycle_part": "slide",
+  "fixed_frame": false,
+  "frame": {"axis": [0, 1, 0], "mass": "$frame_mass", "round_mass": 0.012, "hand_mass": "$hand_mass", "hand_k": "$hand_k", "hand_c": "$hand_c"},
   "tuning": {
     "slide_mass": 0.243, "slide_mass_decrepit": 0.243,
     "barrel_mass": 0.077, "barrel_mass_decrepit": 0.077,
     "slide_friction": 1.5, "slide_friction_decrepit": 2.5,
     "slide_damping": 0.5, "slide_damping_decrepit": 1.0,
-    "recoil_preload": 10.4, "recoil_preload_decrepit": 10.4,
+    "recoil_preload": 18.0, "recoil_preload_decrepit": 18.0,
     "recoil_rate": 30.0, "recoil_rate_decrepit": 30.0,
     "gas_impulse": 2.89, "gas_impulse_decrepit": 2.82,
     "rear_bounce": 0.0, "rear_bounce_decrepit": 0.0,
@@ -32,9 +34,14 @@
     "spring_spread": 0.02, "spring_spread_decrepit": 0.04,
     "recoil_impulse": 2.90, "recoil_impulse_decrepit": 2.90,
     "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
-    "hand_spread_m": 0.0005, "hand_spread_m_decrepit": 0.0015
+    "hand_spread_m": 0.0005, "hand_spread_m_decrepit": 0.0015,
+    "frame_mass": 0.35, "frame_mass_decrepit": 0.35,
+    "hand_mass": 0.4, "hand_mass_decrepit": 0.4,
+    "hand_k": 12000.0, "hand_k_decrepit": 12000.0,
+    "hand_c": 86.0, "hand_c_decrepit": 86.0
   },
   "tuning_notes": {
+    "frame (G1b)": "the frame recoils in the hand (frame block, fixed_frame false): frame + empty mag 0.350 kg (published G19 Gen4 595 g without mag - slide group 0.320 + mag 0.075, estimate) + 0.012 kg per round; hand 0.4 kg moving with the grip, 12000 N/m, 86 N s/m (damping ratio 0.4): estimates of a firm one-hand grip, the same pristine and decrepit (the hand is the shooter's). The hand pushes the frame forward under the slide after the rear-stop hit, so the slide stays back ~20 ms (dwell) and returns later: with the hand the G1 anchor spring gave 59 ms, so recoil_preload went 10.4 -> 18 N to keep anchor B (52 ms). The real Gen4 spring (40 N + 1212 N/m) gives 26.6 ms with this hand (19.9 ms fixed); ~11 N + 333 N/m (22 N back) gives 51 ms. fixed_frame true = a gun in a vice.",
     "TUNED": "slide_mass, barrel_mass, slide_friction, recoil_preload, recoil_rate, gas_impulse, rear_bounce, strip_force, striker_force, friction_spread, spring_spread, recoil_impulse: tuned to anchors A/B (2026-12-16), refine with slow-motion footage.",
     "anchor A (momentum)": "recoil impulse = bullet 7.45 g x 360 m/s = 2.68 N s + powder gas 0.35 g (5.4 gr, assumed typical 115 gr 9x19 charge) leaving at 1.75 x muzzle velocity (630 m/s; the usual handgun gas-velocity assumption in recoil calculators) = 0.22 N s -> 2.90 N s total (recoil_impulse, for the arms).",
     "anchor A split": "while locked (first 3 mm, bullet + gas in the barrel ~0.6 ms) the slide group (slide + barrel) is joined to the frame only by the recoil spring and the rail friction, so it takes the whole impulse minus (preload + friction) x 0.6 ms = 0.007 N s: gas_impulse 2.89 N s (99.7 %) -> 9.0 m/s on 0.320 kg. The frame / hand get the rest later: the barrel stops on the locking block at unlock (0.077 kg x 9.0 = 0.70 N s), then the spring and friction, then the rear-stop hit of the slide (~2.1 N s at 8.6 m/s). Decrepit 2.82 (fouled, weaker).",

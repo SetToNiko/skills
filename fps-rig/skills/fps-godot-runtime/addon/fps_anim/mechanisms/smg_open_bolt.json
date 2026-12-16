@@ -10,6 +10,8 @@
   "fire_modes": ["semi", "burst", "auto"],
   "fire_mode": "auto",
   "cycle_part": "bolt",
+  "fixed_frame": false,
+  "frame": {"axis": [0, 1, 0], "mass": "$frame_mass", "round_mass": 0.012, "hand_mass": "$hand_mass", "hand_k": "$hand_k", "hand_c": "$hand_c"},
   "tuning": {
     "bolt_mass": 0.5, "bolt_mass_decrepit": 0.5,
     "bolt_friction": 2.0, "bolt_friction_decrepit": 4.0,
@@ -27,7 +29,11 @@
     "spring_spread": 0.02, "spring_spread_decrepit": 0.06,
     "recoil_impulse": 3.3, "recoil_impulse_decrepit": 3.3,
     "recoil_spread": 0.03, "recoil_spread_decrepit": 0.08,
-    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002
+    "hand_spread_m": 0.0008, "hand_spread_m_decrepit": 0.002,
+    "frame_mass": 3.0, "frame_mass_decrepit": 3.0,
+    "hand_mass": 0.8, "hand_mass_decrepit": 0.8,
+    "hand_k": 20000.0, "hand_k_decrepit": 20000.0,
+    "hand_c": 200.0, "hand_c_decrepit": 200.0
   },
   "parts": {
     "trigger": {"type": "rotate", "mode": "kinematic", "axis": [1, 0, 0], "range": [0, 10], "node": "trigger"},

@@ -8,6 +8,8 @@ extends Node
 ## strip, chamber, set flags, emit), feed devices (box / tube magazine, cylinder), chambers (empty / live / spent),
 ## fire modes as sear logic, and a seeded random sample per shot (spreads blend pristine -> decrepit).
 ##
+## Frame (G1b): with a "frame" block the frame recoils in the hand (spring-damper to the world) and every slide force,
+## stop and latch acts between slide and frame; "fixed_frame": true (or no frame block) fixes it (a vice).
 ## Integration: fixed sub-steps (definition `substep_hz`, default 4000 Hz: 66 per 60 Hz physics frame) with
 ## semi-implicit Euler; stops and latches clamp exactly; events fire at the interpolated crossing time. Idle costs
 ## nothing: with every part at rest the solver sleeps until an input or an API call wakes it.
@@ -51,6 +53,9 @@ signal fire_mode_changed(mode: String)
 signal cycle_completed(seconds: float)
 ## A definition-named event (an "emit" of a stop, latch or action), e.g. slide_locked, mag_seated, trigger_reset.
 signal mechanism_event(name: String, data: Dictionary)
+## The frame reached its rearward peak after a shot (hand coupling only): peak displacement (m, along the recoil
+## axis, + = to the rear), the peak frame speed (m/s) and the seconds from the shot. FpRig can drive the arms from it.
+signal frame_recoiled(shot: int, displacement: float, velocity: float, seconds: float)
 
 ## The JSON definition (res:// path). Loaded on _ready and by load_definition().
 @export_file("*.json") var definition_path: String = ""
@@ -102,6 +107,20 @@ var _poll := 0.0
 var _binds: Array = []     # {node, rest, parts}
 var _t_evt := -1.0         # time of the event whose actions run now (log times)
 var _dv := {}              # part -> |speed change| of this sub-step from forces (resting-contact test)
+var _fx := 0.0             # frame displacement along the recoil axis (m, + = rear; hand coupling)
+var _fv := 0.0             # frame velocity (m/s)
+var _faxis := Vector3.BACK # recoil axis, Godot item space
+var _support := 0.0        # impulse the world gave the gun (hand, or the vice of a fixed frame), N s
+var _ext := 0.0            # external impulses on the parts (gas), N s along the recoil axis
+var _slope := {}           # coupled part -> its cam slope last sub-step
+var _mr_last := {}         # part -> the mass its last dynamic sub-step used (contacts use the same mass)
+var _fw_on := false
+var _fw_t0 := 0.0
+var _fw_vmax := 0.0
+var _fw_shot := 0
+var _frame_bind := {}
+## The last frame recoil after a shot: {shot, displacement, velocity, seconds} (hand coupling).
+var last_frame_recoil: Dictionary = {}
 static var _bus_script: Script = null
 static var _bus_looked := false
 static var _tuning_script: Script = null
@@ -207,6 +226,13 @@ func reset_state() -> void:
 	_eject_rng.seed = hash([s0, "eject"])
 	last_sample = {}
 	_dv.clear()
+	_fx = 0.0; _fv = 0.0; _support = 0.0; _ext = 0.0
+	_slope.clear()
+	_mr_last.clear()
+	_fw_on = false
+	last_frame_recoil = {}
+	var fr: Dictionary = def.data.get("frame", {})
+	_faxis = def.axis_vec(fr.get("axis", [0, 1, 0])).normalized()
 	_update_couplings({})
 	_latch_logic()                            # latches with active_if start in their state
 	_apply_visuals()
@@ -276,6 +302,8 @@ func apply_impulse(part: String, impulse: float) -> void:
 	var m := _mass_eff(part)
 	if m > 0.0:
 		_v[part] = float(_v[part]) + impulse * float(p["scale"]) / m
+		_ext += impulse * _proj(part)
+		_update_couplings({})              # coupled parts take the new speed at once (momentum checks)
 	wake()
 
 
@@ -490,7 +518,16 @@ func bind_from_extras(root: Node) -> int:
 	return n
 
 
+## Move `node` (the gun's root or its frame mesh) with the frame recoil along the recoil axis (hand coupling).
+func bind_frame(node: Node3D) -> void:
+	_frame_bind = {"node": node, "rest": node.transform}
+	_apply_visuals()
+
+
 func _apply_visuals() -> void:
+	if not _frame_bind.is_empty() and is_instance_valid(_frame_bind["node"]):
+		var fb: Node3D = _frame_bind["node"]
+		fb.transform = Transform3D((_frame_bind["rest"] as Transform3D).basis, (_frame_bind["rest"] as Transform3D).origin + _faxis * _fx)
 	for b in _binds:
 		var node: Node3D = b["node"]
 		if not is_instance_valid(node):
@@ -542,6 +579,11 @@ func _substep(h: float) -> void:
 	var moved := false
 	var fac_f := float(last_sample.get("friction", 1.0))
 	var fac_s := float(last_sample.get("spring", 1.0))
+	var free := frame_free()
+	var fm := _frame_mass() if free else 1.0
+	var hand_f := frame_hand_force() if free else 0.0
+	var frame_imp := 0.0                       # impulse the parts give the frame this sub-step (recoil axis)
+	var support_imp := 0.0
 	for pn in def.part_order:
 		var p: Dictionary = def.parts[pn]
 		if p["mode"] == "coupled" and _coupled_cond(pn):
@@ -577,19 +619,34 @@ func _substep(h: float) -> void:
 		if p["mode"] == "kinematic":
 			_v[pn] = 0.0
 			continue
-		# dynamic
+		# dynamic: relative to the frame; a free frame takes the reaction (reduced mass, hand force)
 		var m := _mass_eff(pn)
+		var pp := _proj(pn)
+		var mr := _reduced(m, pp)
+		_mr_last[pn] = mr
 		var q := _gen_force(pn, fac_s)
-		var mu := _gen_friction(pn, fac_f, float(_v[pn]) + q / m * h)
-		var vt := float(_v[pn]) + q / m * h
-		_dv[pn] = absf(q / m * h)
-		var dvf := mu / m * h
+		var a_rel := q / mr - (pp * hand_f / fm if free else 0.0)
+		var v0 := float(_v[pn])
+		var mu := _gen_friction(pn, fac_f, v0 + a_rel * h)
+		var vt := v0 + a_rel * h
+		_dv[pn] = absf(a_rel * h)
+		var dvf := mu / mr * h
 		if absf(vt) <= dvf:
 			vt = 0.0
 		else:
 			vt -= signf(vt) * dvf
 		_v[pn] = vt
 		_x[pn] = float(_x[pn]) + vt * h
+		if pp != 0.0:
+			# internal impulse on the part (springs, friction, resistances): the frame gets -p x it
+			var imp := mr * (vt - v0 + (pp * hand_f / fm * h if free else 0.0))
+			frame_imp -= pp * imp
+	if free:
+		_fv += (hand_f * h + frame_imp) / fm
+		support_imp += hand_f * h
+	else:
+		support_imp -= frame_imp
+	_support += support_imp
 	# latches clamp, stops clamp
 	for l in def.data.get("latches", []):
 		_latch_clamp(l, prev)
@@ -597,6 +654,8 @@ func _substep(h: float) -> void:
 		if def.parts[pn].has("range") and not (def.parts[pn]["mode"] == "coupled" and _coupled_cond(pn)):
 			_stop_clamp(pn)
 	_update_couplings(prev)
+	if free:
+		_fx += _fv * h                         # after the contacts: a resting contact moves nothing
 	# events at crossings, in crossing order
 	var hits: Array = []
 	var k := 0
@@ -625,10 +684,14 @@ func _substep(h: float) -> void:
 	time += h
 	_latch_logic()
 	_cycle_check()
+	_frame_watch()
 	if trace_enabled:
-		trace.append([time, _x.duplicate()])
+		var snap := _x.duplicate()
+		snap["@frame"] = _fx
+		snap["@frame_v"] = _fv
+		trace.append([time, snap])
 	# sleep when nothing moves
-	var still := not moved and _held.is_empty()
+	var still := not moved and _held.is_empty() and (not free or (absf(_fv) < 1e-6 and absf(_fx) < 1e-6))
 	if still:
 		for pn in def.part_order:
 			if absf(float(_v[pn])) > 1e-7 or absf(float(_x[pn]) - float(prev[pn])) > 1e-9:
@@ -752,6 +815,20 @@ func _update_couplings(prev: Dictionary) -> void:
 			_v[pn] = 0.0
 			continue
 		var ev := FpMechanismDef.table_eval(c["table"], xa, signf(va))
+		var s_old := float(_slope.get(pn, ev.y))
+		_slope[pn] = ev.y
+		if p["type"] == "slide" and def.parts[to]["mode"] == "dynamic" and not prev.is_empty():
+			var mc := def.value(p.get("mass", 0.0), deterioration)
+			var d2 := ev.y * ev.y - s_old * s_old
+			if d2 > 1e-9 and mc > 0.0:
+				# picked up (the slide takes the barrel along): momentum of the moving group is kept
+				var m_now := _mass_eff(to)
+				_v[to] = va * (m_now - mc * d2) / m_now
+				va = float(_v[to])
+			elif d2 < -1e-9 and mc > 0.0:
+				# parked (the barrel stops on the locking block): its momentum goes into the frame
+				_to_frame(_proj(pn) * mc * (s_old - ev.y) * va)
+				va = float(_v[to])
 		var nx := ev.x
 		if p.has("range"):
 			var r := _range(pn)
@@ -782,6 +859,7 @@ func _stop_clamp(pn: String) -> void:
 	var e := def.value(sd.get("restitution", 0.0), deterioration)
 	var speed := absf(v)
 	if speed <= float(_dv.get(pn, 0.0)) * 1.01:
+		_frame_react(pn, -v)
 		_v[pn] = 0.0                           # resting contact: the spring holds it on the stop
 		return
 	var nv := -v * e
@@ -789,7 +867,8 @@ func _stop_clamp(pn: String) -> void:
 		nv = 0.0
 	if _held.has(pn) or p["mode"] == "kinematic":
 		nv = 0.0
-	# momentum of the coupled parts it carries is lost into the stop as well
+	# the stop is on the frame: the part and the parts it carries give their momentum change to the frame
+	_frame_react(pn, nv - v)
 	_v[pn] = nv
 	var ev_speed := float(p.get("stop_event_speed", 0.05 if p["type"] == "slide" else 20.0))
 	if speed >= ev_speed:
@@ -814,6 +893,7 @@ func _latch_clamp(l: Dictionary, prev: Dictionary) -> void:
 		elif b > 0 and x0 <= at + 1e-9 and x > at:
 			clamped = true
 	if clamped:
+		_frame_react(pn, -float(_v[pn]))
 		_x[pn] = at
 		_v[pn] = 0.0
 		if not bool(st["holding"]):
@@ -998,9 +1078,19 @@ func _fire(cn: String, t: float) -> void:
 		var j := def.value(imp["value"], deterioration) * float(smp.get("gas", 1.0))
 		total += j
 		apply_impulse(String(imp["part"]), j * signf(float(imp.get("dir", 1))))
+	var fi := def.value(shot.get("frame_impulse", 0.0), deterioration) * float(smp.get("gas", 1.0))
+	if fi != 0.0:
+		# guns without a recoiling slide group (revolver, pump): the recoil goes straight into the frame
+		_to_frame(fi)
+		_ext += fi
 	if not shot.get("impulses", []).is_empty() or def.data.has("cycle_part"):
 		_cycle_t0 = t
 		_cycle_far = false
+	if frame_free():
+		_fw_on = true
+		_fw_t0 = t
+		_fw_vmax = 0.0
+		_fw_shot = shots
 	var data := {"shot": shots, "round": r, "chamber": cn, "impulse": total, "sample": smp}
 	_emit_typed("fired", data, t)
 	fired.emit(shots, r, cn, total, smp)
@@ -1114,3 +1204,145 @@ func _bus(n: StringName, data: Dictionary) -> void:
 ## Events of the log named `n` (tests).
 func find_events(n: String) -> Array:
 	return event_log.filter(func(e): return e["name"] == n)
+
+
+# ------------------------------------------------------------------ frame and hand (G1b)
+## True when the frame recoils in the hand: the definition has a "frame" block and not "fixed_frame": true.
+## Otherwise the frame is fixed to the world (a gun in a vice; every definition without a frame block).
+func frame_free() -> bool:
+	return def != null and def.data.has("frame") and not bool(def.data.get("fixed_frame", false))
+
+
+## Frame displacement along the recoil axis (m, + = to the rear) and velocity (m/s), item space. 0 for a fixed frame.
+func frame_position() -> float:
+	return _fx
+
+
+func frame_velocity() -> float:
+	return _fv
+
+
+## The recoil axis (Godot item space, unit vector, toward the rear).
+func frame_axis() -> Vector3:
+	return _faxis
+
+
+## The force of the hand (or arm) on the frame now (N, + = to the rear): -hand_k x - hand_c v.
+func frame_hand_force() -> float:
+	if not frame_free():
+		return 0.0
+	var fr: Dictionary = def.data["frame"]
+	return -def.value(fr.get("hand_k", 0.0), deterioration) * _fx - def.value(fr.get("hand_c", 0.0), deterioration) * _fv
+
+
+## Mass that recoils with the frame: frame + hand_mass + round_mass x the rounds in the gun + coupled parts parked on
+## the frame (the barrel after unlock).
+func _frame_mass() -> float:
+	var fr: Dictionary = def.data.get("frame", {})
+	var m := def.value(fr.get("mass", 1.0), deterioration) + def.value(fr.get("hand_mass", 0.0), deterioration)
+	var rm := def.value(fr.get("round_mass", 0.0), deterioration)
+	if rm > 0.0:
+		var n := 0
+		for f in _feeds:
+			if bool(_feeds[f]["present"]):
+				for r in _feeds[f]["rounds"]:
+					if r != null:
+						n += 1
+		for c in _chambers:
+			if _chambers[c] != null:
+				n += 1
+		if _breech != null:
+			n += 1
+		m += rm * n
+	for pn in def.part_order:
+		var p: Dictionary = def.parts[pn]
+		if p["mode"] == "coupled" and p["type"] == "slide" and _coupled_cond(pn) and String(p["coupled"].get("kind", "cam")) == "cam":
+			var s := float(_slope.get(pn, 0.0))
+			m += def.value(p.get("mass", 0.0), deterioration) * maxf(0.0, 1.0 - s * s)
+	return maxf(m, 1e-6)
+
+
+## Projection of a slide part's axis on the recoil axis (rotate parts: 0).
+func _proj(pn: String) -> float:
+	var p: Dictionary = def.parts[pn]
+	if p["type"] != "slide":
+		return 0.0
+	return (p["axis_g"] as Vector3).dot(_faxis)
+
+
+## Mass of the relative motion (slide against a free frame): m M / (M + m p^2); m for a fixed frame.
+func _reduced(m: float, pp: float) -> float:
+	if not frame_free() or pp == 0.0:
+		return m
+	var fm := _frame_mass()
+	return m * fm / (fm + m * pp * pp)
+
+
+## A stop, latch or resting contact changed a part's relative velocity by dv: the frame takes the opposite impulse.
+func _frame_react(pn: String, dv: float) -> void:
+	var p: Dictionary = def.parts[pn]
+	if dv == 0.0 or p["mode"] == "kinematic" or _held.has(pn) or (p["mode"] == "coupled" and _coupled_cond(pn)):
+		return
+	var pp := _proj(pn)
+	if pp == 0.0:
+		return
+	var mr := float(_mr_last.get(pn, _reduced(_mass_eff(pn), pp)))
+	_to_frame(-pp * mr * dv, pn)
+
+
+## An impulse into the frame along the recoil axis: a free frame moves (every other moving slide part keeps its
+## absolute speed, so its speed relative to the frame drops), a fixed frame passes it to the world.
+func _to_frame(imp: float, except: String = "") -> void:
+	if frame_free():
+		var dV := imp / _frame_mass()
+		_fv += dV
+		for pn in def.part_order:
+			var p: Dictionary = def.parts[pn]
+			if pn == except or p["mode"] == "kinematic" or _held.has(pn) or (p["mode"] == "coupled" and _coupled_cond(pn)):
+				continue
+			_v[pn] = float(_v[pn]) - _proj(pn) * dV
+	else:
+		_support -= imp
+
+
+func _frame_watch() -> void:
+	if not _fw_on:
+		return
+	_fw_vmax = maxf(_fw_vmax, _fv)
+	if _fw_vmax > 0.01 and _fv <= 0.0:
+		_fw_on = false
+		last_frame_recoil = {"shot": _fw_shot, "displacement": _fx, "velocity": _fw_vmax, "seconds": time - _fw_t0}
+		_emit_typed("frame_recoiled", last_frame_recoil)
+		frame_recoiled.emit(_fw_shot, _fx, _fw_vmax, time - _fw_t0)
+
+
+## Momentum of the gun along the recoil axis (N s, + = to the rear): frame (+ hand mass + rounds) and every slide
+## part with a mass (absolute velocity = frame velocity + its relative velocity along the axis).
+func momentum() -> float:
+	var V := _fv if frame_free() else 0.0
+	var P := 0.0
+	if frame_free():
+		var fr: Dictionary = def.data["frame"]
+		var base := _frame_mass()
+		for pn in def.part_order:
+			var p: Dictionary = def.parts[pn]
+			if p["mode"] == "coupled" and p["type"] == "slide" and _coupled_cond(pn) and String(p["coupled"].get("kind", "cam")) == "cam":
+				base -= def.value(p.get("mass", 0.0), deterioration) * maxf(0.0, 1.0 - pow(float(_slope.get(pn, 0.0)), 2.0))
+		P += base * V
+	for pn in def.part_order:
+		var p: Dictionary = def.parts[pn]
+		if p["type"] != "slide" or p["mode"] == "kinematic" or not p.has("mass"):
+			continue
+		P += def.value(p["mass"], deterioration) * (V + _proj(pn) * float(_v[pn]))
+	return P
+
+
+## Impulse the world gave the gun since reset_state (N s along the recoil axis): the hand, or the vice.
+## Momentum check: momentum() = external_impulse() + support_impulse().
+func support_impulse() -> float:
+	return _support
+
+
+## External impulses on the parts since reset_state (the gas of each shot), N s along the recoil axis.
+func external_impulse() -> float:
+	return _ext
