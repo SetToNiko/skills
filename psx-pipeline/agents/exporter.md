@@ -34,5 +34,18 @@ psx_job.mark("<ABS PATH>/plan.json", "<stage>", "done", "<note>")
 PYEOF
 ```
 
+## Process rules (standard since 2026-12-16)
+- **Godot sync:** if the brief says an engine-dev is working in the Godot project, export and register only, and skip `sync` / `check`. The lead (or engine-dev) syncs afterwards. Two agents changing the project at once collide.
+- **Material type extras:** write `psx_material_type` ONLY when the whole material is one library type (`psx_material_types` has one entry). A mixed material gets `psx_material_types` (all types) and NO `psx_material_type`; otherwise the engine treats it as single-type and ignores its baked ORM split.
+- **Contract first:** the plan's `contract` section lists the extras engine-dev already built against. Write exactly those names and formats; report any extra the asset cannot provide instead of inventing a variant.
+
+## Handoff note (end of every run)
+Before your report, write `<asset dir>/job/handoff.md` (overwrite; under one page) so a FRESH specialist can continue without your history:
+- what you changed this run (files, objects, scripts to re-run),
+- the contract you relied on or created (names, extras, pivots, sizes, conventions),
+- gotchas (things that broke or must not be done, e.g. "never round-trip the Sack through bmesh"),
+- what is still open and who owns it.
+For a batch, write one note per asset folder. The lead names these notes in the next brief.
+
 ## Report (≤10 lines)
 The export path(s), the alpha mode of each material, the collision and interact extras, the Godot project path, the smoke test result (each FAIL line), and the script files.

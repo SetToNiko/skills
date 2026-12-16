@@ -146,6 +146,13 @@ def pixel_render(scene=None, down=0.5, res=1080):
             except Exception: pass
         s.inputs["X"].default_value = val
         s.inputs["Y"].default_value = val
+        # Blender 5.2: Scale defaults to Bilinear, which blurs the pixelation (found 2026-12-15, building_openings).
+        if "Interpolation" in s.inputs:
+            try: s.inputs["Interpolation"].default_value = "Nearest"
+            except Exception: pass
+        elif hasattr(s, "interpolation"):
+            try: s.interpolation = "NEAREST"
+            except Exception: pass
     if hasattr(px, "pixel_size"): px.pixel_size = 1
     elif "Size" in px.inputs: px.inputs["Size"].default_value = 1
     ng.links.new(rl.outputs["Image"], s1.inputs["Image"])

@@ -37,5 +37,13 @@ psx_job.mark("<ABS PATH>/plan.json", "<stage>", "done", "<note>")
 PYEOF
 ```
 
+## Handoff note (end of every run)
+Before your report, write `<asset dir>/job/handoff.md` (overwrite; under one page) so a FRESH specialist can continue without your history:
+- what you changed this run (files, objects, scripts to re-run),
+- the contract you relied on or created (names, extras, pivots, sizes, conventions),
+- gotchas (things that broke or must not be done, e.g. "never round-trip the Sack through bmesh"),
+- what is still open and who owns it.
+For a batch, write one note per asset folder. The lead names these notes in the next brief.
+
 ## Report (≤10 lines)
 Objects created, tris per object and in total, link mode per part, live modifiers, deviations from the plan and why, and the screenshot findings.

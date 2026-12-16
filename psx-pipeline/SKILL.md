@@ -66,7 +66,7 @@ Load the **psx-pipeline:plan** skill and write `<asset dir>/job/plan.json` (abso
 ## 3. Delegate in this order
 | Plan says | Order |
 |---|---|
-| UV-first (most props) | psx-pipeline:modeler → psx-pipeline:surface-artist → psx-pipeline:lighter → (lead review) → psx-pipeline:exporter |
+| UV-first (most props) | psx-pipeline:modeler → psx-pipeline:surface-artist → (psx-pipeline:lighter only for lights, glass, emission, rooms: section 3c B) → (lead review) → psx-pipeline:exporter |
 | `texture_first: true` (chest, wardrobe, radio, door, TV, curtains) | psx-pipeline:surface-artist (paint bases + details only) → psx-pipeline:modeler → psx-pipeline:surface-artist (UV fit + shadows) → psx-pipeline:lighter → (lead review) → psx-pipeline:exporter |
 
 Extra stages switched on by `plan.setup`:
@@ -110,6 +110,37 @@ The frontmatter of each agent file sets its default model. The `model` parameter
 | psx-pipeline:exporter | sonnet | Scripted export, file checks and the smoke test, which pass or fail. |
 | psx-pipeline:engine-dev | opus | Game code and physics feel: subtle bugs (transforms, Jolt quirks) cost more than the tokens. |
 For the second fix round of an issue, run the owning specialist with `model: "opus"`.
+
+## 3c. Production process (standard since 2026-12-16)
+Adopted after a trial on the test-room `multi` scene: tokens per new asset fell from about 0.86 M to about 0.40 M, fix rounds per run from 22 % to 19 %, and two tracks ran about 1.5× in parallel (benchmark: `<pack>/environment/xl/multi/job/bench/`).
+- **A. Contract at planning.** The plan lists the glTF extras every piece gets and the interim Godot behaviour (what works now, what waits). Ask the user the interim question during the planning interview, not after export. Start psx-pipeline:engine-dev on handler support right after the plan, in parallel with modeling, so the first export passes the smoke test. A parallel engine-dev tests only against synthetic data: after the first real export, resume it to run ALL tests against the real files before the step is called done.
+- **B. No lighter for static kit pieces and simple props.** The surface artist finishes the materials (roughness, metallic, alpha). The lead runs a saved review-render script when a render is needed. Keep psx-pipeline:lighter for assets with lights, glass, emission, and for rooms. A small glass or emission check can also fold into the export brief.
+- **C. Resume or start fresh, by context size** (not by asset count). Read the agent's size from its completion report (`subagent_tokens`) and log it in the benchmark.
+  | Situation | Choice |
+  |---|---|
+  | Fix round, re-test or re-export of the SAME asset or system the agent just built | **Resume**, at any size: its context is exactly what is needed (measured: +5–20 k tokens) |
+  | Next asset, same stage, agent context under about 150 k | **Resume** (saves the 70–100 k start-up of a fresh agent) |
+  | Next asset, agent context over about 200–250 k | **Fresh** |
+  | Different kind of work (a new engine system after a finished one, another asset family) | **Fresh** |
+  | Engine-dev over about 300 k | **Fresh** for new systems; **resume** only to re-test its own system |
+  A fresh agent starts from the previous agent's **handoff note** (`<asset dir>/job/handoff.md`, written by every specialist at the end of a run), not from a resumed history. Name the handoff note(s) in the brief.
+- **D. Two tracks.** Blender work (asset N+1) runs in parallel with Godot work (engine-dev, asset N). They use different programs. An exporter never syncs Godot while an engine-dev works there; the lead or engine-dev syncs after.
+- **E. Batch small props.** One specialist run per stage covers several small props (measured: 4–5 props in one modeler run for 115–135 k tokens).
+- **Stage log (always).** Keep `<pack>/bench/stage_log.csv`: one row per specialist run (date, scope, step, assets,
+  stage = plan / model / texture / light / export / engine / engine-retest / qa-auto / qa-playtest / level, agent, model,
+  process, resumed, tokens reported + incremental, tool uses, duration, fix round, issue id, note), from each completion
+  report. Keep `<pack>/bench/issues.csv`: every defect with the stage it was FOUND at, the stage it was INTRODUCED at,
+  the fix stages and their cost, and what could have caught it earlier. The orchestrator only APPENDS, never reads the logs:
+  `python <pack>/bench/log_run.py STEP ASSETS STAGE AGENT MODEL PROCESS RESUMED TOKENS TOOLS DURATION_MS FIX [ISSUE] [NOTE]`
+  and `log_issue.py` (one line each, from the completion report). At each milestone, delegate the ANALYSIS to a
+  benchmark-analyst subagent (general-purpose, model sonnet): it computes incremental tokens, runs
+  `summarize_stages.py`, writes `<pack>/bench/report_<date>.md` (where the gains are: expensive stages, late-found
+  issues, resume vs fresh, batching) and returns ≤ 8 lines. Relay those lines to the user.
+- **Physics QA placement (trial since 2026-12-16; evaluate with the issue log):** (1) physics type asked at planning
+  (setup 5c); (2) automated physics checks inside each engine step's own test run (no separate QA agent); (3) after each
+  batch, engine-dev prepares a Gym station + a 5-minute feel checklist and the user plays it while the batch's agents
+  are still small; (4) one integration pass at level assembly (cross-system, performance, deterioration-room view).
+- **Unattended runs** (the user is away and says to take the recommended options): log every review choice as `AUTO: <decision>` in the tracker, at most 2 fix rounds per issue, never commit, delete, change user config or publish; write a morning report with the benchmark comparison.
 
 ## 3b. Token savings (no loss of quality)
 1. **Small screenshots.** Images cost the most tokens. Use `look` with `max_size` 384–512 for checks, and 768 or more only to read fine pixels. Read the 8x preview once per pass. The lead makes one check `look` per stage.

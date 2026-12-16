@@ -12,7 +12,7 @@
 #   check <pack>       Headless smoke test (tests/smoke.gd). Exit code 0 = pass.
 #   zoo-shots <pack>   Zoo screenshots for each lighting setup, compared with the last run (opens a window).
 #   open <pack>        Open the editor.
-#   play <pack> [zoo|gym|museum|hub]
+#   play <pack> [zoo|gym|museum|multi|hub]
 #                      Run the game, from the Hub or from the given level. A game that an earlier `play`
 #                      of this pack started is closed first, so the new assets load and only one game window
 #                      is open. Editor windows (open) stay open. The window goes to the Godot workspace (psx-wm.sh).
@@ -45,12 +45,19 @@ place_godot() {
 }
 
 copy_code() {
-  for d in psx hub zoo gym museum tests; do
+  for d in psx hub zoo gym museum tests bench; do
+    [ -d "$TEMPLATE/$d" ] || continue
     mkdir -p "$PROJ/$d" && find "$TEMPLATE/$d" -maxdepth 1 -type f -exec cp {} "$PROJ/$d/" \;
   done
+  # Levels (step 10b): one folder per level (levels/<name>/<name>.tscn + its script and building scene).
+  [ -d "$TEMPLATE/levels" ] && mkdir -p "$PROJ/levels" && cp -r "$TEMPLATE/levels/." "$PROJ/levels/"
   # Presets (pipeline 1.17): the user tunes these in the editor, so an existing file is never overwritten.
   mkdir -p "$PROJ/psx/presets" && cp -n "$TEMPLATE/psx/presets"/*.tres "$PROJ/psx/presets/" 2>/dev/null || true
   cp "$TEMPLATE/README.md" "$PROJ/README.md"
+  # Surface layers (unreleased): normal maps need per-pixel shading. The pack materials set per-vertex themselves
+  # (PsxProp.fix_materials, PsxKit), so the project-wide override goes off.
+  [ -f "$PROJ/project.godot" ] && sed -i 's|^shading/overrides/force_vertex_shading=true$|shading/overrides/force_vertex_shading=false|' "$PROJ/project.godot"
+  return 0
 }
 
 do_init() {
@@ -120,13 +127,19 @@ do_sync() {
        kit: ($plan.setup.kit.kit // null),
        soft: ($plan.setup.soft_body != null and (($plan.setup.soft_body.preset // "bag") == "bag")),
        soft_preset: (if $plan.setup.soft_body != null then ($plan.setup.soft_body.preset // "bag") else null end),
-       skins: (if ($skins | length) > 0 then $skins else null end)}' >> "$tmp"
+       skins: (if ($skins | length) > 0 then $skins else null end),
+       tier: ($a.tier // $plan.setup.tier // null),
+       grid_footprint: ($a.grid_footprint // $plan.setup.grid_footprint // null),
+       static: (if $a.static != null then $a.static elif ($a.tier // $plan.setup.tier) == "fixture" then true else null end),
+       component_of: ($a.component_of // null)}' >> "$tmp"
     n=$((n + 1))
   done < <(jq -c '.assets[] | select(.export != null)' "$PACK_JSON")
   jq -s --slurpfile k "$PACK_JSON" --arg pj "$PACK_JSON" --arg rd "$HERE/../README.md" '
     {pack: {name: $k[0].pack, description: $k[0].description, lighting: $k[0].style.lighting,
             texel_density: $k[0].style.texel_density, colors: $k[0].style.colors, notes: $k[0].style.notes,
             palette: ($k[0].style.palette // {}),
+            grid: ($k[0].grid // null),
+            materials: (($k[0].materials // {}) | with_entries(select(.value | type == "object"))),
             pack_json: $pj, plugin_readme: $rd},
      assets: .}' "$tmp" > "$PROJ/psx_manifest.json"
   rm -f "$tmp"
@@ -143,8 +156,9 @@ case "$cmd" in
   open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "open: editor started for $PROJ" ;;
   play)
     scene="${OPT:-hub}"
-    case "$scene" in hub|zoo|gym|museum) ;; *) die "play: unknown level '$scene' (zoo, gym, museum or hub)" ;; esac
-    [ -f "$PROJ/$scene/$scene.tscn" ] || die "play: no $scene/$scene.tscn in $PROJ (run sync first)"
+    case "$scene" in hub|zoo|gym|museum) path="$scene/$scene.tscn" ;; multi) path="levels/multi/multi.tscn" ;;
+      *) die "play: unknown level '$scene' (zoo, gym, museum, multi or hub)" ;; esac
+    [ -f "$PROJ/$path" ] || die "play: no $path in $PROJ (run sync first)"
     pidf="${XDG_CACHE_HOME:-$HOME/.cache}/psx-pipeline/godot-play-$PACK.pid"
     mkdir -p "$(dirname "$pidf")"
     if [ -f "$pidf" ] && old="$(cat "$pidf")" && [ -n "$old" ] && kill -0 "$old" 2>/dev/null \
@@ -152,7 +166,7 @@ case "$cmd" in
       kill "$old" 2>/dev/null; echo "play: closed the earlier game (pid $old)"
       for _ in $(seq 1 20); do kill -0 "$old" 2>/dev/null || break; sleep 0.2; done
     fi
-    setsid "$GODOT" --path "$PROJ" "res://$scene/$scene.tscn" >/dev/null 2>&1 < /dev/null &
+    setsid "$GODOT" --path "$PROJ" "res://$path" >/dev/null 2>&1 < /dev/null &
     echo $! > "$pidf"
     place_godot
     echo "play: $scene started for $PROJ (workspace: $("$HERE/psx-wm.sh" ws godot || true))" ;;

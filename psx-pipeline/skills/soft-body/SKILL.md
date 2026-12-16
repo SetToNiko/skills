@@ -31,6 +31,20 @@ Unstructured caps and soft hats. The same method as the bag: a rigid body, and o
 - **Held:** the standard prop hold, upright, logo towards the player. The wobble stays active.
 - **Godot:** `PsxSoftCap` (manifest `soft_preset: "cap"`), preset `PsxSoftCapPreset` in `res://psx/presets/soft_cap.tres` (Dent, Wobble, Squash, Crush, Held, Resting; pristine + `_decrepit`). Blender export: the crown `psx_collision` box (used for sizes only; Godot replaces it with a hull of the crown vertices) and `psx_collision_brim` + `_size` + `_offset` (the fixed brim box). The UV2 `v` arrives flipped in Godot (glTF V flip): the shader reads the mask as `1 - UV2.y`. The crown band (weight 0) never moves; the squash compresses the part above the band so the top drops by squash x the crown height (opening to apex). Gym station 10 (key 0) demonstrates squash and crush; `tests/soft_cap_test.gd`.
 
+## The "sack" preset (decided with the user, 2026-12-15, first asset: multi C7 yellow plastic bag; built in batch 7d)
+Tied plastic bags (later bin bags, rice sacks).
+- **Body:** rigid lumpy middle (box collision, first asset ~0.45 x 0.35 x 0.30 m, ~2 kg contents). The outer skin is soft in the shader: dents on contact and springs back, like the bag preset.
+- **Held:** by the tied knot (the handle). The bag hangs and swings below the knot, like a chip bag held by its seal.
+- **Wind:** the loose knot ears flutter in the shared in-engine wind.
+- **No tearing** for now (later, with the dynamic environment).
+- Values chosen when the first sack was built (batch 7d, engine-dev; review with the user): dent 18 % (decrepit 25 %) at a 5 m/s change of speed, springs back in 0.35 s (0.5 s), brushing past presses 30 % of that; hanging swing damping 1.5 (1.0), at most 60 deg (70).
+- Godot: `PsxSoftSack` (manifest / glTF `psx_soft_preset` "sack"), preset `PsxSoftSackPreset` in `res://psx/presets/soft_sack.tres`. Blender contract (plastic_sack): the sack mesh with a second UV map `soft` (u = skin weight: 0 at the tied neck and the base centre, 1 on the sides), `psx_soft` {preset "sack", hang_point [x, y, z] Blender = the knot top, mass}, `psx_mass`, a `psx_collision` box of the rigid middle; the knot a child mesh with `psx_hold` "knot" and `psx_wind` true (its upper part flutters; no UV2 needed). The shader mode is `soft_dims.y = 3`.
+
+## The "drape" preset (batch 7d, engine-dev with the lead's brief: multi N4 doormat; a cheap drape, not cloth)
+- A flat rigid body (the thin `psx_collision` box): picked up (carried flat), slides when pushed, rests flat where it is supported.
+- Its mesh bends down over edges it lies across (a step, a kerb, the drain): ray height samples under it (a grid, `samples` along the long side); an unsupported part hangs at droop_deg (65, decrepit 78) from the nearest supported sample, down to the floor below it at most. Computed while it moves and once when it comes to rest; no cost asleep.
+- Godot: `PsxDrape` (glTF / manifest `psx_soft_preset` "drape"), preset `PsxDrapePreset` in `res://psx/presets/drape.tres`. Blender: a grid on the big faces (the doormat: 7 x 5 vertices) so it has vertices to bend; no UV2.
+
 ## Other soft types: NOT decided
 Plush toys, pillows and other complex soft shapes need their own design session with the user before building (the user: "plush toys have more complex shapes"). Do not assume the bag preset fits them. Ask first, and add a new preset section here.
 

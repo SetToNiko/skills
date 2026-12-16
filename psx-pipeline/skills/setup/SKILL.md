@@ -120,6 +120,21 @@ Ask for each object that can hold a fluid: is it opaque or transparent, and can 
 - **No opening:** no disc and no fluid mesh.
 - **Screw cap or press-on lid:** the neck continues up **inside** the cap to the inside of the cap top. The cap top is about 1–2 mm thick. Keep a gap of about 1–2 mm between the neck and the cap wall. The mouth at the top of the neck is open. An inside wall (faces that point inward, about 0.5 mm inside the outer wall) covers the full height of the neck, and the interior disc closes its bottom at the base of the neck. The cap gets a **liner**: one n-gon at the inside of the cap top that faces down, on the same dark pixel as the disc. A removable cap is a separate part with its pivot at the bottom of the cap (psx-pipeline:interactive-parts). The neck strip (threads painted, not modeled) and the liner count in the budget. They are part of the approved container exception.
 
+## 5c. Physics type (always ask; decided with the user 2026-12-16)
+Every new prop or model gets this question in the grilling, one per message: **what kind of physics prop is it?** Record
+the answer and its properties in `plan.setup.physics` so modeling (extra loops, separate pieces, fracture chunks),
+texturing (inside faces, break colours) and the engine take it into account. Types (one or more):
+- `rigid` (default), `heavy` (push only), `vehicle` (grab-and-push)
+- `soft` (squash + spring back: bags, caps, sacks), `cloth` (panels that move away when pushed: noren, curtains, drape)
+- `crumple` (cardboard, thin metal: crumple ZONES staged by the load's weight or the impact strength combined with the size
+  of the pressing/hitting object; deforms the mesh; ends pancaked)
+- `breakable` (impact class: glass, ceramic, terracotta, plastic...; shard colour = the object's material; shards = small
+  bits + chunks cut from the model)
+- `crumble` (falls apart into pieces: plaster, rotten wood, stacks), `container` (holds props / liquid), `hinged` / `sliding`
+  (doors, lids, drawers: physics joints, never clip walls)
+For each type, write the values the engine needs (masses, thresholds, zone counts, joint limits) or "engine default".
+Never let a held or pushed object move the player.
+
 ## 6. Game export
 Ask for the target engine (Godot / Unity / Unreal / none) and the format (default GLB for Godot and generic, FBX for Unity and Unreal). Also ask for the collision, and for a naming convention if the project has one. Collision options: none / primitive (box, cylinder, capsule or sphere, recommended for physics props) / simple convex. Record it in `setup.export`. For `primitive`, the plan chooses the shape.
 

@@ -21,6 +21,17 @@ Each texture has one Aseprite source file: `plan["texture"]["source"]` (default 
 | `code:grime` | psx-pipeline:painted-shadows (Finish) | multiply, white background |
 | `ref:uvguide` | psx-pipeline:uv-layout | hidden, opacity 100 |
 
+### Surface layers: height and material (decided with the user 2026-12-16; pilot: building_kit)
+Every texture also has two data layers. They are hidden and are never part of the colour merge.
+- `height`: grey, light = raised. `paint.py` generates a start from the colour texture (`code:height` seed), and the user may edit it. paint.py bakes `<texture>_n.png`, a normal map at the same pixel size (nearest; strength comes from the material library, not the file).
+- `material`: one flat colour per material type from the pack material library (`pack.json` `materials`: bare_metal, painted_metal, glass, neon, cloth, plastic, wood, paper_label, concrete, asphalt, render, ...; metallic, roughness, specular, bump, emission, pristine + decrepit). It is generated from the material slots and part roles, and the user may edit it. paint.py bakes `<texture>_orm.png` (R occlusion = 1, G roughness, B metallic) and, when any pixel is emissive, `<texture>_e.png`.
+- Code writes these layers only while they are empty or still code-made. Once the user has edited a layer, code leaves it alone (same rule as `hand`).
+- This replaces the old "roughness 1 / specular 0 everywhere" rule. Materials come from the library.
+- New assets get both layers as a normal texturing step. The texture review shows the height and material layers too.
+- Helpers: `psx/psx_surface.py` (Blender, numpy): `height_seed` (luminance + local contrast; `strength`, `invert`, `mask` hints), `normal_from_height` (OpenGL Y+, wraps when tiling), `material_fill`, `bake_orm`, `bake_emissive`, `sync_data_layers` (ownership rule, marker `<source>.surface.json`), and `bake_texture` (all in one call). Reference use: building_kit `job/paint.py` (SURFACE LAYERS section; `SURFACE_ONLY = True` leaves the colour PNGs untouched) and `job/scripts/surface_materials.py` (Blender wiring). Pure per-pixel noise as height reads as sandpaper under a low light: mix in 4–8 px bumps and keep pixel grain quiet.
+- Per asset (pattern since the 2026-12-16 retrofit): `job/surface.py` with `RECIPES` per texture (default type, material fn, height fn, optional ORM `override`), run by `psx_surface.run_asset` (bakes + contact sheet), then `wire_material` per Blender material (sets `psx_material_types`, `psx_material_type`, `psx_bump`) and `wire_core_kit` for local Kit_* copies; paint.py `exec`s surface.py at its end. `raking_render` makes the `<asset>_surface.png` bump check.
+- Mixed atlases: `bump_scale` bakes the per-type bump ratio into `_n`; the material strength is the max library bump of the types present (`psx_bump`). Strips that repeat along u only: `tiling="x"`. Baked lighting (e.g. pipe facets) is not relief: remove it before seeding. Prints/dyes/lettering stay flat (mask them).
+
 `paint.py` paints each code layer into a `psx_tex.Stack`. `psx_ase.sync(stack, source)` puts the code layers into the `.aseprite` file. It never changes `hand` or the user layers. `psx_ase.flatten(source)` returns the merged visible layers. The texture PNG comes only from this merge (psx-pipeline:painted-shadows, Finish).
 
 ## Load

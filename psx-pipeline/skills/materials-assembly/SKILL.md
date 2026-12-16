@@ -17,7 +17,7 @@ from psx_mesh import *; from psx_render import *
 ## Materials (`psx_material`)
 | Case | Call |
 |---|---|
-| Standard | `psx_material(name, img)`: Closest, roughness 1, specular 0. Roughness may be left at default for polished wood (`roughness=0.5`) |
+| Standard | `psx_material(name, img)`: Closest, roughness 1, specular 0. Roughness may be left at default for polished wood (`roughness=0.5`) | **Since 2026-12-16, roughness, metallic, specular, emission and bump come from the pack material library (pack.json `materials`) through the baked `<texture>_orm.png` / `_n.png` / `_e.png` maps (psx-pipeline:texture-base, Surface layers). The values above are only the fallback for a texture without those maps.**
 | Separate shadow layer | `psx_material(name, img, shadow_image=bpy.data.images[name + "_shadows"])` |
 | Glowing shade or screen | `psx_material(name, img, emission=True, strength=1.0, inner_glow=7)`. Floor lamp: `strength=0.7, inner_glow=5` |
 | Cut-outs (fringe, leaves on cards) | add `alpha_clip=True` (alpha → clip / dithered) |
