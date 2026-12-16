@@ -48,6 +48,11 @@ extends Node3D
 ## What the shelves and decks hold: manifest asset names; each shelf level picks one of them (empty: the kit's
 ## stock family, plus chip_bag_family when the pack has it).
 @export var shelf_stock: PackedStringArray = PackedStringArray()
+## Per level (step 10b, liquor shop): what each shelf level holds, from the bottom (0 = the base deck, 1 = the lowest
+## shelf, ...; the end caps by the same heights); an empty or missing entry uses shelf_stock. Entries like shelf_stock
+## items: a manifest asset name, or "asset/Form" for one form of a multi-form family (the bottle sizes: "bottle/Bottle_Large"
+## takes only the variants on that mesh), e.g. [["bottle/Bottle_Large"], ["bottle/Bottle_Beer"], ["bottle/Bottle_Small", "kubleys"]].
+@export var level_stock: Array[PackedStringArray] = []
 ## What hangs on the peg hooks (a soft bag with a hang hole); empty = none.
 @export var hook_stock: String = "chip_bag_small"
 ## Bags on each peg hook, one behind the other: 0 = the layout's fill_fraction of the bags that fit (default), n = exactly n
@@ -322,15 +327,14 @@ func _price_of(brand: String) -> int:
 func _stock() -> void:
 	var st = kit.get("stock", {})
 	st = st if st is Dictionary else {}
-	var pool: Array = []
-	for nm in (shelf_stock if not shelf_stock.is_empty() else PackedStringArray([String(st.get("family", "soda_can_330")), "chip_bag_family"])):
-		var a := PsxKit.asset(String(nm))
-		if not a.is_empty():
-			pool.append(a)
-	if pool.is_empty():
+	var pool := _pool(shelf_stock if not shelf_stock.is_empty() else PackedStringArray([String(st.get("family", "soda_can_330")), "chip_bag_family"]))
+	var level_pools: Array = []
+	for names in level_stock:
+		level_pools.append(_pool(names) if not names.is_empty() else [])
+	if pool.is_empty() and level_pools.all(func(lp): return lp.is_empty()):
 		push_warning("PsxGondola: no stock asset in the manifest")
 		return
-	can_asset = pool[0]
+	can_asset = pool[0] if not pool.is_empty() else level_pools.filter(func(lp): return not lp.is_empty())[0][0]
 	if layout != null and layout.changed.is_connected(_on_layout_changed):
 		layout.changed.disconnect(_on_layout_changed)
 	layout = PsxGondola.layout_at(run_centre())
@@ -341,6 +345,10 @@ func _stock() -> void:
 		var x0 := float(s[0]); var turn := float(s[1]); var top := float(s[2]); var front := float(s[3]); var width := float(s[4])
 		var clear := float(s[6]) - CLEARANCE; var back := float(s[7])
 		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), PsxGondola.b2g(x0, 0, 0))
+		var lvl := level_of(top)
+		var here: Array = level_pools[lvl] if lvl < level_pools.size() and not (level_pools[lvl] as Array).is_empty() else pool
+		if here.is_empty():
+			continue
 		# each level: "fit" (only items that stand upright) or "lean" (a tall soft bag tilted back, at most
 		# LEAN_MAX, against the back panel); a lean that does not fit falls back to fit
 		var lean := rng.randf() < 0.5
@@ -349,24 +357,24 @@ func _stock() -> void:
 		var tilt := 0.0
 		if lean:
 			var tall: Array = []
-			for c in pool:
+			for c in here:
 				var csz := _size_of(c)
-				if bool(c.get("soft", false)) and csz.z > clear and _lean_angle(_verts[String(c.get("name", ""))], clear) >= 0.0:
+				if bool(c.get("soft", false)) and csz.z > clear and _lean_angle(_verts[PsxGondola.key_of(c)], clear) >= 0.0:
 					tall.append(c)
 			if not tall.is_empty():
 				a = tall[rng.randi() % tall.size()]
 				sz = _size_of(a)
-				tilt = _lean_angle(_verts[String(a.get("name", ""))], clear)
+				tilt = _lean_angle(_verts[PsxGondola.key_of(a)], clear)
 		if a.is_empty():
 			var fit: Array = []
-			for c in pool:
+			for c in here:
 				if _size_of(c).z <= clear:
 					fit.append(c)
 			if fit.is_empty():
 				continue
 			a = fit[rng.randi() % fit.size()]
 			sz = _size_of(a)
-		var names := PsxKit.variant_names(a)
+		var names: Array = a.get("_variants", PsxKit.variant_names(a))
 		# the facings: at most the layout's facings of this item, at most as many as fit side by side (a can's
 		# size.x already holds its 9 mm gap, other items keep 12 mm), each in the middle of an equal share of
 		# the width (5 cans in 0.55 m: 11 cm apart; one item: centred)
@@ -383,7 +391,7 @@ func _stock() -> void:
 				# leaning back: the back row's top rests against the back panel; lifted so the lowest point
 				# sits on the shelf. The rows in front lean on the row behind (like books): same tilt, moved
 				# forward by the bag's thickness across its face, until the front row reaches the front gap.
-				var vs: PackedVector3Array = _verts[String(a.get("name", ""))]
+				var vs: PackedVector3Array = _verts[PsxGondola.key_of(a)]
 				var span := _tilted_span(vs, tilt)
 				var reach := _tilted_front(vs, tilt)
 				var step := (maxf(_thickness(vs), sz.y) + LEAN_GAP) / cos(tilt)
@@ -412,6 +420,54 @@ func _stock() -> void:
 				it.transform = xf * Transform3D(Basis(), PsxGondola.b2g(start + f * cell, y, top + 0.001))
 				cans.append(it)
 	_stock_hooks()
+
+
+## The stock pool of a list of entries ("asset" or "asset/Form"): manifest asset dictionaries, a form entry a copy
+## with "_form" (the mesh), "_key" (asset/Form: sizes and meshes are kept per form) and "_variants" (only the variants on
+## that mesh).
+static func _pool(names: PackedStringArray) -> Array:
+	var out: Array = []
+	for nm in names:
+		var parts := String(nm).split("/")
+		var a := PsxKit.asset(parts[0])
+		if a.is_empty():
+			continue
+		if parts.size() > 1:
+			var form := parts[1]
+			var e := a.duplicate()
+			e["_form"] = form
+			e["_key"] = "%s/%s" % [parts[0], form]
+			e["_variants"] = PsxKit.variant_names(a).filter(func(v): return PsxKit.variant_form(a, String(v)) == form)
+			out.append(e)
+		else:
+			out.append(a)
+	return out
+
+
+## The size / mesh key of a pool entry: "asset" or "asset/Form".
+static func key_of(a: Dictionary) -> String:
+	return String(a.get("_key", a.get("name", "")))
+
+
+## The level index of a stock surface at height `top` (0 = the base deck, 1.. = the shelves from the bottom; the end
+## caps by the same heights, their base deck 0).
+func level_of(top: float) -> int:
+	if top <= float(_a("base_top", 0.15)) + 0.001:
+		return 0
+	var hs := heights()
+	var ec = _a("endcap", {})
+	var ech: Array = ec.get("shelf_heights", []) if ec is Dictionary else []
+	for i in hs.size():
+		if absf(hs[i] - top) < 0.002:
+			return i + 1
+	for i in ech.size():
+		if absf(float(ech[i]) - top) < 0.002:
+			return i + 1
+	var n := 1
+	for h in hs:
+		if h < top - 0.002:
+			n += 1
+	return n
 
 
 ## How many of `fit` rows (or hook places) are stocked: override n > 0 = n, else ceil(fit * layout.fill_fraction);
@@ -484,9 +540,9 @@ var _sizes: Dictionary = {}
 var _verts: Dictionary = {}
 var _hang: Dictionary = {}
 func _size_of(a: Dictionary) -> Vector3:
-	var key := String(a.get("name", ""))
+	var key := PsxGondola.key_of(a)
 	if not _sizes.has(key):
-		var probe := PsxKit.prop(a, true, "")
+		var probe := PsxKit.prop(a, true, "", String(a.get("_form", "")))
 		add_child(probe)                 # build() runs in _ready
 		_sizes[key] = _item_size(probe)
 		var vs := PackedVector3Array()
@@ -505,7 +561,7 @@ func _size_of(a: Dictionary) -> Vector3:
 
 ## One stocked item: frozen, tagged as stock with its price and brand title (PsxStock.tag).
 func _item(a: Dictionary, brand: String) -> PsxProp:
-	var it := PsxKit.prop(a, true, brand)
+	var it := PsxKit.prop(a, true, brand, String(a.get("_form", "")))
 	it.interactive = interactive
 	add_child(it)
 	PsxStock.tag(it, _price_of(brand), PsxKit.variant_title(a, brand))

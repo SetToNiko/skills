@@ -31,6 +31,7 @@ var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _t := 0.0
 var _next_burst := 0.0
+var _every := 4.0
 var _burst_left := 0.0
 var _step_left := 0.0
 var _dim := 0.0
@@ -71,7 +72,18 @@ func capture() -> void:
 
 func _schedule() -> void:
 	var every := maxf(0.1, preset.f("burst_every_s")) if preset != null else 4.0
+	_every = every
 	_next_burst = -log(maxf(_rng.randf(), 0.0001)) * every     # random, every s on average
+
+
+## The wait for the next burst follows a changed burst_every_s (deterioration, preset edit) at once: the remaining
+## wait is scaled by new / old (still random with the new average), so a light that just turned decrepit does not
+## wait out a pristine 60 s first.
+func _rescale() -> void:
+	var every := maxf(0.1, preset.f("burst_every_s"))
+	if absf(every - _every) > 0.001 * _every:
+		_next_burst *= every / _every
+		_every = every
 
 
 func _process(delta: float) -> void:
@@ -98,6 +110,7 @@ func _process(delta: float) -> void:
 				_schedule()
 		else:
 			_dim = 0.0
+			_rescale()
 			_next_burst -= delta
 			if _next_burst <= 0.0:
 				var lo := preset.f("burst_min_s")

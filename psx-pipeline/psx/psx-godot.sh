@@ -28,7 +28,7 @@ die() { echo "psx-godot: $*" >&2; exit 1; }
 command -v jq >/dev/null || die "jq is not on PATH"
 
 cmd="${1:-}"; PACK_DIR="${2:-}"; OPT="${3:-}"
-[ -n "$cmd" ] && [ -n "$PACK_DIR" ] || die "usage: psx-godot.sh init|sync [--code]|check|zoo-shots|open <pack folder> | play <pack folder> [zoo|gym|museum|hub]"
+[ -n "$cmd" ] && [ -n "$PACK_DIR" ] || die "usage: psx-godot.sh init|sync [--code]|check|zoo-shots|open <pack folder> | play <pack folder> [zoo|gym|museum|multi|bench|hub]"
 PACK_DIR="$(cd "$PACK_DIR" 2>/dev/null && pwd)" || die "no pack folder: $2"
 PACK_JSON="$PACK_DIR/pack.json"
 [ -f "$PACK_JSON" ] || die "no pack.json in $PACK_DIR"
@@ -156,8 +156,8 @@ case "$cmd" in
   open) setsid "$GODOT" -e --path "$PROJ" >/dev/null 2>&1 < /dev/null & place_godot; echo "open: editor started for $PROJ" ;;
   play)
     scene="${OPT:-hub}"
-    case "$scene" in hub|zoo|gym|museum) path="$scene/$scene.tscn" ;; multi) path="levels/multi/multi.tscn" ;;
-      *) die "play: unknown level '$scene' (zoo, gym, museum, multi or hub)" ;; esac
+    case "$scene" in hub|zoo|gym|museum) path="$scene/$scene.tscn" ;; multi) path="levels/multi/multi.tscn" ;; bench) path="bench/stock_bench.tscn" ;;
+      *) die "play: unknown level '$scene' (zoo, gym, museum, multi, bench or hub)" ;; esac
     [ -f "$PROJ/$path" ] || die "play: no $path in $PROJ (run sync first)"
     pidf="${XDG_CACHE_HOME:-$HOME/.cache}/psx-pipeline/godot-play-$PACK.pid"
     mkdir -p "$(dirname "$pidf")"

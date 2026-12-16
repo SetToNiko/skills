@@ -1,8 +1,10 @@
 extends Node3D
 ## Museum of the asset pack (psx-pipeline): the systems, working, with text and links to the docs.
-## "It functionally displays how the systems work." Keys 1 to 6 teleport to the rooms.
+## "It functionally displays how the systems work." Keys 1 to 7 teleport to the rooms.
 ## Rooms: 1 lighting modes, 2 texture filtering, 3 collision and drop test, 4 containers and
-## backface culling, 5 family atlas and MultiMesh, 6 pixel size.
+## backface culling, 5 family atlas and MultiMesh, 6 pixel size, 7 multi systems (step 10b: a small building with
+## the breaker -> sign light and fitting, the tap -> bucket, a shop window and a bottle to break, the noren, the awning
+## valance and a wire in the wind).
 
 var player: PsxPlayer
 var assets: Array = []
@@ -13,7 +15,7 @@ var drop_props: Array[PsxProp] = []
 var drop_origin := Vector3.ZERO
 var t := 0.0
 const ROOMS := ["1  LIGHTING MODES", "2  TEXTURE FILTERING", "3  COLLISION AND DROP TEST", "4  CONTAINERS AND BACKFACE CULLING",
-	"5  FAMILY ATLAS AND MULTIMESH", "6  PIXEL SIZE"]
+	"5  FAMILY ATLAS AND MULTIMESH", "6  PIXEL SIZE", "7  MULTI SYSTEMS"]
 
 
 func _room(i: int) -> Vector3:
@@ -22,9 +24,12 @@ func _room(i: int) -> Vector3:
 
 func _ready() -> void:
 	var m := PsxKit.manifest()
-	pack = m.get("pack", {}); assets = m.get("assets", [])
+	pack = m.get("pack", {})
+	# building kits are buildings (PsxBuilding, shown in the Zoo) and fixtures are static (PsxFixture, Zoo), not
+	# props: no drop test or ruler here
+	assets = m.get("assets", []).filter(func(a): return str(a.get("kit")) != "building" and not PsxKit.is_pole(a) and not PsxKit.is_fixture(a))
 	PsxKit.environment(self, 0.35, 0.7)
-	PsxKit.ground(self, 80.0)
+	PsxKit.ground(self, 120.0, Vector3(24, 0, 0))
 	var docs := "Docs: %s\nPack: %s" % [pack.get("plugin_readme", "?"), pack.get("pack_json", "?")]
 	for i in ROOMS.size():
 		PsxKit.label(self, String(ROOMS[i]), _room(i) + Vector3(-2.5, 3.2, -2.2), 34, Color(0.35, 0.6, 1.0), false, 0.0, 5.0)
@@ -33,6 +38,7 @@ func _ready() -> void:
 		PsxKit.label(self, "No assets in the manifest yet.", Vector3(-1, 2, 0), 48, PsxKit.RED)
 	else:
 		_lighting(_room(0)); _filtering(_room(1)); _collision(_room(2)); _containers(_room(3)); _atlas(_room(4)); _pixel_size(_room(5))
+		_multi_systems(_room(6))
 	player = PsxPlayer.new(); add_child(player)
 	_go(0)
 	hud = PsxKit.hud(self, "")
@@ -44,7 +50,7 @@ func _go(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6].find(event.physical_keycode)
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7].find(event.physical_keycode)
 		if i >= 0:
 			_go(i)
 		if event.physical_keycode == KEY_R:
@@ -56,7 +62,7 @@ func _process(delta: float) -> void:
 	if orbit_light:
 		orbit_light.position = _room(0) + Vector3(cos(t) * 1.6, 1.6, sin(t) * 1.6)
 	if hud:
-		hud.text = "MUSEUM  |  1-6 rooms  |  R drop test again  |  draw calls: %d  |  Tab hub" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		hud.text = "MUSEUM  |  1-7 rooms  |  R drop test again  |  draw calls: %d  |  Tab hub" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 
 
 func _plinth(pos: Vector3, h: float = 0.9) -> Vector3:
@@ -176,7 +182,7 @@ func _atlas(o: Vector3) -> void:
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm
 		var mat := (part[0] as MeshInstance3D).get_surface_override_material(0)
 		if atlas and mat is ShaderMaterial:
-			mat = PsxProp.atlas_material((mat as ShaderMaterial).get_shader_parameter("albedo_tex"), mode, true)
+			mat = PsxProp.atlas_material((mat as ShaderMaterial).get_shader_parameter("albedo_tex"), mode, true, mat)
 		mmi.material_override = mat
 		mmi.position = o
 		add_child(mmi)
@@ -212,3 +218,85 @@ func _pixel_size(o: Vector3) -> void:
 	var d := float(pack.get("texel_density", 256))
 	PsxKit.label(self, "One pixel size for the whole pack: %d px/m (1 px = %.1f mm).\nSize classes xs, s: loss x1. m, l: up to x2. xl: up to x4.\nLosses are powers of two, so the pixel grid stays consistent." % [int(d), 1000.0 / d],
 		o + Vector3(-2.5, 2.75, -2.2), 20, PsxKit.SIGN, false, 0.0, 5.0)
+
+
+## 7: the systems of the multi level, working, on one small PsxBuilding (the kits of the pack): POWER the breaker box
+## (E opens the lid, E on the lever) cuts the lit sign and the fluorescent fitting (both children of the building);
+## WATER the tap (E) fills the bucket under it; IMPACT a shop window (float_pane, B or a thrown bottle) and a bottle
+## on a plinth (bottle_glass); WIND the noren in the doorway, the awning valance (the crank rolls it up) and a wire
+## (PsxCable, sway) move in the shared wind. The blue button restores the glass and the power.
+func _multi_systems(o: Vector3) -> void:
+	var k := PsxBuilding.load_kit("")
+	var have: Dictionary = k.get("pieces", {})
+	if have.get("Kit_WallG_200") == null or have.get("Kit_ShopWindow_100") == null:
+		PsxKit.label(self, "No building kits (building_kit, building_openings) in the pack yet.", o + Vector3(-1.0, 1.4, -1.5), 24, PsxKit.RED, false, 0.0, 2.5)
+		return
+	var b := PsxBuilding.new()
+	b.name = "MultiSystems"
+	b.position = o + Vector3(-3.0, 0, -1.8)
+	add_child(b)
+	b.add_piece("Kit_WallG_200", Transform3D(Basis(), Vector3(0, 0, 0)))
+	b.add_piece("Kit_WallG_100", Transform3D(Basis(), Vector3(2, 0, 0)))
+	b.add_piece("Kit_ShopWindow_100", Transform3D(Basis(), Vector3(3, 0, 0)))
+	b.add_piece("Kit_WallPart_200_100", Transform3D(Basis(), Vector3(3, 2, 0)))
+	b.add_piece("Kit_WallG_100", Transform3D(Basis(), Vector3(4, 0, 0)))
+	if have.get("Kit_DoorwayFrame_100") != null:
+		var frame := b.add_piece("Kit_DoorwayFrame_100", Transform3D(Basis(), Vector3(5, 0, 0)))
+		b.add_piece("Kit_WallPart_200_100", Transform3D(Basis(), Vector3(5, 2, 0)))
+		b.add_mounted("Kit_Noren_090", frame)
+	if have.get("Kit_SignMid_100") != null:
+		b.add_piece("Kit_SignCap_L", Transform3D(Basis(), Vector3(0, 3, 0)))
+		var mid := b.add_piece("Kit_SignMid_100", Transform3D(Basis(), Vector3(0.25, 3, 0)))
+		mid.cell = 2
+		b.add_piece("Kit_SignCap_R", Transform3D(Basis(), Vector3(1.25, 3, 0)))
+		var br := b.add_piece("Kit_AwningBracket_L", Transform3D(Basis(), Vector3(0.15, 2.85, 0)))
+		br.grid_offset = Vector3(-0.1, 0.1, 0)
+		var cv := b.add_piece("Kit_AwningCanvas_100", Transform3D(Basis(), Vector3(0.25, 2.85, 0.12)))
+		cv.grid_offset = Vector3(0, 0.1, 0.12)
+		var br2 := b.add_piece("Kit_AwningBracket_R", Transform3D(Basis(), Vector3(1.25, 2.85, 0)))
+		br2.grid_offset = Vector3(0, 0.1, 0)
+	var tap: PsxBuildingPiece = null
+	if have.get("Kit_Tap") != null:
+		tap = b.add_piece("Kit_Tap", Transform3D(Basis(), Vector3(4.5, 0.6, 0)))
+		tap.grid_offset = Vector3(0, 0.1, 0)
+	var fixtures := {"breaker_box": [Vector3(2.0, 1.1, 0), true], "fluorescent_fitting": [Vector3(1.0, 2.5, 0.9), false]}
+	for an in fixtures:
+		var fa := PsxKit.asset(String(an))
+		if fa.is_empty():
+			continue
+		var f := PsxKit.fixture(fa)
+		f.snap_to_grid = false
+		f.position = fixtures[an][0]
+		b.add_child(f)                      # a child of the building: it uses the building's power
+	# the bucket under the tap's spout (0.145 m out, 0.105 m under the tap)
+	var bucket_a := PsxKit.asset("plastic_bucket")
+	if tap != null and not bucket_a.is_empty():
+		var bk := PsxKit.prop(bucket_a)
+		bk.name = "MultiBucket"
+		bk.position = b.position + Vector3(4.5, 0.002, 0.17)
+		add_child(bk)
+	# a bottle on a plinth in front of the window
+	var bottle_a := PsxKit.asset("bottle")
+	if not bottle_a.is_empty():
+		var top := _plinth(o + Vector3(0.5, 0, 0.2), 0.9)
+		var bt := PsxKit.prop(bottle_a, false, "hoshino")
+		bt.position = top
+		add_child(bt)
+	# a wire across the room, in the wind (PsxCable sway)
+	var w := PsxCable.new()
+	w.name = "MultiWire"
+	add_child(w)
+	w.position = o
+	w.start_position = Vector3(-3.5, 3.6, 0.6)
+	w.end_position = Vector3(3.5, 3.4, 0.6)
+	w.slack = 0.4
+	var restore := func() -> void:
+		b.restore_glass()
+		for f in b.get_children():
+			if f is PsxFixture:
+				(f as PsxFixture).restore_power()
+	var btn := PsxButton.make("Restore glass + power", restore, Color(0.2, 0.55, 0.85))
+	add_child(btn)
+	btn.position = o + Vector3(2.4, 0, 0.6)
+	PsxKit.label(self, "Multi systems (the multi level, res://levels/multi/multi.tscn):\nPOWER the breaker box: E opens the lid, E on the lever cuts the sign light and the fitting (PsxBuilding.set_powered).\nWATER the tap: E, the bucket under it fills (water_flow, building.tres).\nIMPACT B or a thrown prop breaks the shop window (float_pane) and the bottle (bottle_glass) - impact.tres.\nWIND the noren, the awning valance and the wire sway (wind.tres); walk through the noren, it parts.\nCrank the awning: hold E on the left bracket's rod.",
+		o + Vector3(-3.0, 0.9, 1.6), 13, PsxKit.SIGN, false, 0.0, 5.5)

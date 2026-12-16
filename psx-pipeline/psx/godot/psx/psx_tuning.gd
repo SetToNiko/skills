@@ -1,3 +1,4 @@
+@tool
 class_name PsxTuning
 extends Node
 ## Live tuning (psx-pipeline 1.17).
@@ -14,7 +15,10 @@ signal deterioration_changed(value: float)
 const POLL := 0.5
 static var deterioration: float = 0.0:
 	set(v):
+		var changed := not is_equal_approx(deterioration, clampf(v, 0.0, 1.0))
 		deterioration = clampf(v, 0.0, 1.0)
+		if changed:
+			PsxMaterialLibrary.refresh_all()   # the pack materials follow (bump, roughness, ...)
 		if _watcher != null and is_instance_valid(_watcher):
 			_watcher.deterioration_changed.emit(deterioration)
 static var _cache: Dictionary = {}
@@ -46,6 +50,8 @@ static func watcher() -> PsxTuning:
 
 
 static func _ensure_watcher() -> void:
+	if Engine.is_editor_hint():           # @tool (PsxSceneState drives the editor): no polling node in the editor
+		return
 	if _watcher != null and is_instance_valid(_watcher):
 		return
 	var tree := Engine.get_main_loop() as SceneTree

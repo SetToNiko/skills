@@ -21,6 +21,27 @@ extends RigidBody3D
 @export var interactive: bool = true
 ## Family variant (soda can brand). Empty: the first variant in the glTF. Change it at run time with set_variant().
 @export var variant: String = ""
+## Families with several base meshes in one GLB (bottle: Bottle_Small / Bottle_Beer / Bottle_Large): the top-level GLB
+## node to keep (the others are dropped; it stands at the prop origin). Empty: the node whose psx_variants holds
+## `variant`, else the first. GLBs with one top-level node ignore it.
+@export var form: String = ""
+## Full or empty (impact system, containers): -1 = the glTF extra psx_full (default true), 0 = empty, 1 = full.
+## With psx_mass_full / psx_mass_empty in the extras the mass follows it; a full one splashes psx_liquid_colour when it breaks.
+@export_range(-1, 1, 1) var fill_state: int = -1:
+	set(v):
+		fill_state = v
+		if visual != null:
+			_apply_fill()
+## Per-instance colour over an atlas texture (instance uniform tint_color; white = none). Alpha 0 (default) = the
+## glTF extra psx_tints[variant] or psx_tint_default (per variant or one colour), else none. Every tint is an sRGB
+## colour (as painted on the approved contact sheet: black reads black); _apply_tint converts it to linear before the
+## shader multiplies (batch 7b fix: it was converted the wrong way and black crates looked grey).
+## Only surfaces whose material has the extra psx_tint "instance" (or no psx_tint) take it; "none" (labels) do not.
+@export var tint: Color = Color(1, 1, 1, 0):
+	set(v):
+		tint = v
+		if visual != null:
+			_apply_tint()
 
 ## Stock (psx-pipeline 1.18, PsxStock.tag): an item stocked frozen on a shelf or peg hook. It wakes when hit
 ## (PsxStockPreset speeds) and keeps its price after it is knocked off. Vending lane cans and loose props: false.
@@ -29,6 +50,49 @@ var stock := false
 var price := -1
 ## The brand title shown with the price ("Talkers").
 var price_title := ""
+
+## Impact system (PsxImpact, S1): this prop's impact class (glTF extra psx_impact_class: "bottle_glass", "terracotta",
+## "ceramic", "padlock" ...; "" = none). A loose (awake) prop measures its own new contacts (_integrate_forces) and
+## routes them: to itself and to whatever it hit unless that is a loose prop too (which measures for itself).
+var impact_class := ""
+## Full (see fill_state).
+var full := true
+## The drink colour of a full container (psx_liquid_colour, per variant or one colour).
+var liquid_colour := Color(0, 0, 0, 0)
+## The crate (PsxCrate) holding this prop frozen in a slot; null when loose.
+var crate: Node
+## Broken (shatter() ran): the prop is gone, its shards and neck are in its parent.
+var broken := false
+## A broken prop's shards, its splash and its neck piece (null if none).
+var shards: Array[RigidBody3D] = []
+var neck: PsxProp
+var _pre_v := Vector3.ZERO           # velocity before the last physics step (impact measure)
+var _touching: Dictionary = {}       # contacts of the last step (collider id / shape -> true)
+signal shattered(prop: PsxProp)
+## The surface of this prop for sounds (glTF extra psx_surface: "metal" for the keg; "" = none).
+var surface := ""
+## HOOK (sound later, batch 7b): every measured hit of a prop with a psx_surface (energy in joules, the other body).
+## The keg's metal clang. Emitted after the physics step.
+signal struck(energy: float, other: Object)
+
+## Components built from the glTF extras (batch 7b), children of this body (null if the asset has none):
+## PsxContainer (psx_container: water, ride-along contents, nesting), PsxCrush (psx_crush: lasting squash and dent),
+## PsxBail (psx_interact "bail": carried hanging from the hand).
+var container: PsxContainer
+var crush: PsxCrush
+var bail: PsxBail
+## Grab-and-push vehicle (psx_vehicle: the hand trolley, the bicycle; batch 7c), null if none. It owns every moving
+## part of the asset (wheels, castors, fork, handle, kickstand, bell: part_role "vehicle", never opened or loose).
+var vehicle: PsxVehicle
+## The cash register behaviour (batch 7e: psx_shop_hook; PsxRegister), null if none.
+var register: PsxRegister
+## The container this prop rides in (PsxContainer.capture: frozen kinematic, placed with it), null when loose.
+var carrier: PsxContainer
+## Nodes swapped by deterioration (glTF extras psx_det_min / psx_det_max, or psx_deterioration_variant "a-b": the
+## pot's Plant_Green / Plant_Wilted / Plant_Dead): the one whose range holds PsxTuning.deterioration is shown, live.
+var det_nodes: Array[Node3D] = []
+## A broken pot's soil clump (psx_soil_z; with its plant lying in it), null if none.
+var soil: PsxProp
 
 ## A part opened (open_part). loose_body is the new physics body of a detached part, else null.
 signal part_opened(part: Node3D, loose_body: RigidBody3D)
@@ -60,6 +124,7 @@ static var _material_cache: Dictionary = {}
 static var _atlas_cache: Dictionary = {}
 const ATLAS_SHADER := preload("res://psx/psx_atlas.gdshader")
 const ATLAS_SHADER_UNSHADED := preload("res://psx/psx_atlas_unshaded.gdshader")
+const ATLAS_SHADER_SURFACE := preload("res://psx/psx_atlas_surface.gdshader")
 
 
 func _ready() -> void:
@@ -88,6 +153,7 @@ func build() -> void:
 		_finish_build()
 		return
 	visual = asset_scene.instantiate() as Node3D
+	_pick_form()
 	add_child(visual)
 	mass = maxf(prop_mass, 0.01)      # kits (gondola) have mass 0 in the pack: a body needs > 0
 	PsxProp.fix_materials(visual, lighting, filter_override)
@@ -97,13 +163,20 @@ func build() -> void:
 	var marked := PsxProp.separate_nodes(visual)
 	if marked.is_empty():
 		collision_info = PsxProp.collision_meta(visual)
+		if collision_info.is_empty() and _generic_parts():
+			collision_info = PsxProp.parts_meta(visual)       # psx_collision_parts only (drain_grate: frame + bars)
+		var own := PsxProp.top_mass(visual)
+		if own > 0.0:
+			mass = own                                  # the GLB's psx_mass wins over the manifest mass (batch 7d)
 	else:
 		_split(marked)
 	_finish_build()
 
 
 func _finish_build() -> void:
-	var cs := PsxProp.make_shape(collision_info)
+	if String(collision_info.get("shape", "")) == "parts" and collision_info.has("parts"):
+		_add_parts(collision_info)
+	var cs := PsxProp.make_shape(collision_info) if String(collision_info.get("shape", "")) != "parts" else null
 	if cs != null:
 		add_child(cs)
 		if show_collision:
@@ -118,6 +191,14 @@ func _finish_build() -> void:
 				add_child(PsxProp.make_shape_preview(ex))
 	_casters = parts_with_role("caster")
 	set_physics_process(not _casters.is_empty())     # only casters need it: a shop full of props costs nothing
+	if PsxVehicle.is_vehicle(visual):
+		mass = maxf(float(PsxProp.extras_value(visual, "psx_mass", mass)), 0.01)     # the vehicle's own psx_mass
+	impact_class = String(PsxProp.extras_value(visual, "psx_impact_class", get_meta("psx_impact_class", "")))
+	surface = String(PsxProp.extras_value(visual, "psx_surface", ""))
+	max_contacts_reported = maxi(max_contacts_reported, 4)     # impact measure (contacts in _integrate_forces)
+	_apply_fill()
+	_apply_tint()
+	_build_components()
 	if not _casters.is_empty():
 		var pm := PhysicsMaterial.new()
 		pm.friction = CASTER_FRICTION
@@ -126,6 +207,19 @@ func _finish_build() -> void:
 
 
 # ------------------------------------------------------------------ multi-body assets (psx_body, pipeline 1.20)
+## A loose prop from one node (a MeshInstance3D with its glTF extras as the meta "extras": psx_collision*), with
+## `mass_kg`; the node keeps its materials (already set for the pack) and becomes the prop's visual at the body
+## origin. Built at once. The broken-off store-room padlock (PsxBuildingPiece.pop_padlock).
+static func from_node(n: Node3D, mass_kg: float, mode: String = "hybrid") -> PsxProp:
+	var p := PsxProp.new()
+	p.lighting = mode
+	p.prop_mass = mass_kg
+	n.transform = Transform3D.IDENTITY
+	p._split_node = n
+	p.build()
+	return p
+
+
 ## The top-level nodes of an instantiated asset marked with the extra psx_body = "separate".
 static func separate_nodes(v: Node) -> Array[Node3D]:
 	var out: Array[Node3D] = []
@@ -141,7 +235,7 @@ static func extra(n: Node, key: String, fallback = null):
 		var e = n.get_meta("extras")
 		if e is Dictionary and e.has(key):
 			return e[key]
-	return n.get_meta(key, fallback)
+	return n.get_meta(key) if n.has_meta(key) else fallback     # get_meta with a null default errors
 
 
 ## The mass of a marked node (its psx_mass extra), else fallback.
@@ -213,7 +307,51 @@ func bodies() -> Array[PsxProp]:
 
 ## Player hook: where the body origin goes so the hand holds it at its collision centre. One-body props: the hand.
 func hold_target(hand: Vector3) -> Vector3:
+	if bail != null:
+		return bail.hold_target(hand)        # hangs from the hand by its bail
 	return hand - global_basis * _hold_offset
+
+
+## Player hook: the heaviest this prop may be to be carried (kg). A container with a bail: its preset's carry_max
+## (a full bucket); else the player's CARRY_MAX.
+func carry_max() -> float:
+	if vehicle != null:
+		return 0.0                            # grabbed and pushed (PsxVehicle), never carried
+	if bail != null and container != null:
+		return container.settings().f("carry_max")
+	if register != null:
+		return register.settings().carry_max    # the 12 kg register is lifted
+	return PsxPlayer.CARRY_MAX
+
+
+## Player hook (Q14, physics QA 2026-12-16): the bodies that ride on this prop while the player holds or grabs it and
+## must not touch him either: container contents (a bucket's cans, the bike basket), the hose segments behind a held
+## nozzle. Collision children (crate bottles) are found by the player himself.
+func attached_bodies() -> Array:
+	var out: Array = []
+	if container != null and is_instance_valid(container):
+		out.append_array(container.contents())
+	if vehicle != null and is_instance_valid(vehicle):
+		for b in vehicle.load_bodies:
+			if is_instance_valid(b):
+				out.append(b)               # the trolley's deck load
+	return out
+
+
+## Player hook (batch 7e): E at a world point of this prop that one of its parts uses (the register's drawer), or Q
+## anywhere (`any`). True if used (then E does not lift it).
+func press_at(p: Vector3, any: bool = false) -> bool:
+	if register != null and register.drawer != null and (any or register.on_drawer(p)):
+		register.toggle()
+		return true
+	return false
+
+
+## Player hook: the key hint for a world point of this prop ("" = the usual pick-up hint).
+func aim_hint(p: Vector3) -> String:
+	if register != null and register.drawer != null and register.on_drawer(p):
+		return register.hint()
+	return ""
 
 
 ## The hover price line ("Talkers  $1.20"), or "" for an item without a price (loose props, vending cans).
@@ -241,6 +379,59 @@ static func collision_meta(n: Node) -> Dictionary:
 		if not r.is_empty():
 			return r
 	return {}
+
+
+## The psx_collision_parts boxes of an asset without psx_collision (batch 7d: the drain grate, 4 frame sides + 8
+## bars, so small props fall through the slots): {"shape": "parts", "parts": [{name, size, offset, origin}], "count"},
+## each box in Blender axes relative to its node (an Array, a Dictionary or a JSON string: PsxCrate.parts_of).
+## {} if the asset has none (or only names: vehicles list node names there).
+static func parts_meta(v: Node) -> Dictionary:
+	var n := PsxProp.node_with(v, "psx_collision_parts")
+	if n == null:
+		return {}
+	var parts: Array = []
+	for pt in PsxCrate.parts_of(PsxProp.extra(n, "psx_collision_parts", [])):
+		if pt is Dictionary and (pt as Dictionary).has("size") and (pt as Dictionary).has("offset"):
+			parts.append({"name": String(pt.get("name", pt.get("part", "part"))), "size": pt["size"], "offset": pt["offset"]})
+	if parts.is_empty():
+		return {}
+	var xf := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != v:
+		if c is Node3D:
+			xf = (c as Node3D).transform * xf
+		c = c.get_parent()
+	return {"shape": "parts", "parts": parts, "count": parts.size(), "origin": xf}
+
+
+func _add_parts(info: Dictionary) -> void:
+	var xf: Transform3D = info.get("origin", Transform3D.IDENTITY)
+	var k := 0
+	for pt in info["parts"]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(float(pt["size"][0]), float(pt["size"][2]), float(pt["size"][1]))
+		cs.shape = bs
+		cs.transform = xf * Transform3D(Basis(), PsxVending.b2g(pt["offset"]))
+		cs.name = "Part%d_%s" % [k, pt["name"]]
+		add_child(cs)
+		k += 1
+
+
+## Plain props build their psx_collision_parts boxes here; classes that read the parts themselves do not (PsxVending:
+## named glass / button boxes, PsxCrate: the interlock, a psx_container: the open top).
+func _generic_parts() -> bool:
+	return not (self is PsxVending or self is PsxCrate) and not bool(PsxProp.extras_value(visual, "psx_container", false))
+
+
+## The psx_mass of the asset's first top-level node that has one (0 if none): the GLB's own mass (the export knows it;
+## the 7d manifests carry placeholder masses).
+static func top_mass(v: Node) -> float:
+	for c in v.get_children():
+		var m = PsxProp.extra(c, "psx_mass", null)
+		if m != null and float(m) > 0.0:
+			return float(m)
+	return 0.0
 
 
 ## Further named shapes of the same node: psx_collision_<part> (shape), psx_collision_<part>_size and
@@ -318,6 +509,9 @@ static func make_shape_preview(info: Dictionary) -> MeshInstance3D:
 
 ## Set the materials of the asset for its lighting mode. One material for each source material
 ## and mode (a cache), so the props of a family atlas still share one material.
+## Surface layers: a material with a normal / ORM map or a library type (glTF extras psx_material_type(s)) keeps
+## its maps (Nearest, the GLB repeat) and takes its numbers live from the material library (PsxMaterialLibrary);
+## with a normal map it is shaded per pixel. Without them: roughness 1, specular 0, per-vertex, as before.
 static func fix_materials(n: Node, mode: String, filter: int = -1) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
@@ -329,9 +523,13 @@ static func fix_materials(n: Node, mode: String, filter: int = -1) -> void:
 					var d := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 					d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if filter < 0 else filter
 					d.cull_mode = BaseMaterial3D.CULL_BACK
+					if PsxProp.two_sided(m):
+						d.cull_mode = BaseMaterial3D.CULL_DISABLED     # leaf cards, liquid discs (batch 7b)
+						d.set_meta("psx_two_sided", true)
 					d.roughness = 1.0
 					d.metallic_specular = 0.0
 					d.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if mode == "painted" else BaseMaterial3D.SHADING_MODE_PER_VERTEX
+					PsxMaterialLibrary.setup(d, m, mode)    # surface layers: maps + library numbers (else unchanged)
 					_material_cache[key] = d
 				mi.set_surface_override_material(i, _material_cache[key])
 	for c in n.get_children():
@@ -462,6 +660,14 @@ func part_role(part: Node3D) -> String:
 		return ""
 	var kind := String(m.get("psx_interact", ""))
 	var axis := String(m.get("psx_axis", "Z")).to_upper()
+	if visual != null and PsxVehicle.is_vehicle(visual):
+		return "vehicle"                     # wheels, castors, fork, handle, kickstand, bell: PsxVehicle drives them
+	if kind == "bail":
+		return "bail"                        # carried by it (PsxBail), not opened
+	if kind == "grab":
+		return "grab"                        # taken in the hand by its owner (the hose nozzle: PsxHose), not opened
+	if kind == "slide" and visual != null and PsxRegister.is_register(visual):
+		return "register"                    # the cash drawer: E / Q toggles it (PsxRegister), not opened once
 	if kind == "slide" and axis == "Z":
 		return "lift"
 	if kind == "hinge" and absf(float(m.get("psx_max", 0.0)) - float(m.get("psx_min", 0.0))) >= FREE_TURN:
@@ -573,20 +779,39 @@ static func family_meta(n: Node) -> Dictionary:
 
 ## The variant names of this prop, in the order of the glTF (empty if it is not a family atlas).
 func variants() -> PackedStringArray:
+	return PsxProp.variant_list(PsxProp.family_meta(visual))
+
+
+## The variant names of family data: psx_variants is {name: [u, v]} (cells, the whole mesh shifts) or a list of
+## names (crates: the look is psx_tints + psx_label_offsets).
+static func variant_list(fm: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
-	var fm := PsxProp.family_meta(visual)
-	if not fm.is_empty():
-		for k in (fm["psx_variants"] as Dictionary).keys():
+	var vs = fm.get("psx_variants", {})
+	if vs is Dictionary:
+		for k in (vs as Dictionary).keys():
+			out.append(String(k))
+	elif vs is Array:
+		for k in vs:
 			out.append(String(k))
 	return out
 
 
-## The UV offset of a variant, or null if the family has no such variant.
+## The UV offset of a variant, or null if the family has no such variant. A list of names takes the offset from
+## psx_label_offsets (crates: only the label surface follows it, see atlas_material), else (0, 0).
 static func variant_offset(fm: Dictionary, vname: String):
-	var vs: Dictionary = fm.get("psx_variants", {})
-	if not vs.has(vname):
+	var vs = fm.get("psx_variants", {})
+	var o = null
+	if vs is Dictionary:
+		if not (vs as Dictionary).has(vname):
+			return null
+		o = vs[vname]
+	elif vs is Array:
+		if not (vs as Array).has(vname):
+			return null
+		var lo = fm.get("psx_label_offsets", {})
+		o = lo.get(vname, [0.0, 0.0]) if lo is Dictionary else [0.0, 0.0]
+	else:
 		return null
-	var o = vs[vname]
 	return Vector2(float(o[0]), float(o[1]))
 
 
@@ -608,27 +833,619 @@ func set_variant(vname: String) -> bool:
 	for mi in visual.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).set_instance_shader_parameter("cell_offset", off)
 	variant = vname
+	_apply_tint()
 	return true
 
 
 ## Replace the materials of a family asset with the shared atlas shader (one material for each atlas texture
 ## and lighting mode). The offset is per instance (cell_offset), so every variant shares this material.
+## A mesh with the extra psx_variant_material (cardboard boxes: "box_label") shifts only the surfaces of that
+## material to the variant's cell; its other surfaces (the board) keep their UVs (offset off, as crate plastic).
 static func use_atlas_materials(n: Node, mode: String) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m3 := mi as MeshInstance3D
+		var vmat := String(PsxProp.extra(m3, "psx_variant_material", ""))
 		for i in m3.mesh.get_surface_count():
 			var src := m3.get_active_material(i) as BaseMaterial3D
 			if src == null or src.albedo_texture == null:
 				continue
-			m3.set_surface_override_material(i, PsxProp.atlas_material(src.albedo_texture, mode))
+			var no_offset := vmat != "" and src.resource_name != vmat
+			m3.set_surface_override_material(i, PsxProp.atlas_material(src.albedo_texture, mode, false, src, "instance" if no_offset else ""))
 
 
-static func atlas_material(tex: Texture2D, mode: String, use_custom: bool = false) -> ShaderMaterial:
-	var key := "%d|%s|%s" % [tex.get_instance_id(), mode, use_custom]
+## The shared atlas material of texture `tex`. `src` (the pack material it replaces) brings its surface layers:
+## with a normal map (lit modes) the per-pixel psx_atlas_surface.gdshader with its normal / ORM / emission maps
+## and the live library numbers (PsxMaterialLibrary); else the per-vertex psx_atlas.gdshader as before.
+## A ShaderMaterial as `src` (an atlas material already: museum MultiMesh) passes its maps on.
+static func atlas_material(tex: Texture2D, mode: String, use_custom: bool = false, src: Material = null, tint_override: String = "") -> ShaderMaterial:
+	var info := PsxMaterialLibrary.info_of(src)
+	var surf := PsxMaterialLibrary.per_pixel(info, mode)
+	var key := "%d|%s|%s|%s" % [tex.get_instance_id(), mode, use_custom, (src.get_instance_id() if src is BaseMaterial3D else 0) if not info.is_empty() else 0]
+	if src is ShaderMaterial and not info.is_empty():
+		key = "%d|%s|%s|%s" % [tex.get_instance_id(), mode, use_custom, str(info.get("normal")) + str(info.get("orm")) + str(info.get("types"))]
+	# per-material flags (crates): alpha MASK -> scissor; extra psx_tint "instance" (no variant offset) / "none" (no tint)
+	var clip := -1.0
+	var tint_mode := ""
+	if src is BaseMaterial3D and (src as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+		clip = (src as BaseMaterial3D).alpha_scissor_threshold
+	elif src is ShaderMaterial and (src as ShaderMaterial).shader != null and (src as ShaderMaterial).shader.code.contains("#define PSX_CLIP"):
+		clip = float((src as ShaderMaterial).get_shader_parameter("alpha_clip"))
+	var mex = src.get_meta("extras", {}) if src != null else {}
+	if mex is Dictionary:
+		var pt = (mex as Dictionary).get("psx_tint", "")
+		tint_mode = pt if pt is String else ""          # a colour (the building awning's linear tint) is not a mode
+	if src is ShaderMaterial:
+		tint_mode = "none" if not bool((src as ShaderMaterial).get_shader_parameter("tint_on")) else ("instance" if not bool((src as ShaderMaterial).get_shader_parameter("offset_on")) else tint_mode)
+	if tint_override != "":
+		tint_mode = tint_override
+	key += "|%.3f|%s" % [clip, tint_mode]
 	if not _atlas_cache.has(key):
 		var sm := ShaderMaterial.new()
-		sm.shader = ATLAS_SHADER_UNSHADED if mode == "painted" else ATLAS_SHADER
+		var sh: Shader = ATLAS_SHADER_UNSHADED if mode == "painted" else (ATLAS_SHADER_SURFACE if surf else ATLAS_SHADER)
+		sm.shader = PsxProp.clip_shader(sh) if clip >= 0.0 else sh
 		sm.set_shader_parameter("albedo_tex", tex)
 		sm.set_shader_parameter("use_custom", use_custom)
+		sm.set_shader_parameter("offset_on", tint_mode != "instance")
+		sm.set_shader_parameter("tint_on", tint_mode != "none")
+		if clip >= 0.0:
+			sm.set_shader_parameter("alpha_clip", clip)
+		sm.set_meta("extras", mex if mex is Dictionary else {})
+		if surf:
+			if src is ShaderMaterial:
+				sm.set_meta(PsxMaterialLibrary.META, info)
+				PsxMaterialLibrary.setup(sm, sm, mode)
+			else:
+				PsxMaterialLibrary.setup(sm, src, mode)
 		_atlas_cache[key] = sm
 	return _atlas_cache[key]
+
+
+static var _clip_shaders: Dictionary = {}
+
+
+## The alpha-scissor variant of an atlas shader (#define PSX_CLIP; made once in code).
+static func clip_shader(base: Shader) -> Shader:
+	if not _clip_shaders.has(base):
+		var sh := Shader.new()
+		sh.code = base.code.replace("shader_type spatial;", "shader_type spatial;\n#define PSX_CLIP")
+		_clip_shaders[base] = sh
+	return _clip_shaders[base]
+
+
+# ------------------------------------------------------------------ forms, fill, tint, hover name (S1, batch 7a)
+## A glTF extra anywhere in the visual (the first node that has it), else fallback.
+static func extras_value(n: Node, key: String, fallback = null):
+	var r = PsxVending.extras_key(n, key)
+	if r is Dictionary and (r as Dictionary).is_empty():
+		return fallback
+	return r
+
+
+## A per-variant extra: a Dictionary {variant: value} gives this prop's variant's entry, anything else is the value.
+func variant_value(key: String, fallback = null):
+	var r = PsxProp.extras_value(visual, key, null)
+	if r == null:
+		return fallback
+	if r is Dictionary:
+		return (r as Dictionary).get(variant, fallback)
+	return r
+
+
+## Keep one form of a multi-mesh family GLB (see `form`).
+func _pick_form() -> void:
+	var roots: Array[Node3D] = []
+	for c in visual.get_children():
+		if c is Node3D and not String(c.name).begins_with("SOCKET"):
+			roots.append(c)
+	if roots.size() < 2:
+		return
+	var chosen: Node3D = null
+	if form != "":
+		for c in roots:
+			if String(c.name) == form:
+				chosen = c
+	else:
+		var fam := 0
+		for c in roots:
+			if not PsxProp.family_meta(c).is_empty():
+				fam += 1
+		if fam < 2:
+			return                      # not a multi-mesh family: every root stays (kits, multi-body assets)
+		var has_v := false
+		for c in roots:
+			var fm := PsxProp.family_meta(c)
+			if fm.is_empty():
+				continue
+			var hv := variant != "" and PsxProp.variant_list(fm).has(variant)
+			if chosen == null or (hv and not has_v):
+				chosen = c                  # the first form with the variant (cardboard boxes: every form has every variant)
+				has_v = hv
+	if chosen == null:
+		push_warning("PsxProp %s: no form '%s' in the GLB" % [name, form])
+		return
+	for c in roots:
+		if c != chosen:
+			visual.remove_child(c)
+			c.free()
+	chosen.position = Vector3.ZERO
+	form = String(chosen.name)
+
+
+## The top-level GLB nodes of a family that has several forms (empty for one form).
+static func forms_of(scene: PackedScene) -> PackedStringArray:
+	var out := PackedStringArray()
+	if scene == null:
+		return out
+	var v := scene.instantiate()
+	for c in v.get_children():
+		if not PsxProp.family_meta(c).is_empty():
+			out.append(String(c.name))
+	v.free()
+	return out if out.size() >= 2 else PackedStringArray()
+
+
+## The mass and look of full / empty (fill_state, psx_full, psx_mass_full / psx_mass_empty, psx_liquid_colour).
+func _apply_fill() -> void:
+	full = bool(PsxProp.extras_value(visual, "psx_full", true)) if fill_state < 0 else fill_state == 1
+	var mf = PsxProp.extras_value(visual, "psx_mass_full", null)
+	var me = PsxProp.extras_value(visual, "psx_mass_empty", null)
+	if mf != null and me != null:
+		mass = maxf(float(mf) if full else float(me), 0.01)
+	var lc = variant_value("psx_liquid_colour", null)
+	liquid_colour = Color(float(lc[0]), float(lc[1]), float(lc[2])) if lc is Array and (lc as Array).size() >= 3 else Color(0, 0, 0, 0)
+	if crate != null and is_instance_valid(crate) and crate.has_method("update_mass"):
+		crate.update_mass()
+
+
+func set_full(on: bool) -> void:
+	fill_state = 1 if on else 0
+
+
+## The per-instance tint on the atlas meshes (instance uniform tint_color).
+func _apply_tint() -> void:
+	var c := tint
+	if c.a <= 0.0:
+		var td = variant_value("psx_tints", null)          # per variant (crates), else the default
+		if not (td is Array and (td as Array).size() >= 3):
+			td = variant_value("psx_tint_default", null)
+		if not (td is Array and (td as Array).size() >= 3):
+			return                            # no tint: the meshes keep the shader default (white)
+		c = Color(float(td[0]), float(td[1]), float(td[2]))
+	if String(PsxProp.extras_value(visual, "psx_tint_space", "srgb")).to_lower() == "linear":
+		c = c.linear_to_srgb()                # a linear Blender value (awning style): to the sRGB tint used below
+	var lin := c.srgb_to_linear()             # sRGB tint -> linear: the shader multiplies in linear space
+	lin.a = 1.0
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).set_instance_shader_parameter("tint_color", lin)
+		_tint_standard(mi as MeshInstance3D, c)
+
+
+## Standard (non-atlas) materials with the material extra psx_tint true (the bike's bike_frame_tinted): one copy per
+## material and tint with albedo_color = the sRGB tint. albedo_color is a source_color: Godot converts it to linear
+## before the multiply, exactly as the atlas shader's tint_color (tint_linear() is the multiplier, tests).
+func _tint_standard(mi: MeshInstance3D, srgb: Color) -> void:
+	for i in mi.mesh.get_surface_count():
+		var m := mi.get_active_material(i)
+		if not m is BaseMaterial3D:
+			continue
+		var src: Material = m.get_meta("psx_tint_source", m)
+		var e = src.get_meta("extras", {})
+		if not (e is Dictionary and (e as Dictionary).get("psx_tint", false) is bool and bool((e as Dictionary).get("psx_tint", false))):
+			continue
+		var key := "%d|tint|%s" % [src.get_instance_id(), srgb.to_html(false)]
+		if not _material_cache.has(key):
+			var d := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
+			d.albedo_color = Color(srgb.r, srgb.g, srgb.b, (src as BaseMaterial3D).albedo_color.a)
+			d.set_meta("psx_tint_source", src)
+			PsxMaterialLibrary.track(d)
+			_material_cache[key] = d
+		mi.set_surface_override_material(i, _material_cache[key])
+
+
+## The linear colour a tinted standard material multiplies its texture by (albedo_color is sRGB), or white.
+static func tint_linear(m: Material) -> Color:
+	if m is BaseMaterial3D and m.has_meta("psx_tint_source"):
+		return (m as BaseMaterial3D).albedo_color.srgb_to_linear()
+	return Color.WHITE
+
+
+## The English in-game name for the hover line (glTF extra psx_hover_name: one name or {variant: name}); "" if none.
+func hover_name() -> String:
+	if visual == null:
+		return ""
+	return String(variant_value("psx_hover_name", ""))
+
+
+## Player hook: taking a prop out of its crate frees it from the slot.
+func on_pickup() -> void:
+	if crate != null and is_instance_valid(crate) and crate.has_method("release"):
+		crate.release(self)
+	if carrier != null and is_instance_valid(carrier):
+		carrier.release(self, false)          # taken out of a container
+	if container != null:
+		container.on_pickup()                 # the contents ride along
+	if bail != null:
+		bail.on_pickup()
+
+
+## Player hook: let go (dropped or thrown).
+func on_drop(_impulse: Vector3 = Vector3.ZERO) -> void:
+	if bail != null:
+		bail.on_drop()
+	if container != null:
+		container.on_drop()
+
+
+# ------------------------------------------------------------------ impact (PsxImpact, S1)
+## Measure each NEW contact with the velocity from the step before it (E = 1/2 m v_n^2) and route it.
+func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
+	if vehicle != null:
+		vehicle.integrate(s)                  # wheels, grab, balance (before the impact measure reads the velocity)
+	var n_c := s.get_contact_count()
+	if n_c == 0 and _touching.is_empty():
+		_pre_v = s.linear_velocity
+		return
+	var now := {}
+	for i in n_c:
+		var key := "%d/%d" % [s.get_contact_collider_id(i), s.get_contact_collider_shape(i)]
+		if now.has(key):
+			continue
+		now[key] = true
+		if not _touching.has(key) and not broken:
+			_new_contact(s, i)
+	_touching = now
+	_pre_v = s.linear_velocity
+
+
+func _new_contact(s: PhysicsDirectBodyState3D, i: int) -> void:
+	var other: Object = s.get_contact_collider_object(i)
+	if other == null or not is_instance_valid(other):
+		return
+	var nrm := s.get_contact_local_normal(i)          # out of the other body, toward this one
+	var other_loose: bool = other is RigidBody3D and not (other as RigidBody3D).freeze
+	var v_other := Vector3.ZERO
+	if other is PsxProp and other_loose:
+		v_other = (other as PsxProp)._pre_v
+	elif other is RigidBody3D:
+		v_other = (other as RigidBody3D).linear_velocity if other_loose else Vector3.ZERO
+	else:
+		v_other = s.get_contact_collider_velocity_at_position(i)
+	var rel := _pre_v - v_other
+	if rel.dot(nrm) >= 0.0:
+		return                                         # not closing in
+	var m := PsxImpact.reduced_mass(mass, (other as RigidBody3D).mass) if other_loose else mass
+	var e := PsxImpact.energy(m, rel, nrm)
+	if e < PsxImpact.MIN_ENERGY:
+		return
+	var at := s.get_contact_collider_position(i)
+	var src: Node = self
+	if surface != "":
+		_struck.call_deferred(e, other)
+	if _wants_impacts():
+		_route.call_deferred({"collider": self, "shape": PsxImpact.shape_of(self, s.get_contact_local_shape(i)), "point": at,
+			"normal": -nrm, "dir": -rel.normalized(), "energy": e, "source": other})
+	if not (other is PsxProp and other_loose):
+		_route.call_deferred({"collider": other, "shape": PsxImpact.shape_of(other, s.get_contact_collider_shape(i)), "point": at,
+			"normal": nrm, "dir": rel.normalized(), "energy": e, "source": src})
+
+
+func _struck(e: float, other: Object) -> void:
+	struck.emit(e, other)
+
+
+## Route a measured hit after the physics step (receivers add shards and props to the tree).
+func _route(h: Dictionary) -> void:
+	PsxImpact.hit(h)
+
+
+## This prop takes hits on itself (it has an impact class; PsxCrate always).
+func _wants_impacts() -> bool:
+	return impact_class != "" or crush != null
+
+
+## Receiver (PsxImpact.hit): a hit on this prop. A prop frozen in a crate passes it on to the crate (it cannot break
+## until it wakes); a loose prop of a shattering class breaks when the hit is hard enough (h.break).
+func take_impact(h: Dictionary) -> bool:
+	if h.get("collider") != self or broken:
+		return false
+	if crate != null and is_instance_valid(crate):
+		return bool(crate.take_impact(h))
+	if freeze:
+		return false
+	if bool(h.get("break", false)) and PsxImpactPreset.SHATTER.has(impact_class):
+		shatter(h)
+		return true
+	if crush != null:
+		return crush.on_hit(h)                # a lasting dent (cardboard boxes)
+	return false
+
+
+## Break this prop: shards in its class style, a splash of the drink when full, the neck piece of a bottle
+## (bottle_glass) as a small prop; the prop itself is freed. `h` = the hit (its dir picks the shard side).
+func shatter(h: Dictionary = {}) -> void:
+	if broken:
+		return
+	broken = true
+	var parent := get_parent()
+	var box := _local_box()
+	var xf := global_transform * Transform3D(Basis(), box.get_center())
+	var dir: Vector3 = h.get("dir", Vector3.DOWN)
+	var gc = variant_value("psx_glass_colour", null)
+	var col = Color(float(gc[0]), float(gc[1]), float(gc[2]), 0.8) if gc is Array and (gc as Array).size() >= 3 else null
+	if impact_class == "terracotta":           # a pot: large curved pieces of its wall
+		shards = PsxImpact.shell_shards(parent, global_transform, box, impact_class, -dir + Vector3.UP * 0.5,
+			maxf(0.05, mass - PsxImpact.settings().f("terracotta_soil_mass")), get_instance_id())
+	else:
+		shards = PsxImpact.shatter_box(parent, xf, box.size, impact_class, -dir + Vector3.UP * 0.5, get_instance_id(), col)
+	if full and liquid_colour.a > 0.0:
+		PsxImpact.splash(parent, xf.origin, liquid_colour)
+	if container != null:
+		container.on_break(parent, xf.origin)  # its water splashes out, its contents fall
+	if impact_class == "bottle_glass":
+		neck = _make_neck(parent)
+	if PsxProp.extras_value(visual, "psx_soil_z", null) != null:
+		soil = _make_soil(parent, dir)
+	shattered.emit(self)
+	visible = false
+	collision_layer = 0
+	collision_mask = 0
+	freeze = true
+	queue_free()
+
+
+## The meshes' bounds in body space.
+func _local_box() -> AABB:
+	var out := AABB()
+	var first := true
+	var inv := global_transform.affine_inverse()
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or det_nodes.has(m) or (container != null and m == container.surface):
+			continue                               # the plant and the water disc are not the body
+		var bb := (inv * m.global_transform) * m.mesh.get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out if not first else AABB(Vector3(-0.05, 0, -0.05), Vector3(0.1, 0.1, 0.1))
+
+
+## The neck: the triangles above psx_neck_height (Blender z from the base; default neck_from x the height) as a
+## loose prop with a cylinder collider, neck_mass_share of the empty mass.
+func _make_neck(parent: Node) -> PsxProp:
+	var st := PsxImpact.settings()
+	var box := _local_box()
+	var cut_h = PsxProp.extras_value(visual, "psx_neck_height", null)
+	var cut := box.position.y + (float(cut_h) if cut_h != null else box.size.y * st.f("neck_from"))
+	var inv := global_transform.affine_inverse()
+	var am := ArrayMesh.new()
+	var mats: Array = []
+	var inst_off = null
+	for mi in visual.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var to_body := inv * m.global_transform
+		if inst_off == null:
+			inst_off = m.get_instance_shader_parameter("cell_offset")
+		for si in m.mesh.get_surface_count():
+			var arr := m.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if idx.is_empty():
+				for k in v.size():
+					idx.append(k)
+			var st2 := SurfaceTool.new()
+			st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var tris := 0
+			for t in range(0, idx.size() - 2, 3):
+				var ok := true
+				for j in 3:
+					if (to_body * v[idx[t + j]]).y < cut - 0.0005:
+						ok = false
+				if not ok:
+					continue
+				tris += 1
+				for j in 3:
+					var k := idx[t + j]
+					if not nn.is_empty():
+						st2.set_normal((to_body.basis * nn[k]).normalized())
+					if not uv.is_empty():
+						st2.set_uv(uv[k])
+					st2.add_vertex(to_body * v[k])
+			if tris > 0:
+				st2.commit(am)
+				mats.append(m.get_active_material(si))
+	if am.get_surface_count() == 0:
+		return null
+	for k in mats.size():
+		am.surface_set_material(k, mats[k])
+	var nb := am.get_aabb()
+	var mi2 := MeshInstance3D.new()
+	mi2.name = "Neck"
+	mi2.mesh = am
+	var c := nb.get_center()
+	var r := maxf(nb.size.x, nb.size.z) / 2.0
+	mi2.set_meta("extras", {"psx_collision": "cylinder", "psx_collision_size": [maxf(r, 0.005), maxf(nb.size.y, 0.01)],
+		"psx_collision_offset": [c.x, -c.z, c.y]})
+	var me = PsxProp.extras_value(visual, "psx_mass_empty", null)
+	var p := PsxProp.from_node(mi2, maxf(0.01, (float(me) if me != null else mass) * st.f("neck_mass_share")), lighting)
+	p.name = "%s_neck" % name
+	if inst_off != null:
+		mi2.set_instance_shader_parameter("cell_offset", inst_off)
+	parent.add_child(p)
+	p.global_transform = global_transform
+	p.linear_velocity = linear_velocity * 0.3
+	return p
+
+
+# ------------------------------------------------------------------ components, deterioration swap, soil (batch 7b)
+## A GLB material that stays double-sided: alpha-clip cards (alpha MASK with the material extra psx_alpha "clip":
+## the pot's leaves) and liquid surfaces (material extra psx_liquid_surface) exported double-sided. Everything else is
+## back-face culled (the pack rule; the shoe bow, MASK without extras, stays culled).
+static func two_sided(m: Material) -> bool:
+	if not m is BaseMaterial3D or (m as BaseMaterial3D).cull_mode != BaseMaterial3D.CULL_DISABLED:
+		return false
+	var ex = m.get_meta("extras", {})
+	if not ex is Dictionary:
+		return false
+	return ((m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and String((ex as Dictionary).get("psx_alpha", "")) == "clip") \
+		or bool((ex as Dictionary).get("psx_liquid_surface", false))
+
+
+## The node (visual or below) whose glTF extras have `key` (null if none).
+static func node_with(n: Node, key: String) -> Node3D:
+	if n is Node3D and PsxProp.extra(n, key, null) != null:
+		return n as Node3D
+	for c in n.get_children():
+		var r := PsxProp.node_with(c, key)
+		if r != null:
+			return r
+	return null
+
+
+## The transform of a node of the visual in this body's space.
+func body_xf(n: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != self:
+		if c is Node3D:
+			t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+
+func _build_components() -> void:
+	det_nodes.clear()
+	_find_det(visual)
+	if not det_nodes.is_empty():
+		apply_deterioration(PsxTuning.deterioration)
+		var w := PsxTuning.watcher()
+		if w != null and not w.deterioration_changed.is_connected(apply_deterioration):
+			w.deterioration_changed.connect(apply_deterioration)
+	if PsxVehicle.is_vehicle(visual) and vehicle == null:
+		vehicle = PsxVehicle.new()
+		vehicle.name = "Vehicle"
+		add_child(vehicle, false, Node.INTERNAL_MODE_BACK)
+	if PsxRegister.is_register(visual) and register == null:
+		register = PsxRegister.new()      # batch 7e: the drawer (with its compartments) is the register's, not a PsxContainer
+		register.name = "Register"
+		add_child(register, false, Node.INTERNAL_MODE_BACK)
+		register.setup(self)
+	if bool(PsxProp.extras_value(visual, "psx_container", false)) and container == null and register == null:
+		container = PsxContainer.new()
+		container.name = "Container"
+		add_child(container, false, Node.INTERNAL_MODE_BACK)
+		container.setup(self)
+	if bool(PsxProp.extras_value(visual, "psx_crush", false)) and crush == null:
+		crush = PsxCrush.new()
+		crush.name = "Crush"
+		add_child(crush, false, Node.INTERNAL_MODE_BACK)
+		crush.setup(self)
+	if vehicle != null and vehicle.prop == null:
+		vehicle.setup(self)                   # after the container: the vehicle builds every shape (basket walls too)
+	var b := _find_bail(visual)
+	if b != null and bail == null:
+		bail = PsxBail.new()
+		bail.name = "Bail"
+		add_child(bail, false, Node.INTERNAL_MODE_BACK)
+		bail.setup(self, b)
+
+
+func _find_bail(n: Node) -> Node3D:
+	if n != visual and n is Node3D and String(PsxProp.part_meta(n).get("psx_interact", "")) == "bail":
+		return n as Node3D
+	for c in n.get_children():
+		var r := _find_bail(c)
+		if r != null:
+			return r
+	return null
+
+
+func _find_det(n: Node) -> void:
+	if n != visual and n is Node3D and PsxProp.det_range(n).x >= 0.0:
+		det_nodes.append(n as Node3D)
+	for c in n.get_children():
+		_find_det(c)
+
+
+## The deterioration range of a swapped node: psx_det_min / psx_det_max, else psx_deterioration_variant "a-b";
+## (-1, -1) if it has none.
+static func det_range(n: Node) -> Vector2:
+	var lo = PsxProp.extra(n, "psx_det_min", null)
+	var hi = PsxProp.extra(n, "psx_det_max", null)
+	if lo != null and hi != null:
+		return Vector2(float(lo), float(hi))
+	var dv = PsxProp.extra(n, "psx_deterioration_variant", null)
+	if dv is String and (dv as String).contains("-"):
+		var p := (dv as String).split("-")
+		return Vector2(float(p[0]), float(p[1]))
+	return Vector2(-1, -1)
+
+
+## Show the swapped node whose range holds deterioration `d` (the upper end is open, except 1.0), hide the others.
+func apply_deterioration(d: float) -> void:
+	for n in det_nodes:
+		if not is_instance_valid(n):
+			continue
+		var r := PsxProp.det_range(n)
+		n.visible = d >= r.x and (d < r.y or (r.y >= 1.0 and d <= 1.0))
+
+
+## The swapped node shown now (null if none).
+func det_shown() -> Node3D:
+	for n in det_nodes:
+		if is_instance_valid(n) and n.visible:
+			return n
+	return null
+
+
+## A broken pot's soil clump: a low cylinder of soil (psx_soil_z: the soil top above the base) lying on its side,
+## with the swapped plant nodes in it (they keep swapping by deterioration). Mass and colour: impact preset
+## terracotta_soil_mass / _colour.
+func _make_soil(parent: Node, dir: Vector3) -> PsxProp:
+	var st := PsxImpact.settings()
+	var box := _local_box()
+	var r := maxf(0.03, minf(box.size.x, box.size.z) * 0.5 * 0.82)
+	var h := clampf(float(PsxProp.extras_value(visual, "psx_soil_z", 0.2)) * 0.45, 0.05, 0.12)
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r * 0.8
+	cm.height = h
+	cm.radial_segments = 8
+	cm.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = PsxTuning.snap(st.v("terracotta_soil_colour"))
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if lighting == "painted" else BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	cm.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "Soil"
+	mi.mesh = cm
+	mi.position = Vector3(0, h / 2.0, 0)
+	var holder := Node3D.new()
+	holder.name = "SoilClump"
+	holder.add_child(mi)
+	holder.set_meta("extras", {"psx_collision": "cylinder", "psx_collision_size": [r, h], "psx_collision_offset": [0.0, 0.0, h / 2.0]})
+	var plants: Array[Node3D] = []
+	for n in det_nodes:
+		if is_instance_valid(n):
+			var keep := n.visible
+			n.get_parent().remove_child(n)
+			n.transform = Transform3D(Basis(), Vector3(0, h * 0.8, 0))
+			holder.add_child(n)
+			n.visible = keep
+			plants.append(n)
+	var p := PsxProp.from_node(holder, st.f("terracotta_soil_mass"), lighting)
+	p.name = "%s_soil" % name                # build() found the plants (det_nodes) and keeps them swapping
+	p.add_to_group("psx_soil_clumps")
+	parent.add_child(p)
+	var side := dir - Vector3.UP * dir.dot(Vector3.UP)
+	var axis := side.cross(Vector3.UP).normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var bas := Basis(axis, deg_to_rad(80.0))
+	var centre := global_transform * Vector3(0, r + 0.02, 0)
+	centre.y = global_position.y + r + 0.02
+	p.global_transform = Transform3D(bas, centre - bas * Vector3(0, h / 2.0, 0))
+	p.linear_velocity = linear_velocity * 0.3
+	return p

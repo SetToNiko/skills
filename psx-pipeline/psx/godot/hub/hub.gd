@@ -1,8 +1,8 @@
 extends Node3D
-## Hub of the asset pack project (psx-pipeline). Three doors: Zoo, Gym, Museum.
+## Hub of the asset pack project (psx-pipeline). Doors: Zoo, Gym, Museum, and the assembled levels (step 10b: multi).
 ## Idea from "Gyms, Zoos, and Museums: your documentation should be in-game" (Robin-Yann Storm):
 ## https://rystorm.com/blog/gyms-zoos-museums-your-documentation-should-be-in-game
-## Walk into a door, or press 1 (Zoo), 2 (Gym), 3 (Museum). Tab returns here from each level.
+## Walk into a door, or press 1 (Zoo), 2 (Gym), 3 (Museum), 4 (multi). Tab returns here from each level.
 
 const DOORS := [
 	["ZOO", "res://zoo/zoo.tscn", Color(0.3, 0.9, 0.35),
@@ -11,6 +11,8 @@ const DOORS := [
 		"How the player handles the props: reach, pickup distance, throws.\n\"This is for character controllers, for player movement, and for character animation.\""],
 	["MUSEUM", "res://museum/museum.tscn", Color(0.35, 0.6, 1.0),
 		"How the systems of the pack work, with links to the docs.\n\"This is for technology & systems, for shaders & rendering, and for physics & prefabs.\""],
+	["MULTI", "res://levels/multi/multi.tscn", Color(0.95, 0.35, 0.4),
+		"The assembled level: the liquor shop 丸屋酒店 at dusk, its street and the walk-in shop\n(every kit and prop of the multi scene, working)."],
 ]
 
 var player: PsxPlayer
@@ -24,7 +26,7 @@ func _ready() -> void:
 	var assets: Array = m.get("assets", [])
 	for i in DOORS.size():
 		var d: Array = DOORS[i]
-		var x := -3.0 + i * 3.0
+		var x := -1.5 * (DOORS.size() - 1) + i * 3.0
 		PsxKit.box(self, Vector3(1.6, 2.4, 0.2), Vector3(x, 1.2, -4.0), (d[2] as Color).darkened(0.5), false)
 		var area := Area3D.new()
 		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(1.4, 2.2, 0.6)
@@ -40,7 +42,7 @@ func _ready() -> void:
 	player = PsxPlayer.new()
 	add_child(player)
 	player.teleport(Vector3(0, 0, 1.5))
-	PsxKit.hud(self, "HUB  |  1 Zoo  2 Gym  3 Museum  |  WASD move, click mouse look, Esc release, F fly, P resolution (full / 640 / 320)")
+	PsxKit.hud(self, "HUB  |  1 Zoo  2 Gym  3 Museum  4 Multi  |  WASD move, click mouse look, Esc release, F fly, P resolution (full / 640 / 320)")
 
 
 func _on_door(body: Node3D, scene: String) -> void:
@@ -50,6 +52,6 @@ func _on_door(body: Node3D, scene: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		var i := [KEY_1, KEY_2, KEY_3].find(event.physical_keycode)
-		if i >= 0:
+		var i := [KEY_1, KEY_2, KEY_3, KEY_4].find(event.physical_keycode)
+		if i >= 0 and i < DOORS.size() and ResourceLoader.exists(String(DOORS[i][1])):
 			get_tree().call_deferred("change_scene_to_file", String(DOORS[i][1]))

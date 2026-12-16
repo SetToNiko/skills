@@ -1,0 +1,859 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://psx/psx_building.gd" id="1_4oppn"]
+[ext_resource type="Script" path="res://psx/psx_building_piece.gd" id="2_ajqhx"]
+[ext_resource type="Script" path="res://psx/psx_building_decal.gd" id="3_f0fvk"]
+[ext_resource type="Script" path="res://psx/psx_fixture.gd" id="4_034sb"]
+[ext_resource type="Script" path="res://psx/psx_pole.gd" id="5_pole0"]
+[ext_resource type="Script" path="res://psx/psx_pole_sign.gd" id="6_pole1"]
+[ext_resource type="Script" path="res://psx/psx_cable.gd" id="7_cable0"]
+[ext_resource type="Script" path="res://psx/psx_counter.gd" id="8_counter"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nhcd0"]
+shading_mode = 2
+albedo_color = Color(0.14, 0.13, 0.12, 1)
+metallic_specular = 0.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_0hey5"]
+material = SubResource("StandardMaterial3D_nhcd0")
+size = Vector3(1.35, 0.02, 1.35)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shopceil"]
+shading_mode = 2
+albedo_color = Color(0.86, 0.86, 0.84, 1)
+metallic_specular = 0.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_shopceil"]
+material = SubResource("StandardMaterial3D_shopceil")
+size = Vector3(4.5, 0.02, 2.31)
+
+[sub_resource type="Resource" id="Resource_polesign0"]
+script = ExtResource("6_pole1")
+
+[sub_resource type="Resource" id="Resource_polesign1"]
+script = ExtResource("6_pole1")
+height = 3.4
+cell = 1
+
+[node name="MultiShopfront" type="Node3D" unique_id=820948677]
+script = ExtResource("1_4oppn")
+
+[node name="Kit_PillarG" type="MeshInstance3D" parent="." unique_id=1299502637]
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarG"
+
+[node name="Kit_PillarU" type="MeshInstance3D" parent="." unique_id=152120691]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarU"
+
+[node name="Kit_PillarG2" type="MeshInstance3D" parent="." unique_id=1653219774]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarG"
+
+[node name="Kit_PillarU2" type="MeshInstance3D" parent="." unique_id=1003114740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarU"
+
+[node name="Kit_PillarG3" type="MeshInstance3D" parent="." unique_id=63277748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarG"
+
+[node name="Kit_PillarU3" type="MeshInstance3D" parent="." unique_id=1127566816]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarU"
+
+[node name="Kit_PillarG4" type="MeshInstance3D" parent="." unique_id=1285361472]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarG"
+
+[node name="Kit_PillarU4" type="MeshInstance3D" parent="." unique_id=945876172]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PillarU"
+
+[node name="Kit_WallPart_100_100" type="MeshInstance3D" parent="." unique_id=1654397044]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_100_025" type="MeshInstance3D" parent="." unique_id=762444422]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_WallPart_050_100" type="MeshInstance3D" parent="." unique_id=893567678]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_100"
+
+[node name="Kit_WallPart_050_025" type="MeshInstance3D" parent="." unique_id=840921640]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_025"
+
+[node name="Kit_WallPart_100_200" type="MeshInstance3D" parent="." unique_id=1510652135]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_200"
+
+[node name="Kit_WallPart_100_101" type="MeshInstance3D" parent="." unique_id=1587724385]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_050_200" type="MeshInstance3D" parent="." unique_id=2042781132]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_200"
+
+[node name="Kit_WallPart_050_101" type="MeshInstance3D" parent="." unique_id=455791382]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_100"
+
+[node name="Kit_WallPart_100_102" type="MeshInstance3D" parent="." unique_id=1206555640]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_100_026" type="MeshInstance3D" parent="." unique_id=1190018656]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_WallPart_050_102" type="MeshInstance3D" parent="." unique_id=207324481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_100"
+
+[node name="Kit_WallPart_050_026" type="MeshInstance3D" parent="." unique_id=2030608645]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.5, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_025"
+
+[node name="Kit_SlideDoor_150" type="MeshInstance3D" parent="." unique_id=1907467163]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SlideDoor_150"
+
+[node name="Kit_DoorLeaf_075" type="MeshInstance3D" parent="." unique_id=515532565]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.753, 0.043, -0.06)
+script = ExtResource("2_ajqhx")
+piece = "Kit_DoorLeaf_075"
+
+[node name="Kit_DoorLeaf_076" type="MeshInstance3D" parent="." unique_id=1482175160]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.503, 0.043, -0.11)
+script = ExtResource("2_ajqhx")
+piece = "Kit_DoorLeaf_075"
+track = "inner"
+
+[node name="Kit_Transom_150" type="MeshInstance3D" parent="." unique_id=50949156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 2, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Transom_150"
+
+[node name="Kit_ShopWindow_150" type="MeshInstance3D" parent="." unique_id=259110821]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ShopWindow_150"
+
+[node name="Kit_Transom_151" type="MeshInstance3D" parent="." unique_id=70735484]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.25, 2, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Transom_150"
+
+[node name="Kit_Window_125" type="MeshInstance3D" parent="." unique_id=1303747130]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 4.75, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Window_125"
+
+[node name="Kit_WindowCard" type="MeshInstance3D" parent="." unique_id=1283716000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 4.8, -0.61)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WindowCard"
+
+[node name="Kit_Window_126" type="MeshInstance3D" parent="." unique_id=1242114038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 4.75, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Window_125"
+
+[node name="Kit_WindowCard2" type="MeshInstance3D" parent="." unique_id=1280884375]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 4.8, -0.61)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WindowCard"
+cell = 1
+
+[node name="Kit_Window_127" type="MeshInstance3D" parent="." unique_id=56580261]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4.75, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Window_125"
+
+[node name="Kit_WindowCard3" type="MeshInstance3D" parent="." unique_id=1602464973]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.05, 4.8, -0.61)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WindowCard"
+cell = 2
+
+[node name="Kit_WallPart_075_100" type="MeshInstance3D" parent="." unique_id=359665911]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_100"
+
+[node name="Kit_WallPart_075_025" type="MeshInstance3D" parent="." unique_id=236491895]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_025"
+
+[node name="Kit_WallPart_100_103" type="MeshInstance3D" parent="." unique_id=35414897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_100_027" type="MeshInstance3D" parent="." unique_id=1125727799]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_WallPart_075_101" type="MeshInstance3D" parent="." unique_id=440118101]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_100"
+
+[node name="Kit_WallPart_075_026" type="MeshInstance3D" parent="." unique_id=1849345601]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_025"
+
+[node name="Kit_WallPart_100_104" type="MeshInstance3D" parent="." unique_id=1136377230]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_100_028" type="MeshInstance3D" parent="." unique_id=1210952456]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_WallPart_200_050" type="MeshInstance3D" parent="." unique_id=1775266934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_200_050"
+
+[node name="Kit_WallPart_200_025" type="MeshInstance3D" parent="." unique_id=776413211]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_200_025"
+
+[node name="Kit_WallPart_100_050" type="MeshInstance3D" parent="." unique_id=900228202]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_050"
+
+[node name="Kit_WallPart_100_029" type="MeshInstance3D" parent="." unique_id=1268059033]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_WallPart_200_100" type="MeshInstance3D" parent="." unique_id=1683872844]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_200_100"
+
+[node name="Kit_WallPart_100_105" type="MeshInstance3D" parent="." unique_id=808595139]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_075_102" type="MeshInstance3D" parent="." unique_id=1352149443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_100"
+
+[node name="Kit_WallPart_075_027" type="MeshInstance3D" parent="." unique_id=1038852143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_075_025"
+
+[node name="Kit_WallPart_100_106" type="MeshInstance3D" parent="." unique_id=1303939480]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_100"
+
+[node name="Kit_WallPart_100_030" type="MeshInstance3D" parent="." unique_id=1193319171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 6, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_100_025"
+
+[node name="Kit_Parapet_200" type="MeshInstance3D" parent="." unique_id=858078641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_200"
+
+[node name="Kit_Parapet_201" type="MeshInstance3D" parent="." unique_id=38521821]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 7, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_200"
+
+[node name="Kit_Parapet_202" type="MeshInstance3D" parent="." unique_id=674077988]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 7, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_200"
+
+[node name="Kit_Parapet_050" type="MeshInstance3D" parent="." unique_id=893614483]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 7, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_050"
+
+[node name="Kit_WallG_100" type="MeshInstance3D" parent="." unique_id=1110644198]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0, 0, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_100"
+
+[node name="Kit_WallG_101" type="MeshInstance3D" parent="." unique_id=930086249]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_100"
+
+[node name="Kit_WallU_100" type="MeshInstance3D" parent="." unique_id=1776289562]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0, 4, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallU_100"
+
+[node name="Kit_WallU_101" type="MeshInstance3D" parent="." unique_id=1524270232]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 4, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallU_100"
+
+[node name="Kit_Parapet_100" type="MeshInstance3D" parent="." unique_id=1121209024]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0, 7, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_100"
+
+[node name="Kit_Parapet_101" type="MeshInstance3D" parent="." unique_id=390471008]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 7, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Parapet_100"
+
+[node name="Kit_Floor_100" type="MeshInstance3D" parent="." unique_id=141454873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Floor_101" type="MeshInstance3D" parent="." unique_id=354635595]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Floor_102" type="MeshInstance3D" parent="." unique_id=373100746]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Floor_103" type="MeshInstance3D" parent="." unique_id=1267731077]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Floor_104" type="MeshInstance3D" parent="." unique_id=1603293128]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Floor_105" type="MeshInstance3D" parent="." unique_id=655200873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Kit_Step_200" type="MeshInstance3D" parent="." unique_id=867397171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Step_200"
+
+[node name="Kit_Step_201" type="MeshInstance3D" parent="." unique_id=1720860176]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Step_200"
+
+[node name="Kit_Step_202" type="MeshInstance3D" parent="." unique_id=1887061600]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Step_200"
+
+[node name="Kit_Step_050" type="MeshInstance3D" parent="." unique_id=998855204]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Step_050"
+
+[node name="Kit_SignCap_L" type="MeshInstance3D" parent="." unique_id=930923038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SignCap_L"
+
+[node name="Kit_SignMid_200" type="MeshInstance3D" parent="." unique_id=256926770]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 3, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SignMid_200"
+
+[node name="Kit_SignMid_201" type="MeshInstance3D" parent="." unique_id=350876816]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 3, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SignMid_200"
+cell = 1
+
+[node name="Kit_SignMid_202" type="MeshInstance3D" parent="." unique_id=1308361876]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 3, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SignMid_200"
+cell = 2
+
+[node name="Kit_SignCap_R" type="MeshInstance3D" parent="." unique_id=143123714]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 3, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_SignCap_R"
+
+[node name="Kit_AwningBracket_L" type="MeshInstance3D" parent="." unique_id=754845606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 2.85, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_AwningBracket_L"
+grid_offset = Vector3(-0.1, 0.1, 0)
+
+[node name="Kit_AwningCanvas_200" type="MeshInstance3D" parent="." unique_id=1889824751]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 2.85, 0.12)
+script = ExtResource("2_ajqhx")
+piece = "Kit_AwningCanvas_200"
+tint = Color(0.86504203, 0.39588127, 0.48452926, 1)
+grid_offset = Vector3(0, 0.1, 0.12)
+
+[node name="Kit_AwningCanvas_201" type="MeshInstance3D" parent="." unique_id=64130398]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 2.85, 0.12)
+script = ExtResource("2_ajqhx")
+piece = "Kit_AwningCanvas_200"
+tint = Color(0.86504203, 0.39588127, 0.48452926, 1)
+grid_offset = Vector3(0, 0.1, 0.12)
+
+[node name="Kit_AwningCanvas_202" type="MeshInstance3D" parent="." unique_id=1502002832]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 2.85, 0.12)
+script = ExtResource("2_ajqhx")
+piece = "Kit_AwningCanvas_200"
+tint = Color(0.86504203, 0.39588127, 0.48452926, 1)
+grid_offset = Vector3(0, 0.1, 0.12)
+
+[node name="Kit_AwningBracket_R" type="MeshInstance3D" parent="." unique_id=1392803407]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 2.85, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_AwningBracket_R"
+grid_offset = Vector3(0, 0.1, 0)
+
+[node name="Kit_WallPlate" type="MeshInstance3D" parent="." unique_id=1938620061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 1.5, 0.05)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPlate"
+grid_offset = Vector3(0, 0, 0.05)
+
+[node name="Kit_Decal_drip_long" type="MeshInstance3D" parent="." unique_id=1621863421]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 6, 0.005)
+visible = false
+script = ExtResource("3_f0fvk")
+mirror = true
+piece = "Kit_Decal_drip_long"
+
+[node name="Kit_Decal_drip_long2" type="MeshInstance3D" parent="." unique_id=34775119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 6, 0.005)
+visible = false
+script = ExtResource("3_f0fvk")
+piece = "Kit_Decal_drip_long"
+
+[node name="Kit_Decal_stain_bottom" type="MeshInstance3D" parent="." unique_id=1224406895]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.505, 0, -0.5)
+visible = false
+script = ExtResource("3_f0fvk")
+piece = "Kit_Decal_stain_bottom"
+
+[node name="Kit_Decal_stain_bottom2" type="MeshInstance3D" parent="." unique_id=443790763]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.005000022, 0, -0.5)
+visible = false
+script = ExtResource("3_f0fvk")
+piece = "Kit_Decal_stain_bottom"
+
+[node name="StoreRoom_HingeDoor_125" type="MeshInstance3D" parent="." unique_id=793339188]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_HingeDoor_125"
+
+[node name="StoreRoom_Leaf_left" type="MeshInstance3D" parent="." unique_id=1894912099]
+transform = Transform3D(-1, 8.742278e-08, 0, -8.742278e-08, -1, 0, 0, 0, 1, 5.063, 1.935, 0.01)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PlankLeaf_0625"
+track = "left"
+
+[node name="StoreRoom_Leaf_right" type="MeshInstance3D" parent="." unique_id=1097259012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.1870003, 0.015, 0.01)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PlankLeaf_0625"
+track = "right"
+
+[node name="StoreRoom_Over_100" type="MeshInstance3D" parent="." unique_id=1107694470]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 2, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_100"
+
+[node name="StoreRoom_Over_025" type="MeshInstance3D" parent="." unique_id=27292009]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallPart_050_025"
+
+[node name="Closet_WallL_100" type="MeshInstance3D" parent="." unique_id=358367909]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 4.75, 0, -1.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_100"
+
+[node name="Closet_WallL_050" type="MeshInstance3D" parent="." unique_id=635476715]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 4.75, 0, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_050"
+
+[node name="Closet_WallR_050" type="MeshInstance3D" parent="." unique_id=82414946]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 0, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_050"
+
+[node name="Closet_WallR_025" type="MeshInstance3D" parent="." unique_id=1767557258]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 0, -1.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_025"
+
+[node name="Closet_WallB_100" type="MeshInstance3D" parent="." unique_id=214440272]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 6.5, 0, -1.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_100"
+
+[node name="Closet_WallB_050" type="MeshInstance3D" parent="." unique_id=966713084]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5.5, 0, -1.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_050"
+
+[node name="Closet_WallB_025" type="MeshInstance3D" parent="." unique_id=2146193951]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5, 0, -1.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_WallG_025"
+
+[node name="Closet_Floor_100" type="MeshInstance3D" parent="." unique_id=1237862723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 0, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Closet_Floor_101" type="MeshInstance3D" parent="." unique_id=1840069563]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 0, -1)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Floor_100"
+
+[node name="Closet_Ceiling" type="MeshInstance3D" parent="." unique_id=1273581176]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.625, 3.01, -0.875)
+mesh = SubResource("BoxMesh_0hey5")
+
+[node name="Shop_Ceiling" type="MeshInstance3D" parent="." unique_id=1999000020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 3.01, -1.345)
+mesh = SubResource("BoxMesh_shopceil")
+
+[node name="Shop_Fluorescent1" type="StaticBody3D" parent="." unique_id=1999000021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.125, 3, -0.44)
+script = ExtResource("4_034sb")
+asset = "fluorescent_fitting"
+seed = 1
+
+[node name="Shop_Fluorescent2" type="StaticBody3D" parent="." unique_id=1999000022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.125, 3, -1.69)
+script = ExtResource("4_034sb")
+asset = "fluorescent_fitting"
+seed = 2
+
+[node name="Shop_Fluorescent3" type="StaticBody3D" parent="." unique_id=1999000023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.875, 3, -0.44)
+script = ExtResource("4_034sb")
+asset = "fluorescent_fitting"
+seed = 3
+
+[node name="Shop_Fluorescent4" type="StaticBody3D" parent="." unique_id=1999000024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.875, 3, -1.69)
+script = ExtResource("4_034sb")
+asset = "fluorescent_fitting"
+seed = 4
+
+[node name="Shop_WallSwitch" type="StaticBody3D" parent="." unique_id=1999000030]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.71, 1.3, -0.19)
+script = ExtResource("4_034sb")
+asset = "breaker_box"
+root_node = "WallSwitch"
+snap_to_grid = false
+
+[node name="Closet_WallShelf" type="StaticBody3D" parent="." unique_id=181516487]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 0.1, -1.5)
+script = ExtResource("4_034sb")
+asset = "wall_shelf"
+
+[node name="Shop_Counter" type="Node3D" parent="." unique_id=1999000050]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 4.5, 0.1, -5.25)
+script = ExtResource("8_counter")
+asset = "shop_counter"
+modules = PackedStringArray("Straight_100", "Basket_150", "Corner45", "Straight_100")
+
+[node name="Shop_Fridge" type="StaticBody3D" parent="." unique_id=1999000051]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 1, 0.1, -1.25)
+script = ExtResource("4_034sb")
+asset = "drinks_fridge"
+seed = 7
+
+[node name="Svc_PipeShoe" type="MeshInstance3D" parent="." unique_id=654050982]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 0.25, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeShoe"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_Pipe_200" type="MeshInstance3D" parent="." unique_id=1054626636]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 0.25, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Pipe_200"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_Pipe_201" type="MeshInstance3D" parent="." unique_id=1133230128]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 2.25, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Pipe_200"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_Pipe_202" type="MeshInstance3D" parent="." unique_id=230398724]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 4.25, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Pipe_200"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_Pipe_050" type="MeshInstance3D" parent="." unique_id=1420811114]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 6.25, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Pipe_050"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_PipeHopper" type="MeshInstance3D" parent="." unique_id=981645960]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.57, 6.75, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeHopper"
+grid_offset = Vector3(0, 0, 0.07)
+
+[node name="Svc_PipeClamp" type="MeshInstance3D" parent="." unique_id=1620997530]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 1, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_PipeClamp2" type="MeshInstance3D" parent="." unique_id=1386762975]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 2, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_PipeClamp3" type="MeshInstance3D" parent="." unique_id=911219208]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 3, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_PipeClamp4" type="MeshInstance3D" parent="." unique_id=1248407243]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 4, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_PipeClamp5" type="MeshInstance3D" parent="." unique_id=1685696149]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 5, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_PipeClamp6" type="MeshInstance3D" parent="." unique_id=27752353]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 6, -0.75)
+script = ExtResource("2_ajqhx")
+piece = "Kit_PipeClamp"
+
+[node name="Svc_JunctionBox" type="MeshInstance3D" parent="." unique_id=1450933559]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 1.25, -0.525)
+script = ExtResource("2_ajqhx")
+piece = "Kit_JunctionBox"
+grid_offset = Vector3(0.025, 0, 0)
+
+[node name="Svc_Conduit_025L" type="MeshInstance3D" parent="." unique_id=961647870]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 1.4, -0.6)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_025"
+grid_offset = Vector3(0.1, 0.15, 0.035)
+
+[node name="Svc_Conduit_025M" type="MeshInstance3D" parent="." unique_id=1999000011]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 2.15, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_025"
+grid_offset = Vector3(0, 0.15, 0.035)
+
+[node name="Svc_Conduit_025" type="MeshInstance3D" parent="." unique_id=418164868]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 2.4, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_025"
+grid_offset = Vector3(0, 0.15, 0.035)
+
+[node name="Svc_ConduitClamp" type="MeshInstance3D" parent="." unique_id=2051974205]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 1.5, -0.6)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+grid_offset = Vector3(0.1, 0, 0)
+
+[node name="Svc_ConduitClamp2" type="MeshInstance3D" parent="." unique_id=821407103]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 2.25, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+
+[node name="Svc_BreakerBox" type="StaticBody3D" parent="." unique_id=1999000031]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 1.65, -0.25)
+script = ExtResource("4_034sb")
+asset = "breaker_box"
+
+[node name="Svc_Tap" type="MeshInstance3D" parent="." unique_id=2026700056]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 0.6, -0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Tap"
+grid_offset = Vector3(0, 0.1, 0)
+
+[node name="Svc_HoseHook" type="MeshInstance3D" parent="." unique_id=329258494]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 0.35, -0.25)
+script = ExtResource("2_ajqhx")
+piece = "Kit_HoseHook"
+grid_offset = Vector3(0, 0.1, 0)
+
+[node name="Svc_InsulatorBracket" type="MeshInstance3D" parent="." unique_id=274836763]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.445, 6.565, 0)
+script = ExtResource("2_ajqhx")
+piece = "Kit_InsulatorBracket"
+grid_offset = Vector3(-0.055000007, 0.06500006, 0)
+
+[node name="MultiPole" type="Node3D" parent="." unique_id=1324464240]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.75)
+script = ExtResource("5_pole0")
+side_anchors = PackedFloat32Array(7.5)
+side_anchor_angle = 165.0
+sign_mounts = Array[ExtResource("6_pole1")]([SubResource("Resource_polesign0"), SubResource("Resource_polesign1")])
+
+[node name="Svc_Drop_Conduit_025" type="MeshInstance3D" parent="." unique_id=174275985]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.445, 6.24, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_025"
+grid_offset = Vector3(-0.055000007, -0.010000229, 0.09)
+
+[node name="Svc_Drop_Elbow" type="MeshInstance3D" parent="." unique_id=660852305]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 0.445, 6.24, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitElbow"
+grid_offset = Vector3(-0.055000007, 0.010000229, -0.09)
+
+[node name="Svc_Run_Conduit_200_0" type="MeshInstance3D" parent="." unique_id=2138780409]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0.49, 6.195, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_200"
+grid_offset = Vector3(0.05499983, -0.00999999, 0.09)
+
+[node name="Svc_Run_Conduit_200_1" type="MeshInstance3D" parent="." unique_id=1205246292]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 2.49, 6.195, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_200"
+grid_offset = Vector3(0.05499983, -0.00999999, 0.09)
+
+[node name="Svc_Run_Conduit_200_2" type="MeshInstance3D" parent="." unique_id=1038205872]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 4.49, 6.195, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_200"
+grid_offset = Vector3(0.05499983, -0.010000229, 0.09)
+
+[node name="Svc_Corner_Elbow" type="MeshInstance3D" parent="." unique_id=1122266068]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, 6.49, 6.195, 0.09)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitElbow"
+grid_offset = Vector3(-0.09, -0.010000229, 0.05499983)
+
+[node name="Svc_Return_Conduit_050" type="MeshInstance3D" parent="." unique_id=951377234]
+transform = Transform3D(0, 0, 1, -1, 0, 0, 0, -1, 0, 6.535, 6.195, 0.045)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_050"
+grid_offset = Vector3(0.05499983, -0.045, 0.034999847)
+
+[node name="Svc_Riser_Elbow" type="MeshInstance3D" parent="." unique_id=424119853]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.535, 6.15, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitElbow"
+grid_offset = Vector3(0, -0.099999905, -0.034999847)
+
+[node name="Svc_Riser_Conduit_200" type="MeshInstance3D" parent="." unique_id=1273044420]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 2.65, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_200"
+grid_offset = Vector3(-1.5298919e-09, -0.099999905, 0.034999847)
+
+[node name="Svc_Riser_Conduit_100" type="MeshInstance3D" parent="." unique_id=56400240]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 4.65, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_100"
+grid_offset = Vector3(-1.5298919e-09, -0.099999905, 0.034999847)
+
+[node name="Svc_Riser_Conduit_050" type="MeshInstance3D" parent="." unique_id=1840902190]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.535, 5.65, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_Conduit_050"
+grid_offset = Vector3(-1.5298919e-09, -0.099999905, 0.034999847)
+
+[node name="Svc_Run_Clamp_0" type="MeshInstance3D" parent="." unique_id=418122754]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 1.625, 6.195, 0.055)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+grid_offset = Vector3(0.05499983, -0.125, 0.055)
+
+[node name="Svc_Run_Clamp_1" type="MeshInstance3D" parent="." unique_id=2044709825]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 4.875, 6.195, 0.055)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+grid_offset = Vector3(0.05499983, -0.125, 0.055)
+
+[node name="Svc_Return_Clamp" type="MeshInstance3D" parent="." unique_id=199926114]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 6.5, 6.195, -0.2)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+grid_offset = Vector3(-0.05499983, 0.049999997, 0)
+
+[node name="Svc_Riser_Clamp_0" type="MeshInstance3D" parent="." unique_id=1472296815]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 3.5, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+
+[node name="Svc_Riser_Clamp_1" type="MeshInstance3D" parent="." unique_id=1956685683]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 4.5, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+
+[node name="Svc_Riser_Clamp_2" type="MeshInstance3D" parent="." unique_id=2114184973]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.5, 5.5, -0.5)
+script = ExtResource("2_ajqhx")
+piece = "Kit_ConduitClamp"
+
+[node name="ServiceDrop" type="Node3D" parent="."]
+script = ExtResource("7_cable0")
+start_anchor = "MultiPole/anchor_side_0"
+end_anchor = "Svc_InsulatorBracket/0"
+
+[node name="StreetWire_0" type="Node3D" parent="."]
+script = ExtResource("7_cable0")
+start_anchor = "MultiPole/anchor_0_0"
+end_position = Vector3(-0.8, 9.6, 26)
+slack = 0.6
+gauge = "thin"
+
+[node name="StreetWire_1" type="Node3D" parent="."]
+script = ExtResource("7_cable0")
+start_anchor = "MultiPole/anchor_0_2"
+end_position = Vector3(0.8, 9.6, 26)
+slack = 0.6
+gauge = "thin"

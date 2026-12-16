@@ -1,3 +1,4 @@
+@tool
 class_name PsxPreset
 extends Resource
 ## Base of the tunable presets (psx-pipeline 1.17). Each setting x has a pristine value `x` and a decrepit

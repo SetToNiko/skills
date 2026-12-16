@@ -7,7 +7,9 @@ extends PsxProp
 ##   when the glass breaks. "button" boxes map the player's aim to a lane.
 ## Every lane holds real PsxProp instances of the can family (frozen, not interactive behind the glass).
 ## dispense(row, col) drops the front can of a lane into the tray; the lane is not refilled.
-## break_glass() shatters the panes: the cans in the lanes can then be taken by hand.
+## break_glass() shatters the panes: the cans in the lanes can then be taken by hand. The impact system (PsxImpact,
+## S1) calls it: the glass boxes carry the class vending_acrylic (40 -> 24 J); a thrown prop that hits them hard
+## enough, or the player's B (a synthetic 1000 J hit; on a button too: take_impact), breaks them.
 ## Prices (psx-pipeline 1.18): no labels inside the machine; the LED shows the aimed button's price, and the
 ## player sees "<brand>  <price>" under the hint (price_text_at). Lane cans are not stock (PsxStock): they never
 ## wake when hit and have no price of their own (a can taken through broken glass is stolen).
@@ -19,7 +21,9 @@ signal glass_restored
 
 ## Physics layer of the glass shards (layer 3): they lie on the floor; the player walks over them and does not
 ## push them, and the aim ray ignores them. Group "psx_glass_shards", meta psx_surface = "glass" (footsteps).
-const SHARD_LAYER := 4
+const SHARD_LAYER := PsxImpact.SHARD_LAYER
+## The impact class of the glass boxes (PsxImpact, S1) unless a part names its own ("impact_class").
+const GLASS_CLASS := "vending_acrylic"
 
 ## Seed for the brand of each lane (one brand per lane).
 @export var stock_seed: int = 1
@@ -165,6 +169,7 @@ func _build_collision(parts: Array) -> void:
 			_button_hl[cs] = _make_highlight(bs.size, cs.position)
 		if p.has("glass"):
 			_glass_shapes.append(cs)
+			cs.set_meta("psx_impact_class", String(p.get("impact_class", GLASS_CLASS)))
 	_add_tray_lip(parts)
 	collision_info = {"shape": "parts", "count": parts.size(), "buttons": _button_of.size(), "glass": _glass_shapes.size()}
 
@@ -237,6 +242,7 @@ func _own_glow_materials() -> void:
 			var m := m3.get_active_material(i) as BaseMaterial3D
 			if m != null and m.emission_enabled:
 				var own := m.duplicate() as BaseMaterial3D
+				PsxMaterialLibrary.track(own)     # surface layers: the copy follows the library too
 				m3.set_surface_override_material(i, own)
 				_glow_mats.append(own)
 
@@ -251,6 +257,7 @@ func _own_body_materials() -> void:
 			if m != null and not m.emission_enabled and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
 					and String(m.resource_name).begins_with("Vending_Body"):
 				var own := m.duplicate() as BaseMaterial3D
+				PsxMaterialLibrary.track(own)     # surface layers: the copy follows the library too
 				m3.set_surface_override_material(i, own)
 				_body_mats.append(own)
 				if _plain_tex == null:
@@ -592,8 +599,32 @@ func restore_glass() -> void:
 	glass_restored.emit()
 
 
+## Receiver (PsxImpact.hit): a hit on the front (a glass box, a rail between the panes, a button) at or above the
+## glass class's break energy breaks the glass. A synthetic hit (B) on any other part goes to the nearest glass box.
+func take_impact(h: Dictionary) -> bool:
+	if h.get("collider") != self or not glass_intact or _glass_shapes.is_empty():
+		return false
+	var sh: Object = h.get("shape")
+	if not _glass_shapes.has(sh):
+		# the front: glass, the rails between the panes and the buttons on them; B anywhere on the machine
+		var front := sh is Node and (String((sh as Node).name).begins_with("col_rail") or _button_of.has(sh))
+		if not bool(h.get("synthetic", false)) and not front:
+			return false
+		var at: Vector3 = h.get("point", global_position)
+		var best: CollisionShape3D = _glass_shapes[0]
+		for g in _glass_shapes:
+			if g.global_position.distance_to(at) < best.global_position.distance_to(at):
+				best = g
+		PsxImpact.reclassify(h, best)
+	if not bool(h.get("break", false)):
+		return false
+	break_glass(h.get("dir", Vector3.ZERO))
+	return true
+
+
 ## Shatter the glass: hide the panes, remove their collision, throw shards, free the cans for the taking.
-func break_glass() -> void:
+## `hit_dir` = the hitter's travel direction (the shards fall on the side the hit came from; zero = the front).
+func break_glass(hit_dir: Vector3 = Vector3.ZERO) -> void:
 	if not glass_intact:
 		return
 	glass_intact = false
@@ -603,7 +634,7 @@ func break_glass() -> void:
 	for gn in glass_names:
 		for g in visual.find_children(String(gn) + "*", "Node3D", true, false):
 			(g as Node3D).visible = false
-	_shards()
+	_shards(hit_dir)
 	for r in lanes.size():
 		for c in (lanes[r] as Array).size():
 			for can in lane_cans(r, c):
@@ -613,29 +644,10 @@ func break_glass() -> void:
 	glass_broken.emit()
 
 
-func _shards() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.85, 0.93, 0.97, 0.45)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	var rng := RandomNumberGenerator.new()
-	rng.seed = stock_seed + 99
+func _shards(hit_dir: Vector3 = Vector3.ZERO) -> void:
+	var toward := -hit_dir.normalized() if hit_dir.length() > 0.001 else global_basis.z
 	for cs in _glass_shapes:
-		var size: Vector3 = (cs.shape as BoxShape3D).size
-		for i in 8:
-			var b := RigidBody3D.new()
-			b.mass = 0.05
-			var s := Vector3(rng.randf_range(0.04, 0.12), rng.randf_range(0.04, 0.10), 0.008)
-			var col := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = s; col.shape = sh; b.add_child(col)
-			var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = s; mi.mesh = bm; mi.material_override = mat; b.add_child(mi)
-			b.top_level = true
-			add_child(b)
-			var local := cs.position + Vector3(rng.randf_range(-0.5, 0.5) * size.x, rng.randf_range(-0.5, 0.5) * size.y, 0.0)
-			b.global_transform = global_transform * Transform3D(Basis.from_euler(Vector3(0, 0, rng.randf() * TAU)), local)
-			b.linear_velocity = global_basis.z * rng.randf_range(0.6, 1.6) + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, 0.6), 0)
-			b.angular_velocity = Vector3(rng.randf_range(-6, 6), rng.randf_range(-6, 6), rng.randf_range(-6, 6))
-			b.collision_layer = SHARD_LAYER
-			b.collision_mask = 1
-			b.add_to_group("psx_glass_shards")
-			b.set_meta("psx_surface", "glass")      # for a later footstep sound on broken glass
+		var cls := String(cs.get_meta("psx_impact_class", GLASS_CLASS))
+		var xf := global_transform * cs.transform
+		for b in PsxImpact.shatter_box(self, xf, (cs.shape as BoxShape3D).size, cls, toward, stock_seed + 99 + _shard_nodes.size()):
 			_shard_nodes.append(b)

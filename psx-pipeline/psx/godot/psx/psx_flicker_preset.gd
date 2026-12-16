@@ -1,3 +1,4 @@
+@tool
 class_name PsxFlickerPreset
 extends PsxPreset
 ## A light's flicker (psx-pipeline 1.17): a constant waver plus fluorescent bursts. Pristine and decrepit

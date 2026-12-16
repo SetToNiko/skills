@@ -26,4 +26,4 @@ store/currency_symbol="$"
 
 [rendering]
 
-shading/overrides/force_vertex_shading=true
+shading/overrides/force_vertex_shading=false

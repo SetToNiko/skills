@@ -139,6 +139,8 @@ func _run() -> void:
 	var t0 := r.global_position
 	var ev := InputEventAction.new(); ev.action = "throw"; ev.pressed = true
 	pl._unhandled_input(ev)
+	var ev_up := InputEventAction.new(); ev_up.action = "throw"; ev_up.pressed = false
+	pl._unhandled_input(ev_up)                 # a click: the throw goes on release (hold to throw harder)
 	_check(pl.held == null, "throw: released")
 	await _frames(60)
 	var flown := Vector2(r.global_position.x - t0.x, r.global_position.z - t0.z).length()

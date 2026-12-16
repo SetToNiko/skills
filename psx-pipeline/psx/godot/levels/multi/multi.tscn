@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/multi/multi.gd" id="1_multi"]
+[ext_resource type="PackedScene" path="res://levels/multi/multi_building.tscn" id="2_bldg"]
+[ext_resource type="Script" path="res://psx/psx_scene_state.gd" id="3_state"]
+
+[node name="Multi" type="Node3D"]
+script = ExtResource("1_multi")
+
+[node name="SceneState" type="Node" parent="."]
+script = ExtResource("3_state")
+deterioration = 0.4
+
+[node name="Building" parent="." instance=ExtResource("2_bldg")]

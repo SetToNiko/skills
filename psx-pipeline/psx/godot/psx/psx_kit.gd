@@ -10,6 +10,8 @@ const RED := Color(0.95, 0.25, 0.2)
 const SIGN := Color(0.95, 0.93, 0.85)
 
 static var _grid_mat: StandardMaterial3D
+static var _vehicles: Dictionary = {}
+static var _glb_info: Dictionary = {}
 
 
 static func manifest() -> Dictionary:
@@ -25,7 +27,10 @@ static func assets() -> Array:
 
 ## A prop of a manifest asset. For a family atlas (soda cans), variant picks the brand: the same base mesh
 ## with the texture offset to that cell. Empty: the first variant.
-static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> PsxProp:
+## Multi-form families (bottle: 3 meshes in one GLB; manifest variants {name, title, mesh}): `form` picks the mesh
+## (empty: the mesh of the first manifest variant with that name; crates share names across meshes ("black"), so
+## pass the form). The mass follows the form (manifest mass {form: [full, empty]}).
+static func prop(a: Dictionary, frozen: bool = false, variant: String = "", form: String = "") -> PsxProp:
 	var p: PsxProp = PsxVending.new() if a.get("vending", false) else PsxKit.soft_prop(a)
 	if p is PsxVending:
 		# For a machine, `variant` is its skin (PsxKit.prop(asset, false, "pepzi")).
@@ -34,31 +39,202 @@ static func prop(a: Dictionary, frozen: bool = false, variant: String = "") -> P
 		(p as PsxVending).skin = variant
 	else:
 		p.variant = variant
+		if form == "" and variant != "":
+			form = PsxKit.variant_form(a, variant)
+		p.form = form
 	p.asset_scene = load(String(a["glb"])) as PackedScene
 	p.lighting = String(a.get("lighting", "hybrid"))
-	p.prop_mass = float(a.get("mass", 0.3))
+	p.prop_mass = PsxKit.mass_of(a, form)
 	p.freeze = frozen
 	p.name = String(a["name"]) if variant == "" else "%s_%s" % [a["name"], variant]
 	return p
 
 
-## The soft preset of a manifest asset ("bag", "cap", or "" if it is not soft). The manifest has soft_preset
-## (plan.setup.soft_body.preset, psx-godot.sh sync); older manifests only soft: true (= "bag").
+## A pole kit (manifest kit "pole": utility_pole): modules for PsxPole, not props. The Zoo shows configured poles;
+## the Gym and the Museum skip it; the smoke test builds a full PsxPole.
+static func is_pole(a: Dictionary) -> bool:
+	return str(a.get("kit")) == PsxPole.KIT
+
+
+## A pole of a manifest pole kit asset (a PsxPole; config keys are PsxPole properties: shaft, crossarms,
+## insulators_per_arm, side_anchors, side_anchor_angle, sign_mounts (Array of PsxPoleSign), sleeve, plate,
+## plate_angle, step_bolts). Set its position before or after add_child (it snaps to the grid).
+static func pole(a: Dictionary, config: Dictionary = {}) -> PsxPole:
+	var p := PsxPole.new()
+	p.kit_asset = String(a.get("name", ""))
+	for k in config:
+		if k == "sign_mounts":
+			var arr: Array[PsxPoleSign] = []
+			arr.assign(config[k])
+			p.sign_mounts = arr
+		else:
+			p.set(k, config[k])
+	p.name = String(a.get("name", "Pole"))
+	return p
+
+
+## A fixture (pack grid tier "fixture"): manifest tier "fixture" and static not false. Machines (vending) and kits
+## (gondola, building) keep their own handlers, even when their entry says fixture. A counter kit (kit "counter",
+## batch 7e) is a fixture: static modules (PsxCounter), not a prop (Gym and Museum skip it).
+static func is_fixture(a: Dictionary) -> bool:
+	if PsxKit.is_counter(a):
+		return true
+	if a.get("vending", false) or a.get("kit") != null:
+		return false
+	return str(a.get("tier")) == "fixture" and a.get("static") != false
+
+
+## A grab-and-push vehicle (a node of its GLB has the glTF extra psx_vehicle: the hand trolley, the bicycle;
+## PsxVehicle, batch 7c). The manifest does not carry the tag: the GLB is looked at once per run (cached).
+static func is_vehicle(a: Dictionary) -> bool:
+	var key := String(a.get("glb", ""))
+	if key == "" or a.get("vending", false) or a.get("kit") != null:
+		return false
+	if not _vehicles.has(key):
+		var ps := load(key) as PackedScene
+		var inst := ps.instantiate() if ps != null else null
+		_vehicles[key] = inst != null and PsxVehicle.is_vehicle(inst)
+		if inst != null:
+			inst.free()
+	return bool(_vehicles[key])
+
+
+## A counter kit (manifest kit "counter": shop_counter; batch 7e): modules chained through SOCKET_end (PsxCounter).
+static func is_counter(a: Dictionary) -> bool:
+	return str(a.get("kit")) == PsxCounter.KIT
+
+
+## A counter run of a counter kit asset: the modules (variant names) in run order (PsxCounter; built at once).
+static func counter(a: Dictionary, modules: PackedStringArray = PackedStringArray()) -> PsxCounter:
+	var c := PsxCounter.new()
+	c.asset = String(a.get("name", ""))
+	if not modules.is_empty():
+		c.modules = modules
+	c.name = "%s_run" % a.get("name", "counter")
+	c.build()
+	return c
+
+
+## A fixture of a manifest asset: a PsxFixture (StaticBody3D, one box per collision part, footprint grid snap).
+static func fixture(a: Dictionary) -> PsxFixture:
+	var f := PsxFixture.new()
+	f.asset = String(a["name"])
+	f.name = String(a["name"])
+	f.build()
+	return f
+
+
+## A bottle crate (PsxCrate: slots with frozen bottles, interlock stacking): manifest "crate" true, or the asset or
+## family name holds "crate" (bottle_crate).
+static func is_crate(a: Dictionary) -> bool:
+	if a.get("crate", false):
+		return true
+	return String(a.get("name", "")).contains("crate") or PsxKit.family_name(a).contains("crate")
+
+
+## The family name of a manifest asset (family is a name or {name, ...}; "" if none).
+static func family_name(a: Dictionary) -> String:
+	var fam = a.get("family")
+	if fam is Dictionary:
+		return String((fam as Dictionary).get("name", ""))
+	return String(fam) if fam is String else ""
+
+
+## The manifest mass of an asset (kg): a number, or {form: [full, empty] or kg} per form of a multi-form family
+## (`form` empty: the first form; `heaviest`: the largest). Props with psx_mass_full / psx_mass_empty extras follow
+## their fill at build time anyway.
+static func mass_of(a: Dictionary, form: String = "", heaviest: bool = false) -> float:
+	var m = a.get("mass", 0.3)
+	if m is Dictionary:
+		var best := 0.0
+		for k in m:
+			var v = m[k]
+			var kg := float(v[0]) if v is Array else float(v)
+			if String(k) == form and not heaviest:
+				return kg
+			if heaviest:
+				best = maxf(best, kg)
+			elif best == 0.0:
+				best = kg
+		return best if best > 0.0 else 0.3
+	return float(m) if m != null else 0.3
+
+
+## The mesh (form) of a manifest variant: the first variant entry with that name and a "mesh" ("" if none).
+static func variant_form(a: Dictionary, vname: String) -> String:
+	var raw = a.get("variants")
+	if raw is Array:
+		for v in raw:
+			if v is Dictionary and String(v.get("name", "")) == vname:
+				return String(v.get("mesh", ""))
+	return ""
+
+
+## Variant entry i of an asset, cycling: [name, form] (form "" for one-mesh families; ["", ""] if no variants).
+static func variant_entry_at(a: Dictionary, i: int) -> Array:
+	var raw = a.get("variants")
+	if not raw is Array or (raw as Array).is_empty():
+		return ["", ""]
+	var v = raw[i % (raw as Array).size()]
+	if v is Dictionary:
+		return [String(v.get("name", "")), String(v.get("mesh", ""))]
+	return [String(v), ""]
+
+
+## The soft preset of a manifest asset ("bag", "cap", "sack", "drape", or "" if it is not soft). The GLB's own glTF
+## extra psx_soft_preset wins (batch 7d); else the manifest soft_preset (plan.setup.soft_body.preset, psx-godot.sh
+## sync; its first word: a plan note after it is ignored); older manifests only soft: true (= "bag").
 static func soft_preset(a: Dictionary) -> String:
+	var g := String(PsxKit.glb_info(a).get("soft_preset", ""))
+	if g != "":
+		return g
 	var sp = a.get("soft_preset")
 	if sp is String and sp != "":
-		return sp
+		return (sp as String).strip_edges().split(" ")[0]
 	return "bag" if a.get("soft", false) else ""
 
 
-## An empty prop of the right class for a non-vending asset: PsxSoftBag (soft preset "bag"), PsxSoftCap ("cap"),
-## else PsxProp. An unknown soft preset is built as a rigid PsxProp with a warning (psx-pipeline:soft-body).
+## What the GLB of a manifest asset says about its behaviour class (looked at once per run, cached): soft_preset
+## (psx_soft_preset), umbrella (psx_swap + psx_wind_open: PsxUmbrella), hose (psx_hose_length: PsxHose).
+static func glb_info(a: Dictionary) -> Dictionary:
+	var key := String(a.get("glb", ""))
+	if key == "" or a.get("vending", false) or a.get("kit") != null:
+		return {}
+	if not _glb_info.has(key):
+		var info := {}
+		var ps := load(key) as PackedScene
+		var inst := ps.instantiate() if ps != null else null
+		if inst != null:
+			var sp = PsxProp.extras_value(inst, "psx_soft_preset", null)
+			if sp is String:
+				info["soft_preset"] = sp
+			info["umbrella"] = PsxProp.extras_value(inst, "psx_wind_open", null) != null and PsxProp.extras_value(inst, "psx_swap", null) != null
+			info["hose"] = PsxProp.extras_value(inst, "psx_hose_length", null) != null
+			inst.free()
+		_glb_info[key] = info
+	return _glb_info[key]
+
+
+## An empty prop of the right class for a non-vending asset: PsxCrate (is_crate), PsxUmbrella (psx_swap +
+## psx_wind_open), PsxHose (psx_hose_length), PsxSoftBag (soft preset "bag"), PsxSoftCap ("cap"), PsxSoftSack
+## ("sack"), PsxDrape ("drape"), else PsxProp. An unknown soft preset is built as a rigid PsxProp with a warning (psx-pipeline:soft-body).
 static func soft_prop(a: Dictionary) -> PsxProp:
+	if PsxKit.is_crate(a):
+		return PsxCrate.new()
+	var gi := PsxKit.glb_info(a)
+	if bool(gi.get("umbrella", false)):
+		return PsxUmbrella.new()
+	if bool(gi.get("hose", false)):
+		return PsxHose.new()
 	match PsxKit.soft_preset(a):
 		"bag":
 			return PsxSoftBag.new()
 		"cap":
 			return PsxSoftCap.new()
+		"sack":
+			return PsxSoftSack.new()
+		"drape":
+			return PsxDrape.new()
 		"":
 			return PsxProp.new()
 		var other:
@@ -82,7 +258,7 @@ static func gondola(a: Dictionary, config: Dictionary = {}) -> PsxGondola:
 ## The mass of each body of an asset (multi-body assets, psx_body = "separate": one entry per body, from psx_mass;
 ## the unmarked rest weighs the manifest mass). One-body assets: [manifest mass]. The Gym sorts by the heaviest body.
 static func body_masses(a: Dictionary) -> Array[float]:
-	var base := float(a.get("mass", 0.3))
+	var base := PsxKit.mass_of(a, "", true)
 	var out: Array[float] = []
 	var ps := load(String(a.get("glb", ""))) as PackedScene
 	if ps == null:
@@ -94,11 +270,28 @@ static func body_masses(a: Dictionary) -> Array[float]:
 		if c is Node3D and not marked.has(c):
 			rest += 1
 	if rest > 0 or marked.is_empty():
-		out.append(base)
+		var fill_kg := PsxKit._fill_mass(v, marked)
+		out.append(fill_kg if fill_kg > 0.0 else base)
 	for n in marked:
 		out.append(PsxProp.node_mass(n, base))
 	v.free()
 	return out
+
+
+## The heaviest built mass of the unmarked top-level nodes that carry psx_mass_full / psx_mass_empty (batch 7b:
+## cardboard boxes are empty by default, psx_full false: 0.4..1.0 kg though the manifest says 10; the keg is full:
+## 14.5). 0 if none has them.
+static func _fill_mass(v: Node, marked: Array[Node3D]) -> float:
+	var best := 0.0
+	for c in v.get_children():
+		if not c is Node3D or marked.has(c):
+			continue
+		var mf = PsxProp.extra(c, "psx_mass_full", null)
+		var me = PsxProp.extra(c, "psx_mass_empty", null)
+		if mf == null or me == null:
+			continue
+		best = maxf(best, float(mf) if bool(PsxProp.extra(c, "psx_full", true)) else float(me))
+	return best
 
 
 ## The manifest asset with this name ({} if none). Game code: PsxKit.prop(PsxKit.asset("soda_can_330"), false, "funta").
