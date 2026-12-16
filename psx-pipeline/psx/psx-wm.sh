@@ -7,6 +7,7 @@
 #   psx-wm.sh ws <app>                                print the workspace of <app> (empty: not set)
 #   psx-wm.sh status                                  show the window manager and the configured workspaces
 #   psx-wm.sh set <app> <workspace>                   write the workspace of <app> to the config file
+#   psx-wm.sh watch [godot-game-class-regex]          move each NEW pipeline window to its workspace when it opens (i3, sway)
 # <app>: blender | aseprite | godot
 #
 # Config: ~/.config/psx-pipeline/workspaces.conf, lines "blender=4". Env PSX_WS_BLENDER, PSX_WS_ASEPRITE,
@@ -76,6 +77,27 @@ case "${1:-}" in
     mkdir -p "$(dirname "$CONF")"; touch "$CONF"
     sed -i "/^[[:space:]]*$app[[:space:]]*=/d" "$CONF"; echo "$app=$3" >> "$CONF"
     echo "$app=$3 ($CONF)" ;;
+  watch)
+    # Move each NEW pipeline window to its workspace when it opens (i3 and sway only).
+    # $2: an extra class regex for the Godot game window (the project name, e.g. '^test-room$').
+    # Runs until it is stopped. It never changes the focused workspace.
+    case "$(wm)" in i3|sway) ;; *) echo "watch: needs i3 or sway"; exit 0 ;; esac
+    command -v jq >/dev/null || { echo "watch: jq is not on PATH" >&2; exit 1; }
+    c=i3-msg; [ "$(wm)" = sway ] && c=swaymsg
+    extra="${2:-}"
+    echo "watch: blender=$(ws_of blender) aseprite=$(ws_of aseprite) godot=$(ws_of godot) extra-godot=${extra:-none}"
+    $c -t subscribe -m '["window"]' | jq --unbuffered -r \
+      'select(.change == "new") | "\(.container.id)\t\(.container.window_properties.class // .container.app_id // "")"' |
+    while IFS=$'\t' read -r id cls; do
+      for a in blender aseprite godot; do
+        re="$(default_class "$a")"; [ "$a" = godot ] && [ -n "$extra" ] && re="$re|$extra"
+        n="$(ws_of "$a")"
+        if [ -n "$n" ] && echo "$cls" | grep -Eq "$re"; then
+          $c "[con_id=$id] move container to workspace number $n" >/dev/null && echo "watch: $cls -> workspace $n"
+          break
+        fi
+      done
+    done ;;
   place|wait-place)
     default_class "$app" >/dev/null || { echo "usage: psx-wm.sh $1 blender|aseprite|godot [class-regex]" >&2; exit 2; }
     n="$(ws_of "$app")"

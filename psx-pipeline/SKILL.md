@@ -28,7 +28,9 @@ The helper folder is `$PSX_HOME` if set, else `~/.claude/skills/psx-pipeline/psx
 7. Blender runs **one scene**, so specialists run **one at a time, never in parallel**.
 8. **Workspaces (i3, sway, Hyprland):** `psx-wm.sh` moves the Blender, Aseprite and Godot windows to fixed workspaces, so the user sees each program on its own workspace. It never changes the focused workspace. The numbers are in `~/.config/psx-pipeline/workspaces.conf` (`psx-wm.sh status` shows them). If the window manager is supported and no number is set, ask the user one time which workspace each program uses (or none), and save each answer with `psx-wm.sh set <app> <n>`.
    - Blender: the lead runs `psx-wm.sh place blender` after the connection check. If Blender is not running, offer to start it: `setsid blender <file.blend> >/dev/null 2>&1 & bash <helper folder>/psx-wm.sh wait-place blender`. The user still starts the MCP server in the add-on.
-   - Aseprite: `psx-doctor.sh ensure` places it. Godot: `psx-godot.sh play` and `open` place it.
+   - Aseprite: `psx-doctor.sh ensure` places it. Godot: `psx-godot.sh play`, `open` and `zoo-shots` place it.
+   - **Watch (i3, sway):** at the start of a session, run `psx-wm.sh watch '^<godot project name>$'` in the background. It moves each new pipeline window to its workspace when it opens, so no window stays on the user's current workspace.
+   - **Protected workspaces (user rule, 2026-12-16):** the user can name a workspace that no pipeline program may open on (for example the workspace of the Claude session). Tell every specialist in its brief: run Godot only with `--headless` (except `psx-godot.sh play` / `open`), use only the running Blender, and do not start Aseprite, an image viewer, a browser or `xdg-open`.
 
 The doctor never installs a package. It changes only two files, each with a backup:
 - the bridge script in the Aseprite scripts folder (`install-bridge`, never through a symlink)
