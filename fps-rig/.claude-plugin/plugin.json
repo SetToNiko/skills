@@ -1,5 +1,5 @@
 {
   "name": "fps-rig",
-  "version": "0.3.0",
-  "description": "Blender (via Blender MCP) FPS arms + item rigging and hybrid animation (hold poses + interruptible stage clips + second-order-dynamics springs) with Godot 4.6 runtime IK; per-source knowledge base and a process-review QA agent. 5 agents, 15 skills."
+  "version": "0.4.0",
+  "description": "Blender (via Blender MCP) FPS arms + item rigging and hybrid animation (hold poses + interruptible stage clips + second-order-dynamics springs) with Godot 4.6 runtime IK; per-source knowledge base and a process-review QA agent. Lead skill + 5 agents + 15 skills; models come from the psx-pipeline plugin."
 }

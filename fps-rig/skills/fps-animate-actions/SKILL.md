@@ -41,7 +41,7 @@ each (`reload_mag_out`, `reload_mag_in`, `reload_chamber`; `pull_pin`, `throw`; 
   (`[mag_out, mag_in]` vs `[mag_out, mag_in, chamber]`).
 Simple stages (2–3 key poses, no hand-off) can be left to the runtime spring instead (process-map
 row 10) — ask the user.
-Record the stage lists per action in `fps_brief.md` (the game code calls `FpRig.play_sequence`).
+Record the stage lists per action in the fps plan (`fps/plan.json` `actions`) (the game code calls `FpRig.play_sequence`).
 
 ## Workflow
 ```python

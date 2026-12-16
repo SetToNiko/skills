@@ -1,4 +1,4 @@
-# Run log — `fps_runlog.jsonl` (one per project, next to the .blend)
+# Run log — `fps_runlog.jsonl` (one per item, `<item asset dir>/fps/`)
 
 Every agent appends one JSON object per finished skill step. It is the evidence the process
 reviewer uses, and the input for the future performance-tracking skill. Append with a plain file

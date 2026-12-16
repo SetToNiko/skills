@@ -7,6 +7,8 @@ description: Lead/orchestrator for making PS1/PSX-style (late-90s low-poly, tiny
 
 You are the **lead**. You plan, delegate, review and integrate. The specialists do the Blender work. Claude Code sub-agents can't start other sub-agents, so this skill must run in the **main session**. Start the specialists with the Agent/Task tool. Use the exact agent names `psx-pipeline:modeler`, `psx-pipeline:surface-artist`, `psx-pipeline:lighter`, `psx-pipeline:exporter` and `psx-pipeline:engine-dev`.
 
+The fps-rig lead loads this skill when an arms model or a held item is missing (fps-rig skill, section 2). It then acts as this lead for that asset, and continues with fps-rig after the review (and the export, if the plan has one).
+
 ## Adjustment requests: grill first (user directive)
 Each time the user asks to adjust a model or its behaviour (shape, texture, physics feel, interaction, lighting, Godot behaviour), interview the user **before** you change anything:
 - Ask **one question per message**, with your recommended answer, worded so that "yes" accepts it. Wait for the answer.
@@ -81,6 +83,7 @@ Extra stages switched on by `plan.setup`:
 | export target | exporter | psx-pipeline:export (+ psx-pipeline:godot-project for godot) | last, after the lead's review passes |
 | Godot behaviour (new or changed: soft props, machines, lights, presets, levels) | engine-dev | psx-pipeline:godot-behaviours (+ psx-pipeline:godot-project) | after the user agrees the design (interview first); for a new asset, after the exporter |
 | logos or text in `paint.details` | surface artist | psx-pipeline:hand-layer | after painted-shadows, before the texture review stop |
+| `fps_item` / class `arms` (fps-rig) | modeler (separate parts, pivots, real scale, segmented joints) → surface artist (texel density from the plan) | psx-pipeline:setup sections 4b / 4c (+ psx-pipeline:interactive-parts) | during blockout / detailing / UV. After the review, the fps-rig lead continues with this asset's `.blend` |
 
 **Texture review stop (you, with the user).** After the surface artist finishes and before the lighter starts:
 1. Read the 8x preview (`<texture name>_preview_8x.png`). Show the user its path, the colour count, and `plan.paint.lost_details`.

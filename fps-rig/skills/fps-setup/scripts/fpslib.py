@@ -1176,7 +1176,7 @@ def stage_pose_error(item_name, stage_a, stage_b, arms=None, item_rig=None):
 
 
 def runlog(project_dir, **entry):
-    """Append one evidence line to <project>/fps_runlog.jsonl (knowledge/runlog-schema.md)."""
+    """Append one evidence line to <project_dir>/fps_runlog.jsonl. project_dir = <item asset dir>/fps (knowledge/runlog-schema.md)."""
     import datetime
     entry.setdefault("ts", datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
     path = os.path.join(bpy.path.abspath(project_dir), "fps_runlog.jsonl")

@@ -12,11 +12,14 @@ Companion to the PSX asset plugin (items can come straight from it).
 ## Install
 Put this folder at `~/.claude/skills/fps-rig/` (auto-loads as `fps-rig@skills-dir`), or
 `claude --plugin-dir ~/path/fps-rig`. Keep it in git; bump `version` in `.claude-plugin/plugin.json`.
-Namespaced: `/fps-rig:fps-setup`, agent `fps-rig:fps-rig-director`.
-Needs Blender 4.2+ with Blender MCP, and Godot 4.6 for the runtime layer.
+Start: load the `fps-rig` skill in a normal session (or `claude --agent fps-rig-director`).
+Namespaced: `/fps-rig:fps-setup`, agents `fps-rig:fps-rigger` and so on.
+Needs Blender 4.2+ with Blender MCP, Godot 4.6 for the runtime layer, and the **psx-pipeline** plugin:
+the arms and the items are psx-pipeline assets in the same asset pack (fps-rig never models).
 
 ## Layout
-- `agents/` — `fps-rig-director` (orchestrator) → `fps-rigger`, `fps-animator`, `fps-exporter`;
+- `SKILL.md` — the lead skill (interview, psx-pipeline handoff, files, phases, efficiency rules)
+- `agents/` — `fps-rig-director` (thin main-agent wrapper of the lead skill) → `fps-rigger`, `fps-animator`, `fps-exporter`;
   `fps-process-reviewer` (QA: reviews and tweaks the skills from evidence)
 - `skills/` (15):
   setup → arms-armature → arms-controls → arms-skin → scene-setup → item-rig → item-link →

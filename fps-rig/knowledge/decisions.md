@@ -33,3 +33,14 @@ reviewer (fps-process-review) adds entries when a skill changes; never delete â€
   SpringBoneSimulator3D. (user chose hybrid after comparison with Rosen talk)
 - Every video kept as its own knowledge file; a process-review / QA agent may tweak skills from
   evidence, recording each change here. (user)
+
+## 2026-12-16 â€” v0.4 (psx-pipeline integration, process from psx-pipeline)
+- fps-rig and psx-pipeline serve the same game. The arms and the items are psx-pipeline assets in the same asset pack. fps-rig never models: the lead loads the psx-pipeline skill in the same session for a missing model. (user)
+- psx-pipeline models the FPS arms (class `arms`). The first-person and the third-person models stay consistent: one model, same proportions, joint cuts, texture and palette. (user)
+- The lead is a skill (`fps-rig`, main session), as in psx-pipeline. `fps-rig-director` is a thin wrapper. (user, after the process comparison)
+- Interview style: psx-pipeline style, one question per message with a recommended answer. (user)
+- The fps plan `<item asset dir>/fps/plan.json` (psx_job) replaces `fps_brief.md`. All fps files live in `<asset dir>/fps/`. (user, after the process comparison)
+- Efficiency rules from psx-pipeline: model per agent, resume at gates, handoff notes, small screenshots, saved scripts, the pack stage log. (user, after the process comparison)
+- Keep the number of user gates: there are many open topics in fps-rig. Make gates cheaper by resuming the agent. (user)
+- Deferred: held items with FPS arms in the psx Gym. Start only after the pipeline has matured. (user)
+- Provision for a future glove and clothing system: the arms are built in layers (skin, garment layers, gloves, accessories) on one rig with the same joint cuts; garments are shells at a fixed clearance; covered skin is hidden by zone, not deleted; gloves replace the hand zone. Rig and skin every layer to the same bones (psx-pipeline:setup section 4c). (user)

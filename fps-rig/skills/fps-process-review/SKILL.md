@@ -10,8 +10,8 @@ t3ssel8r's second-order dynamics, Rosen's procedural talk). This skill keeps tha
 Plugin root = the folder that contains `.claude-plugin/plugin.json`.
 
 ## Inputs (read all that exist)
-1. `<project>/fps_runlog.jsonl` — per-step evidence (`knowledge/runlog-schema.md`).
-2. `<project>/fps_brief.md` — what was asked for, IK mode, baked-vs-runtime split.
+1. `<item asset dir>/fps/fps_runlog.jsonl` — per-step evidence (`knowledge/runlog-schema.md`).
+2. `<item asset dir>/fps/plan.json` — what was asked for, IK mode, baked-vs-runtime split, decision log. Also `<pack>/bench/stage_log.csv` (tokens per stage) and `issues.csv`.
 3. The user's feedback in this conversation (quote it).
 4. Latest `F.validate(...)` output and any Godot monitor readings the user pasted
    (`fps_anim/<bundle>/rig_us`, `socket_modifier_us`, `sod_updates_total`).

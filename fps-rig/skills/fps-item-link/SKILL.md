@@ -12,7 +12,7 @@ follow the item. That makes throws, hand-offs, left-hand items and exact engine 
 Requires fpslib.
 
 **One .blend per item bundle** (arms + one item): the hand constraints target that item's bones.
-Keep a master `arms_master.blend` and append (or link + library override) `arms_rig`/`arms_mesh` into
+Keep a master `<arms asset dir>/fps/arms_master.blend` and append (or link + library override) `arms_rig`/`arms_mesh` into
 each item file; rig changes to the master must then be re-appended — so finish the arms first.
 
 ## 1. Bring the item in (course V14)

@@ -77,8 +77,10 @@ The assets root is `$PSX_ASSETS_ROOT` if set, else `~/game-assets`. Each pack is
 | `vehicle` | car, van, bike | Interactive (doors, hood, trunk, wheels) + transparent windows + interior |
 | `modular` | gun with swappable barrel/stock/sight/mag, modular shelving | Kit of components with sockets and a shared scale and atlas |
 | `environment` | room, house façade, street piece | Shell + furniture layout. Windows may be transparent |
+| `arms` | first-person arms (with sleeves, gloves) | For fps-rig. Section 4c. One model for first and third person |
 
 One asset can have several flags: `{"class": "vehicle", "interactive": true, "transparent": true}`.
+An item that the player holds in first person gets the flag `fps_item` (section 4b), in addition to its class.
 
 ## 2. Size class → budgets and pixel size
 The whole pack has **one pixel size**: `style.texel_density` px per metre (default 256 px/m, so 1 px is 3.9 mm). The size class comes from the **largest real dimension** (`psx_job.size_class(size_m, pack)`).
@@ -109,6 +111,36 @@ The whole pack has **one pixel size**: `style.texel_density` px per metre (defau
 
 ## 4. Moving parts (interactive / vehicle)
 For each part, record name, `kind` (hinge / slide / detach), axis, pivot (hinge line or slide start, described or measured), limits (e.g. 0–80°, 0–0.35 m), and whether the **inside becomes visible** (drawer box, door inner panel, car interior, glovebox). Rest pose is **closed**. Ask whether they want a demo animation.
+
+## 4b. Held items for fps-rig (`plan.setup.fps_item`)
+Ask this when the player holds the item in first person (a weapon, a tool or a consumable). Also ask it when the fps-rig lead started this asset. The fps-rig plugin rigs and animates the item from this asset's `.blend` file. Record:
+```json
+"fps_item": {"archetype": "pistol", "parts": [
+  {"name": "slide", "kind": "slide", "axis": "-Y", "pivot": "rear of the slide at rest", "limits": [0, 0.03]},
+  {"name": "mag", "kind": "detach", "pivot": "seat point: top of the mag at the mag well"}],
+ "ik_markers": ["grip_R", "grip_L"], "notes": ""}
+```
+- Take the parts list from the fps-rig archetype table (`~/.claude/skills/fps-rig/skills/fps-item-rig/references/archetypes.md`). Ask the user only about parts that the table does not give.
+- Each part in the list is a **separate object**, parented to the main body. Its origin is on its pivot: the hinge line, the slide start, or the seat point of a detachable part. psx-pipeline:interactive-parts applies. The rest pose is the item ready to use.
+- Model the surfaces that a moving part shows when it moves (the barrel under the slide, the inside of the mag well, the chamber). Their tris are part of the budget.
+- Real scale is critical: the hands of the arms asset must fit the grip.
+- fps-rig turns the item to its own forward axis in its own file. Keep the orientation rules of this pack here.
+- Small items that the player sees from 20–40 cm (cartridges, labels) can need a lower loss than the size class gives. Ask the user, and record the texel density in the plan.
+
+## 4c. FPS arms (class `arms`)
+The arms of the player for fps-rig. The user decided (2026-12-16): the first-person arms and the third-person character are **one model**. Keep them consistent:
+- Same proportions, same joint cuts (segments at the shoulder, elbow, wrist and each finger joint), same texture and palette.
+- If the third-person character exists, take its arms and hands (copy the parts). If it does not exist, record the measurements, joint positions and texture cells in the plan, so the character uses them later.
+- Joints: segmented low-poly (a separate ring or segment at each joint), so fps-rig can skin each vertex to one bone. Fingers: 3 segments each, the thumb 3.
+- Rest pose: arms forward, palms down, fingers slightly bent. fps-rig rigs from this pose.
+- Size class from the largest dimension (shoulder to fingertip, about 0.6–0.75 m: class m).
+- Ask the user one question about the first-person texel density: the camera sees the hands from 20–60 cm. Record the answer in the plan.
+- **Provision for a future glove and clothing system (user, 2026-12-16).** Gloves and garments will change later. Build the arms in layers now, so that a later garment does not clip:
+  - Separate objects for each layer: `skin` (hands and forearms), then garment layers (`under`, `outer`), then `gloves`, then `accessories` (a watch, rings). All layers use the same rig and the same joint cuts.
+  - Each garment layer is a shell at a fixed clearance outside the layer below it. Record the clearance for each layer in the plan (for example 3 mm).
+  - Skin that a garment covers stays in the mesh, in its own vertex group or face set for each zone (upper arm, forearm, wrist, hand). A garment hides the zones under it. Do not delete them.
+  - Gloves replace the hand zone. They do not go on top of it. A glove uses the same finger segments as the hand.
+  - Record the layers, the zones and the clearances in the plan under `setup.arms_layers`.
 
 ## 5. Transparent sections
 For each section, record which faces (windows, windscreen, vending glass, lamp glass), type `blend` (tinted glass) or `clip` (hard cut-out: fences, fringe, leaves), tint and opacity, painted dirt or reflection streaks, and **what must be visible behind it** (a low-poly interior? shelves of cans? curtains?). Anything visible through glass becomes extra parts in the plan.

@@ -69,7 +69,7 @@ step — they stack.
 | recoil | stylised kick in `fire` | per-shot impulse for full-auto / spread feel |
 | footsteps, mag slams, landings, hits | no | impact spring from events (`impacts` presets) |
 | reload, use, throw, melee | yes | IK keeps hands on the moved item |
-Tell the user which column each clip falls into (write it in `fps_brief.md`).
+Tell the user which column each clip falls into (write it in the fps plan, `fps/plan.json`).
 
 ## 6. Tuning loop for runtime presets
 Edit `fp_presets.json` → `F.load_presets(path)` → plot the blocks you changed → user approves →
