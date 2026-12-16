@@ -170,6 +170,8 @@ Never let a held or pushed object move the player.
 
 Also record `plan.setup.physics.events`: the game events this prop raises (e.g. broke, crumpled, spilled, opened) and the API a game uses to drive it; engine-dev implements them as signals + methods (godot-behaviours, Game events and APIs).
 
+Containers (anything that holds other props: shelves, fridges, vending lanes, crates, baskets, trolleys, counters) all use the one shared container wake rule (godot-behaviours): look-only contents that are promoted by pickup, by a hit on the contents, or by an impact on the container over its threshold. Ask only for the threshold feel and whether a glass front protects the contents.
+
 ## 6. Game export
 Ask for the target engine (Godot / Unity / Unreal / none) and the format (default GLB for Godot and generic, FBX for Unity and Unreal). Also ask for the collision, and for a naming convention if the project has one. Collision options: none / primitive (box, cylinder, capsule or sphere, recommended for physics props) / simple convex. Record it in `setup.export`. For `primitive`, the plan chooses the shape.
 
