@@ -5,7 +5,7 @@ description: Plan a PS1/PSX-style 3D asset before building it — real-world siz
 
 # PSX asset planning
 
-The output is a **plan file** that every later step reads and updates: `<asset dir>/job/plan.json` in the asset folder `<pack>/<class>/<size class>/<asset>/` (`psx_job.asset_paths`), always referenced by absolute path. No Blender work happens in this step, except `get_scene_info` to see what already exists. Full reference: `~/.claude/skills/psx-pipeline/psx/psx-methodology.md`.
+The output is a **plan file** that every later step reads and updates: `<asset dir>/job/plan.json` in the asset folder `<pack>/<class>/<size class>/<asset>/` (`psx_job.asset_paths`). Briefs give its absolute path. Inside the JSON files, paths are stored relative to the pack folder (`~/...` outside the pack, `$PSX_HOME/...` for the helper folder): `psx_job.load` returns absolute paths and `psx_job.save` writes them back relative, so always read and write plans with psx_job. No Blender work happens in this step, except `get_scene_info` to see what already exists. Full reference: `~/.claude/skills/psx-pipeline/psx/psx-methodology.md`.
 
 ## Inputs
 `plan["setup"]` from **psx-pipeline:setup**: class flags, size tier, family/kit, moving parts, transparent sections, export, and vetted references. Use the references: shape from the 3/4, front and side views, details from close-ups, materials from swatches. Map each reference to the parts and rects it feeds (`parts[].refs`, `paint.bases`). With no references, state the assumed proportions.
