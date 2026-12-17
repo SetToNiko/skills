@@ -1,4 +1,8 @@
-# Pistol reload: first-person reference poses
+# REQUIRED: pistol reload poses — read before any pistol clip
+
+> **Required reading.** Before you plan, block or change any pistol or handgun clip (reload, check ammo, press check), read this file and open every image in `img/REQUIRED-pistol-reload/`.
+> In the beat table, write the frame number (01–10) that each beat follows.
+> Clips blocked before 2026-12-16 22:00 (stage F5) were made without this file. Re-block them against it.
 
 Source: 10 frames from a third-party first-person shooter capture (Fire Mountain channel, weapons "GGH-22" and "ES 5.7"). Use these frames only for poses and timing. Do not copy them.
 
@@ -32,16 +36,16 @@ Use Release or Rack, not both. Each frame set shows one of the two endings.
 
 | # | File | Weapon | Stage |
 |---|---|---|---|
-| 1 | [img/pistol-reload/01.jpg](img/pistol-reload/01.jpg) | GGH-22 | Fetch: support hand open, gun high and rolled |
-| 2 | [img/pistol-reload/02.jpg](img/pistol-reload/02.jpg) | GGH-22 | Seat: extended mag pushed in, gun rolled about 35° |
-| 3 | [img/pistol-reload/03.jpg](img/pistol-reload/03.jpg) | GGH-22 | Rack: overhand, gun rolled about 90° |
-| 4 | [img/pistol-reload/04.jpg](img/pistol-reload/04.jpg) | GGH-22 | Return: one hand, gun upright and high |
-| 5 | [img/pistol-reload/05.jpg](img/pistol-reload/05.jpg) | GGH-22 | Approach: mag at the well, motion blur |
-| 6 | [img/pistol-reload/06.jpg](img/pistol-reload/06.jpg) | ES 5.7 | Mag out: support arm sweeps low left |
-| 7 | [img/pistol-reload/07.jpg](img/pistol-reload/07.jpg) | ES 5.7 | Approach: mag comes from below |
-| 8 | [img/pistol-reload/08.jpg](img/pistol-reload/08.jpg) | ES 5.7 | Release: support thumb on the slide stop |
-| 9 | [img/pistol-reload/09.jpg](img/pistol-reload/09.jpg) | ES 5.7 | Rack: overhand, seen from the rear |
-| 10 | [img/pistol-reload/10.jpg](img/pistol-reload/10.jpg) | ES 5.7 | Return: one hand, seen from the rear |
+| 1 | [img/REQUIRED-pistol-reload/01-ggh22-fetch.jpg](img/REQUIRED-pistol-reload/01-ggh22-fetch.jpg) | GGH-22 | Fetch: support hand open, gun high and rolled |
+| 2 | [img/REQUIRED-pistol-reload/02-ggh22-seat.jpg](img/REQUIRED-pistol-reload/02-ggh22-seat.jpg) | GGH-22 | Seat: extended mag pushed in, gun rolled about 35° |
+| 3 | [img/REQUIRED-pistol-reload/03-ggh22-rack.jpg](img/REQUIRED-pistol-reload/03-ggh22-rack.jpg) | GGH-22 | Rack: overhand, gun rolled about 90° |
+| 4 | [img/REQUIRED-pistol-reload/04-ggh22-return.jpg](img/REQUIRED-pistol-reload/04-ggh22-return.jpg) | GGH-22 | Return: one hand, gun upright and high |
+| 5 | [img/REQUIRED-pistol-reload/05-ggh22-approach.jpg](img/REQUIRED-pistol-reload/05-ggh22-approach.jpg) | GGH-22 | Approach: mag at the well, motion blur |
+| 6 | [img/REQUIRED-pistol-reload/06-es57-mag-out.jpg](img/REQUIRED-pistol-reload/06-es57-mag-out.jpg) | ES 5.7 | Mag out: support arm sweeps low left |
+| 7 | [img/REQUIRED-pistol-reload/07-es57-approach.jpg](img/REQUIRED-pistol-reload/07-es57-approach.jpg) | ES 5.7 | Approach: mag comes from below |
+| 8 | [img/REQUIRED-pistol-reload/08-es57-release.jpg](img/REQUIRED-pistol-reload/08-es57-release.jpg) | ES 5.7 | Release: support thumb on the slide stop |
+| 9 | [img/REQUIRED-pistol-reload/09-es57-rack.jpg](img/REQUIRED-pistol-reload/09-es57-rack.jpg) | ES 5.7 | Rack: overhand, seen from the rear |
+| 10 | [img/REQUIRED-pistol-reload/10-es57-return.jpg](img/REQUIRED-pistol-reload/10-es57-return.jpg) | ES 5.7 | Return: one hand, seen from the rear |
 
 ## Checks for the animator
 

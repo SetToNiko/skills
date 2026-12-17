@@ -5,8 +5,13 @@ description: Animate one-shot first-person STAGE clips (fire, reload stages, dra
 
 # fps-animate-actions — one-shot clips
 
+> **REQUIRED for pistols and handguns:** before you plan, block or change any pistol clip (reload,
+> check ammo, press check), read `references/REQUIRED-pistol-reload-poses.md` and open every image in
+> `references/img/REQUIRED-pistol-reload/`. Clips blocked before 2026-12-16 22:00 (F5) did not use
+> them: re-block those clips against the reference.
+
 Course V15 (principles), V20 (fire), V21 (reload), generalised to every archetype.
-Requires fpslib. Frame counts/beats: `references/timing.md`. Pistol reload poses (reference frames): `references/pistol-reload.md`. Parts/hands/events per item:
+Requires fpslib. Frame counts/beats: `references/timing.md`. Parts/hands/events per item:
 `../fps-item-rig/references/archetypes.md`.
 
 ## Principles (course V15, apply to every clip)
@@ -49,7 +54,8 @@ import fpslib as F, bpy; arms, it = F.obj("arms_rig"), F.obj("pistol_rig")
 F.set_pair(arms, it, "pistol", "reload_mag_out", create=True, from_clip="pose_idle")
 bpy.context.scene.frame_end = 100           # working range; set_pair re-fits it later
 ```
-1. **Plan beats** from timing.md + the user's reference video: write a beat table
+1. **Plan beats** from timing.md, the REQUIRED reference for the item type (pistol:
+   `references/REQUIRED-pistol-reload-poses.md`) + the user's reference video: write a beat table
    (`frame | socket pose | L hand target | part motion | event`) and show it before keying.
 2. **Block** with `F.pose_and_key` at each beat (socket for the item, hand_CTRLs, finger CTRLs,
    parts). Copy the idle pose to the end (`F.copy_keys(rig, 1, end)`) and to any "hold" frames.
