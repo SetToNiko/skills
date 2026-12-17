@@ -6,7 +6,7 @@ description: Animate one-shot first-person STAGE clips (fire, reload stages, dra
 # fps-animate-actions — one-shot clips
 
 Course V15 (principles), V20 (fire), V21 (reload), generalised to every archetype.
-Requires fpslib. Frame counts/beats: `references/timing.md`. Parts/hands/events per item:
+Requires fpslib. Frame counts/beats: `references/timing.md`. Pistol reload poses (reference frames): `references/pistol-reload.md`. Parts/hands/events per item:
 `../fps-item-rig/references/archetypes.md`.
 
 ## Principles (course V15, apply to every clip)

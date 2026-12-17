@@ -44,3 +44,4 @@ reviewer (fps-process-review) adds entries when a skill changes; never delete â€
 - Keep the number of user gates: there are many open topics in fps-rig. Make gates cheaper by resuming the agent. (user)
 - Deferred: held items with FPS arms in the psx Gym. Start only after the pipeline has matured. (user)
 - Provision for a future glove and clothing system: the arms are built in layers (skin, garment layers, gloves, accessories) on one rig with the same joint cuts; garments are shells at a fixed clearance; covered skin is hidden by zone, not deleted; gloves replace the hand zone. Rig and skin every layer to the same bones (psx-pipeline:setup section 4c). (user)
+- 2026-12-16: Added `fps-animate-actions/references/pistol-reload.md` with 10 reference frames (pose rules and stage key poses for pistol reloads). Reference only; frames are third-party game captures, keep this repo private. (user)
